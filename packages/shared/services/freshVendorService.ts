@@ -27,6 +27,22 @@ export interface BatchReleasePayload {
   notes?: string;
 }
 
+export interface VendorDelivery {
+  groupId: number;
+  orderId: number;
+  orderNumber: string;
+  vendorName: string | null;
+  customerName: string | null;
+  address: string | null;
+  slot: string | null;
+  instructions: string | null;
+  items: string;
+  /** Set only for cash on delivery. */
+  cashToCollect: number | null;
+  status: 'CREATED' | 'ASSIGNED' | 'PICKED' | 'PACKED' | 'DISPATCHED' | 'DELIVERED';
+  handoverLocked: boolean;
+}
+
 export const freshVendorService = {
   getVendorCapabilities: async (vendorId: number): Promise<VendorCapabilityDto[]> => {
     const res = await apiClient.get<VendorCapabilityDto[]>(`/v1/fresh/vendor/capabilities?vendorId=${vendorId}`);
@@ -40,6 +56,12 @@ export const freshVendorService = {
 
   uploadVendorDocument: async (data: UploadVendorDocumentRequest): Promise<VendorDocumentDto> => {
     const res = await apiClient.post<VendorDocumentDto>('/v1/fresh/vendor/documents', data);
+    return res.data;
+  },
+
+  /** Today's deliveries for the vendors the signed-in person works for. */
+  getMyDeliveries: async (): Promise<VendorDelivery[]> => {
+    const res = await apiClient.get<VendorDelivery[]>('/v1/fresh/fulfilment/my-deliveries');
     return res.data;
   },
 
@@ -80,12 +102,6 @@ export const freshVendorService = {
 
   releaseBatchQc: async (batchNumber: string, payload: BatchReleasePayload): Promise<any> => {
     const res = await apiClient.post(`/v1/vendor/batches/${batchNumber}/release`, payload);
-    return res.data;
-  },
-
-  getDeliveryRoutes: async (date?: string): Promise<any[]> => {
-    const qs = date ? `?date=${date}` : '';
-    const res = await apiClient.get<any[]>(`/v1/fresh/manifests/routes${qs}`);
     return res.data;
   },
 
