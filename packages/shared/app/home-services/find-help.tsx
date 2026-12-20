@@ -10,7 +10,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SHADOWS, FONTS } from '@/constants/config';
-import { homeServicesService, HomeHelpWorkerDto } from '@/services/homeServicesService';
+import { ensureSharingConsent } from '@/utils/ensureSharingConsent';
+import { homeServicesService, HomeHelpWorkerDto, MY_BOOKINGS_KEY } from '@/services/homeServicesService';
 
 const CATEGORIES = [
   { code: 'ALL',          name: 'All',          emoji: '🏠' },
@@ -41,11 +42,14 @@ export default function FindHelpScreen() {
   });
 
   const bookMutation = useMutation({
-    mutationFn: (data: Parameters<typeof homeServicesService.bookWorker>[0]) => homeServicesService.bookWorker(data),
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ['home-services-hub-bookings'] });
+    mutationFn: async (data: Parameters<typeof homeServicesService.bookWorker>[0]) => {
+      if (!(await ensureSharingConsent())) throw new Error('Not booked. A technician needs your flat number to visit you.');
+      return homeServicesService.bookWorker(data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MY_BOOKINGS_KEY });
       setBookingWorker(null);
-      Alert.alert('Visit Scheduled', `Booking #${res.bookingId} has been confirmed.`, [
+      Alert.alert('Request sent', 'The technician needs to accept it. You can follow it in My Bookings.', [
         { text: 'View Bookings', onPress: () => router.push('/home-services/bookings') },
         { text: 'OK' }
       ]);
@@ -153,7 +157,7 @@ export default function FindHelpScreen() {
                   <View style={styles.metaRow}>
                     <View style={styles.ratingChip}>
                       <Text style={styles.ratingEmoji}>⭐</Text>
-                      <Text style={styles.ratingText}>{item.rating} ({item.reviewCount})</Text>
+                      <Text style={styles.ratingText}>{item.reviewCount ? `${item.rating} (${item.reviewCount})` : 'New'}</Text>
                     </View>
                     {item.experience && (
                       <View style={styles.metaChip}>
@@ -170,12 +174,14 @@ export default function FindHelpScreen() {
               </View>
 
               <View style={styles.cardActions}>
-                <TouchableOpacity
-                  style={styles.callBtn}
-                  onPress={() => Linking.openURL(`tel:${item.phone}`)}
-                >
-                  <Text style={styles.callBtnText}>📞 Call</Text>
-                </TouchableOpacity>
+                {!!item.phone && (
+                  <TouchableOpacity
+                    style={styles.callBtn}
+                    onPress={() => Linking.openURL(`tel:${item.phone}`)}
+                  >
+                    <Text style={styles.callBtnText}>📞 Call</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
                   style={styles.bookBtn}
                   onPress={() => { setBookingWorker(item); setNotes(''); }}
@@ -253,7 +259,7 @@ export default function FindHelpScreen() {
                   workerId: bookingWorker.id,
                   providerName: bookingWorker.name,
                   category: bookingWorker.category ?? '',
-                  slotDate: new Date().toISOString().split('T')[0],
+                  slotDate: 'Today',
                   timeSlot: slot,
                   requirementsNotes: notes,
                 });

@@ -136,6 +136,7 @@ export default function AdminProfileScreen() {
         <Text style={s.sectionHeader}>Management</Text>
         <View style={s.menuSection}>
           <MenuItem icon="people-outline" label="Member Management" onPress={() => router.push('/admin/members')} iconColor="#4F46E5" iconBg="#EEF2FF" />
+          <MenuItem icon="construct-outline" label="Home service technicians" onPress={() => router.push('/admin-role/technicians')} iconColor="#EA580C" iconBg="#FFEDD5" />
           <MenuItem icon="megaphone-outline" label="Announcements" onPress={() => router.push('/admin/announcements')} iconColor="#D97706" iconBg="#FEF3C7" />
           <MenuItem icon="document-text-outline" label="Governance & Policies" onPress={() => router.push('/admin/privacy')} iconColor="#7C3AED" iconBg="#EDE9FE" />
           <MenuItem icon="bar-chart-outline" label="Analytics & Reports" onPress={() => router.push('/admin/audit-logs')} iconColor="#059669" iconBg="#D1FAE5" />

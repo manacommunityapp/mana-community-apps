@@ -44,15 +44,25 @@ export interface HealthAccessEntry {
 
 export const privacyService = {
   async getConsents(): Promise<ConsentRecord[]> {
-    return apiClient.get('/privacy/consents');
+    const { data } = await apiClient.get<{ id: ConsentPurposeCode; title: string; required: boolean; granted: boolean; updatedAt?: string | null }[]>('/privacy/consents');
+    return data.map((row, index) => ({
+      id: index,
+      purposeCode: row.id,
+      purposeName: row.title,
+      action: row.granted ? 'GRANTED' : 'REVOKED',
+      grantedAt: row.granted ? row.updatedAt ?? undefined : undefined,
+      revokedAt: row.granted ? undefined : row.updatedAt ?? undefined,
+      noticeVersion: '',
+      isMandatory: row.required,
+    }));
   },
 
   async grantConsent(purposeCode: ConsentPurposeCode): Promise<void> {
-    return apiClient.post(`/privacy/consents/${purposeCode}/grant`, {});
+    await apiClient.post('/privacy/consents', { purpose: purposeCode, granted: true });
   },
 
   async revokeConsent(purposeCode: ConsentPurposeCode): Promise<void> {
-    return apiClient.delete(`/privacy/consents/${purposeCode}`);
+    await apiClient.delete(`/privacy/consents/${purposeCode}`);
   },
 
   async getRightsRequests(): Promise<RightsRequest[]> {

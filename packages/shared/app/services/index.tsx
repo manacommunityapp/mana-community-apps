@@ -12,7 +12,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { COLORS, SHADOWS, RADIUS, SPACING, FONTS } from '@/constants/config';
 import { THEME } from '@/constants/theme';
+import { ensureSharingConsent } from '@/utils/ensureSharingConsent';
 import {
+  BOOKING_STATUS_LABEL,
+  canCancelBooking,
   homeServicesService,
   HomeHelpWorkerDto,
   HomeServiceBookingDto,
@@ -198,11 +201,14 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
   // ── Mutations ─────────────────────────────────────────────────
 
   const bookMutation = useMutation({
-    mutationFn: (data: Parameters<typeof homeServicesService.bookWorker>[0]) => homeServicesService.bookWorker(data),
-    onSuccess: (res) => {
+    mutationFn: async (data: Parameters<typeof homeServicesService.bookWorker>[0]) => {
+      if (!(await ensureSharingConsent())) throw new Error('Not booked. A technician needs your flat number to visit you.');
+      return homeServicesService.bookWorker(data);
+    },
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['home-services-bookings'] });
       setBookingModalVisible(false);
-      Alert.alert('Booking Confirmed', `Request #${res.bookingId} submitted.`, [
+      Alert.alert('Request sent', 'The technician needs to accept it. You can follow it under Bookings.', [
         { text: 'View Bookings', onPress: () => setActiveTab('bookings') },
         { text: 'OK' },
       ]);
@@ -216,6 +222,7 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
       queryClient.invalidateQueries({ queryKey: ['home-services-bookings'] });
       Alert.alert('Cancelled', 'Service request cancelled.');
     },
+    onError: (err: Error) => Alert.alert('Not cancelled', err.message),
   });
 
   const jobMutation = useMutation({
@@ -543,7 +550,7 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
                     <View style={s.pillRow}>
                       <View style={s.ratingPill}>
                         <Text style={{ fontSize: 10 }}>⭐</Text>
-                        <Text style={s.ratingText}>{item.rating}</Text>
+                        <Text style={s.ratingText}>{item.reviewCount ? item.rating : 'New'}</Text>
                         <Text style={s.ratingCount}>({item.reviewCount})</Text>
                       </View>
                       {item.priceRange && (
@@ -569,10 +576,12 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
                 </View>
 
                 <View style={s.cardActions}>
-                  <TouchableOpacity style={s.callBtn} onPress={() => Linking.openURL(`tel:${item.phone}`)} activeOpacity={0.7}>
-                    <Text style={{ fontSize: 13 }}>📞</Text>
-                    <Text style={s.callBtnText}>Call</Text>
-                  </TouchableOpacity>
+                  {!!item.phone && (
+                    <TouchableOpacity style={s.callBtn} onPress={() => Linking.openURL(`tel:${item.phone}`)} activeOpacity={0.7}>
+                      <Text style={{ fontSize: 13 }}>📞</Text>
+                      <Text style={s.callBtnText}>Call</Text>
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity
                     style={s.bookBtn}
                     onPress={() => { setSelectedProvider(item); setBookIssue(''); setBookDate('Today'); setBookTimeSlot('Morning (9 AM - 12 PM)'); setBookStep(1); setBookingModalVisible(true); }}
@@ -1038,7 +1047,7 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
             </View>
           }
           renderItem={({ item: bk }) => {
-            const isCancelled = bk.status === 'CANCELLED';
+            const isCancelled = bk.status === 'CANCELLED' || bk.status === 'REJECTED';
             const statusColor = isCancelled ? '#DC2626' : bk.status === 'COMPLETED' ? '#2563EB' : bk.status === 'IN_PROGRESS' ? '#4F46E5' : '#059669';
             const statusBg = isCancelled ? '#FEE2E2' : bk.status === 'COMPLETED' ? '#DBEAFE' : bk.status === 'IN_PROGRESS' ? '#EEF2FF' : '#DCFCE7';
             const statusEmoji = isCancelled ? '❌' : bk.status === 'COMPLETED' ? '✅' : bk.status === 'IN_PROGRESS' ? '🔄' : '📋';
@@ -1047,10 +1056,9 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
                 <View style={s.cardTopRow}>
                   <View style={[s.statusBadge, { backgroundColor: statusBg, borderWidth: 1, borderColor: statusColor + '30' }]}>
                     <Text style={{ fontSize: 10 }}>{statusEmoji}</Text>
-                    <Text style={[s.statusBadgeText, { color: statusColor }]}>{bk.status}</Text>
+                    <Text style={[s.statusBadgeText, { color: statusColor }]}>{BOOKING_STATUS_LABEL[bk.status]}</Text>
                   </View>
                   <View style={{ flex: 1 }} />
-                  <Text style={s.bookingId}>#{bk.id}</Text>
                 </View>
                 <Text style={s.cardName}>👤 {bk.providerName}</Text>
                 <Text style={s.cardSpeciality}>🔧 {bk.issue}</Text>
@@ -1064,12 +1072,12 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
                     <Text style={s.metaTagText}>{bk.timeSlot}</Text>
                   </View>
                 </View>
-                {bk.status === 'CONFIRMED' && (
-                  <View style={s.cardActions}>
-                    <TouchableOpacity style={s.primaryBtn} onPress={() => Linking.openURL(`tel:${bk.phone}`)} activeOpacity={0.7}>
-                      <Text style={{ fontSize: 13 }}>📞</Text>
-                      <Text style={s.primaryBtnText}>Call</Text>
-                    </TouchableOpacity>
+                {!!bk.completionOtp && <Text style={s.cardSpeciality}>🔑 PIN {bk.completionOtp}. Share it only when the work is done.</Text>}
+                <View style={s.cardActions}>
+                  <TouchableOpacity style={s.primaryBtn} onPress={() => router.push(`/home-services/tracking/${bk.id}`)} activeOpacity={0.7}>
+                    <Text style={s.primaryBtnText}>View</Text>
+                  </TouchableOpacity>
+                  {canCancelBooking(bk) && (
                     <TouchableOpacity
                       style={[s.outlineBtn, { borderColor: '#FCA5A5' }]}
                       onPress={() => Alert.alert('Cancel', 'Cancel this booking?', [
@@ -1081,8 +1089,8 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
                       <Text style={{ fontSize: 12 }}>❌</Text>
                       <Text style={[s.outlineBtnText, { color: '#DC2626' }]}>Cancel</Text>
                     </TouchableOpacity>
-                  </View>
-                )}
+                  )}
+                </View>
               </View>
             );
           }}
@@ -1386,10 +1394,12 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
 
                   {/* Actions */}
                   <View style={s.modalBtnRow}>
-                    <TouchableOpacity style={s.callBtn} onPress={() => Linking.openURL(`tel:${selectedProviderDetail.phone}`)} activeOpacity={0.7}>
-                      <Text style={{ fontSize: 13 }}>📞</Text>
-                      <Text style={s.callBtnText}>Call</Text>
-                    </TouchableOpacity>
+                    {!!selectedProviderDetail.phone && (
+                      <TouchableOpacity style={s.callBtn} onPress={() => Linking.openURL(`tel:${selectedProviderDetail.phone}`)} activeOpacity={0.7}>
+                        <Text style={{ fontSize: 13 }}>📞</Text>
+                        <Text style={s.callBtnText}>Call</Text>
+                      </TouchableOpacity>
+                    )}
                     <TouchableOpacity
                       style={[s.modalConfirmBtn, !selectedProviderDetail.available && { opacity: 0.5 }]}
                       disabled={!selectedProviderDetail.available}

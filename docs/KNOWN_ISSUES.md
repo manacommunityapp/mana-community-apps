@@ -14,15 +14,15 @@ reading the code; not reproduced on a device.
 | Gate | A guard is signed out after the app spends 30 minutes in the background, and cannot sign back in while offline | `hooks/useIdleTimeout.ts` |
 | Gate | No photo is taken offline; denying, walk-in approval and OTPs need a connection | `app/guard/tabs/scan.tsx` |
 | Gate | The tab badges always show 4 visitors and 2 incidents | `app/guard/tabs/_layout.tsx` |
-| Field | Technician screen loads the resident's own bookings, not assigned jobs | `app/home-services/provider-deck.tsx` |
-| Field | Stock photos are submitted as proof of work | `app/home-services/provider-deck.tsx` |
-| Field | Completion PIN is sent to the technician and filled in; the field takes 4 digits, the server makes 6 | `provider-deck.tsx`, backend `HomeServiceBookingEntity` |
-| Field | A job can be completed without a PIN or photo | backend `HomeServiceBookingService` |
 | Field, Partner | Delivery list falls back to vendor 1, and list positions stand in for missing IDs | `app/vendor/fresh/delivery-run.tsx` |
 | Field, Partner | No ownership check found on the Fresh status update, which can also mark an order delivered without the OTP | backend `FreshFulfilmentController` |
 | Health Pro | Providers can't confirm or complete an appointment | `app/health/provider/index.tsx` |
 | All | Push registration doesn't say which app the token belongs to | `services/profileService.ts` and backend |
 | Community | Video consultations open meet.manacommunity.in, which does not exist | `app/health/care-journey/index.tsx` |
+| Community | Technicians are not notified of new jobs, nor residents when one is accepted | backend `HomeServiceBookingService` |
+| Community | The resident cannot see the technician's photos; only the technician and the office can | backend `FileStorageController` |
+| Community | Home Services > Workers and Recurring Plans call server addresses that do not exist | `services/homeServicesService.ts` |
+| Community | Most of the Privacy screens (data requests, health log, settings, export) read server replies wrongly or call missing addresses | `services/privacyService.ts` |
 | Community | Two role helpers choose different default roles | `platform/AppRoot.tsx`, `hooks/useRoleSwitcher.ts` |
 
 ## Not yet built for the new apps
@@ -48,3 +48,4 @@ reading the code; not reproduced on a device.
 - **Gate, group invites:** scanning one opens Gate tools instead of offering a visitor check-in.
 - **Gate, refused entries:** admins review them in Community under Security > Gate entries to review (`app/admin-role/gate-reviews.tsx`). Guards cannot.
 - **All apps, server address:** builds pointed at api.manacommunity.in, a domain that no longer exists. Preview builds now use dev.manacommunityhub.com and production builds manacommunityhub.com. The live app repository has the same fix.
+- **Home Services:** admins add technicians, verify them and link their login (Profile > Home service technicians). Technicians see their own jobs and accept, start and complete them with the resident's PIN and photos. Residents see real status and a real PIN, and the chosen day and time are booked. Needs backend migration V723.

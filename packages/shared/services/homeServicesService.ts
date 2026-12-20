@@ -81,8 +81,12 @@ export interface HomeServiceBookingDto {
 
   timeSlot: string;
 
-  status: 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  status: 'REQUESTED' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'REJECTED';
 
+  /** Tower and flat number. */
+  flat?: string;
+
+  /** The technician's number. Empty until they accept the job. */
   phone: string;
 
   issue: string;
@@ -93,6 +97,7 @@ export interface HomeServiceBookingDto {
 
   slaBreached?: boolean;
 
+  /** The PIN that closes the job. Only sent to the resident, while the job is open. */
   completionOtp?: string;
 
   completedAt?: string;
@@ -414,11 +419,11 @@ function mapWorkerEntityToDto(w: any): HomeHelpWorkerDto {
 
     category: (w.category || w.skills?.[0]?.categoryId || 'PLUMBING').toUpperCase(),
 
-    phone: w.primaryPhone || w.phone || '+919876543210',
+    phone: w.primaryPhone || w.phone || '',
 
-    rating: typeof w.rating === 'number' ? w.rating : 4.8,
+    rating: typeof w.rating === 'number' ? w.rating : 0,
 
-    reviewCount: w.totalReviews ?? w.reviewCount ?? 25,
+    reviewCount: w.totalReviews ?? w.reviewCount ?? 0,
 
     priceRange: w.priceRange || '₹200 - ₹800',
 
@@ -432,9 +437,9 @@ function mapWorkerEntityToDto(w: any): HomeHelpWorkerDto {
 
     experience: w.experienceYears ? `${w.experienceYears} yrs exp` : undefined,
 
-    flatsServed: w.flatsServed ?? 40,
+    flatsServed: w.flatsServed,
 
-    workingInTowers: w.workingInTowers || 'All Towers',
+    workingInTowers: w.workingInTowers,
 
     badge: w.badge || ((w.rating >= 4.8) ? 'TOP RATED' : undefined),
 
@@ -454,7 +459,7 @@ function mapBookingEntityToDto(b: any): HomeServiceBookingDto {
 
     workerId: b.workerId,
 
-    providerName: b.providerName || b.workerName || 'Service Specialist',
+    providerName: b.providerName || b.workerName || 'Technician',
 
     category: (b.categoryId || 'GENERAL').toUpperCase(),
 
@@ -462,15 +467,13 @@ function mapBookingEntityToDto(b: any): HomeServiceBookingDto {
 
     date: b.startDate ? String(b.startDate) : 'Scheduled Date',
 
-    timeSlot: b.startTime && b.endTime ? `${b.startTime} - ${b.endTime}` : 'Scheduled Time',
+    timeSlot: b.startTime && b.endTime ? `${b.startTime.slice(0, 5)} to ${b.endTime.slice(0, 5)}` : 'Scheduled Time',
 
-    status: (b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'IN_PROGRESS')
+    status: String(b.status).startsWith('CANCELLED') ? 'CANCELLED' : b.status,
 
-      ? b.status
+    flat: [b.tower, b.flatNumber].filter(Boolean).join(', ') || undefined,
 
-      : 'CONFIRMED',
-
-    phone: b.phone || '+919876543210',
+    phone: b.phone || '',
 
     issue: b.notes || `${b.categoryId || 'Home'} Service Visit`,
 
@@ -483,6 +486,10 @@ function mapBookingEntityToDto(b: any): HomeServiceBookingDto {
     completionOtp: b.completionOtp,
 
     completedAt: b.completedAt,
+
+    beforePhotoUrl: b.beforePhotoUrl,
+
+    afterPhotoUrl: b.afterPhotoUrl,
 
     paymentStatus: b.paymentStatus || 'PENDING',
 
@@ -497,6 +504,60 @@ function mapBookingEntityToDto(b: any): HomeServiceBookingDto {
 }
 
 
+
+/** Both booking lists use this, so a change on one screen shows on the others. */
+export const MY_BOOKINGS_KEY = ['home-services-bookings'];
+
+export const BOOKING_STATUS_LABEL: Record<HomeServiceBookingDto['status'], string> = {
+  REQUESTED: 'Waiting for the technician',
+  CONFIRMED: 'Accepted',
+  IN_PROGRESS: 'Work in progress',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+  REJECTED: 'Declined',
+};
+
+export const canCancelBooking = (booking: Pick<HomeServiceBookingDto, 'status'>) =>
+  booking.status === 'REQUESTED' || booking.status === 'CONFIRMED';
+
+/** What a technician can do to a job besides completing it, which needs proof. */
+export type JobAction = 'CONFIRMED' | 'REJECTED' | 'IN_PROGRESS' | 'CANCELLED_BY_WORKER';
+
+/** Replaces "Request failed with status code 409" with what the server said. */
+export async function withServerMessage<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } catch (err) {
+    const data = (err as { response?: { data?: { message?: string; fieldErrors?: { message?: string }[] } } }).response?.data;
+    const message = data?.fieldErrors?.[0]?.message ?? data?.message;
+    throw message ? new Error(message) : err;
+  }
+}
+
+const twoDigits = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Turns a chosen day ("Today", "Tomorrow", "Weekend" or YYYY-MM-DD) and a slot such as
+ * "Morning (9 AM – 12 PM)" into the date and times the server books.
+ */
+export function toVisitTime(day: string, slot: string, now = new Date()) {
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (day === 'Tomorrow') date.setDate(date.getDate() + 1);
+  else if (day === 'Weekend') date.setDate(date.getDate() + (date.getDay() === 0 ? 0 : 6 - date.getDay()));
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(day)
+    ? day
+    : `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+
+  const hours = [...slot.matchAll(/(\d{1,2})\s*(AM|PM)/gi)].map(
+    ([, hour, half]) => (Number(hour) % 12) + (half.toUpperCase() === 'PM' ? 12 : 0),
+  );
+  if (hours.length !== 2) throw new Error('Choose a time for the visit.');
+  const [startHour, endHour] = hours;
+  if (new Date(`${startDate}T${twoDigits(endHour)}:00:00`) <= now) {
+    throw new Error('That time has already passed. Choose a later one.');
+  }
+  return { startDate, startTime: `${twoDigits(startHour)}:00`, endTime: `${twoDigits(endHour)}:00` };
+}
 
 export const homeServicesService = {
 
@@ -521,10 +582,12 @@ export const homeServicesService = {
    */
 
   async bookWorker(data: HomeServiceBookingRequest): Promise<{ bookingId: string; status: string }> {
-    const res = await api.post<{ id?: string; bookingId?: string; status?: string }>('/v1/home-services/bookings', {
-      workerId: String(data.workerId), categoryId: data.category, packageId: data.packageId,
-      notes: data.requirementsNotes || `${data.category} request`, timeSlot: data.timeSlot, slaHours: data.slaHours || 24,
-    });
+    const res = await withServerMessage(api.post<{ id?: string; bookingId?: string; status?: string }>('/v1/home-services/bookings', {
+      workerId: String(data.workerId),
+      categoryId: data.category,
+      notes: data.requirementsNotes || `${data.category} request`,
+      ...toVisitTime(data.slotDate, data.timeSlot),
+    }));
     const bookingId = res.data?.bookingId || res.data?.id;
     const status = res.data?.status;
     if (!bookingId || !status) throw new Error('Booking response is incomplete; booking status is unconfirmed.');
@@ -625,20 +688,33 @@ export const homeServicesService = {
 
 
   async cancelBooking(bookingId: string | number): Promise<{ success: boolean }> {
-    await api.patch(`/v1/home-services/bookings/${encodeURIComponent(String(bookingId))}/status`, null, { params: { status: 'CANCELLED' } });
+    await withServerMessage(api.patch(`/v1/home-services/bookings/${encodeURIComponent(String(bookingId))}/status`, null, { params: { status: 'CANCELLED_BY_RESIDENT' } }));
     return { success: true };
   },
 
 
 
-  async completeBookingWithOtp(bookingId: string, otp: string): Promise<HomeServiceBookingDto> {
-    const res = await api.post<HomeServiceBookingDto>(
-      `/v1/home-services/bookings/${encodeURIComponent(bookingId)}/complete-otp`,
-      { otp },
-      { params: { otp } },
-    );
-    if (!res.data) throw new Error('Booking completion was not confirmed by the server.');
-    return mapBookingEntityToDto(res.data);
+  /** Jobs for the signed-in technician, soonest first. */
+  async getAssignedJobs(): Promise<HomeServiceBookingDto[]> {
+    const { data } = await api.get<unknown[]>('/v1/home-services/bookings/assigned');
+    return data.map(mapBookingEntityToDto);
+  },
+
+  async updateJob(bookingId: string, action: JobAction): Promise<void> {
+    await withServerMessage(api.patch(`/v1/home-services/bookings/${encodeURIComponent(bookingId)}/status`, null, { params: { status: action } }));
+  },
+
+  /** Closes a job. The server checks the resident's PIN and keeps the photos. */
+  async completeJob(bookingId: string, proof: { otp: string; beforePhoto?: string; afterPhoto: string }): Promise<void> {
+    await withServerMessage(api.post(
+      `/v1/home-services/bookings/${encodeURIComponent(bookingId)}/complete-photo`,
+      proof,
+      { timeout: 60_000 }, // photos over a slow connection
+    ));
+  },
+
+  async getNewPin(bookingId: string): Promise<void> {
+    await withServerMessage(api.post(`/v1/home-services/bookings/${encodeURIComponent(bookingId)}/new-pin`));
   },
 
   async payBooking(bookingId: string, transactionId?: string, amount?: number, paymentMethod = 'UPI'): Promise<HomeServiceBookingDto> {
@@ -661,34 +737,13 @@ export const homeServicesService = {
     return Boolean(res.data?.id || res.data?.verificationStatus || res.data?.success);
   },
 
-  async completeJobWithProof(
-    bookingId: string,
-    params: { otp?: string; beforePhotoUrl?: string; afterPhotoUrl?: string; photoUrl?: string },
-  ): Promise<HomeServiceBookingDto> {
-    const photoUrl = params.photoUrl || params.afterPhotoUrl || params.beforePhotoUrl || '';
-    if (!photoUrl && !params.otp) {
-      throw new Error('A completion photo URL or OTP is required.');
-    }
-    const res = await api.post<HomeServiceBookingDto>(
-      `/v1/home-services/bookings/${encodeURIComponent(bookingId)}/complete-photo`,
-      {
-        photoUrl,
-        beforePhotoUrl: params.beforePhotoUrl,
-        afterPhotoUrl: params.afterPhotoUrl,
-        otp: params.otp,
-      },
-    );
-    if (!res.data) throw new Error('Photo completion was not confirmed by the server.');
-    return mapBookingEntityToDto(res.data);
-  },
-
   async rateBooking(bookingId: string, rating: number, comment?: string, workerId?: string): Promise<HomeServiceBookingDto> {
-    const { data } = await api.post<any>('/v1/home-services/reviews', {
+    const { data } = await withServerMessage(api.post<any>('/v1/home-services/reviews', {
       bookingId,
       revieweeWorkerId: workerId,
       rating,
       comment,
-    });
+    }));
     return {
       id: bookingId,
       rating,
