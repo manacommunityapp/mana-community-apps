@@ -4,9 +4,13 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { LoadFailed } from "@/components/common/LoadFailed";
-import { healthService } from "@/services/healthService";
+import { appointmentStatusLabel, consultationModeLabel, healthService } from "@/services/healthService";
 import { DoctorDto, HealthAppointmentDto } from "@/types/health";
 import { COLORS, SHADOWS, RADIUS, FONTS, THEMES } from "@/constants/config";
+
+/** Still open, and not from an earlier day. */
+const isUpcoming = (a: HealthAppointmentDto) =>
+  (a.status === "REQUESTED" || a.status === "CONFIRMED") && new Date(a.startsAt).getTime() > Date.now() - 12 * 60 * 60 * 1000;
 
 export default function HealthHubScreen() {
   const router = useRouter();
@@ -28,7 +32,7 @@ export default function HealthHubScreen() {
         healthService.getAppointments()
       ]);
       setDoctors(d);
-      setAppointments(a);
+      setAppointments(a.filter(isUpcoming).reverse());
     } catch {
       setFailed(true);
     } finally {
@@ -99,11 +103,11 @@ export default function HealthHubScreen() {
         <View style={styles.grid}>
           {[
             { title: "Care Journey", desc: "Track Full Journey", icon: "git-merge", route: "/health/care-journey", color: "#4F46E5", bg: "#EEF2FF" },
-            { title: "Find Doctors", desc: "~15 min · from ₹499", icon: "medkit", route: "/health/doctors", color: "#0D9488", bg: "#CCFBF1" },
+            { title: "Find Doctors", desc: "Book a visit", icon: "medkit", route: "/health/doctors", color: "#0D9488", bg: "#CCFBF1" },
             { title: "Clubhouse Camps", desc: "Screening Drives", icon: "fitness", route: "/health/camps", color: "#059669", bg: "#D1FAE5" },
             { title: "Family Health", desc: "Manage Dependents", icon: "people", route: "/health/family", color: "#6366F1", bg: "#EEF2FF" },
             { title: "Health Wallet", desc: "Allowance & Claims", icon: "card", route: "/health/benefits", color: "#2563EB", bg: "#DBEAFE" },
-            { title: "Provider Ops", desc: "Doctor / Clinic Desk", icon: "business", route: "/health/provider", color: "#4F46E5", bg: "#EEF2FF" },
+            { title: "For Doctors", desc: "Your appointments", icon: "business", route: "/health/provider", color: "#4F46E5", bg: "#EEF2FF" },
             { title: "Health Vault", desc: "Prescriptions & Reports", icon: "shield-checkmark", route: "/health/records", color: "#0D9488", bg: "#DCFCE7" },
             { title: "Lab Packages", desc: "Home Collection", icon: "flask", route: "/health/labs", color: "#D97706", bg: "#FEF3C7" },
             { title: "Home Care", desc: "Nurses & Physio", icon: "home", route: "/health/homecare", color: "#DB2777", bg: "#FCE7F3" },
@@ -157,7 +161,7 @@ export default function HealthHubScreen() {
                     <Text style={styles.apptSpecialty}>{appt.doctorSpecialty} • Patient: {appt.patientName}</Text>
                   </View>
                   <View style={styles.modePill}>
-                    <Text style={styles.modeText}>{appt.mode}</Text>
+                    <Text style={styles.modeText}>{consultationModeLabel(appt.mode)}</Text>
                   </View>
                 </View>
                 <View style={styles.apptBottomRow}>
@@ -165,7 +169,7 @@ export default function HealthHubScreen() {
                     <Ionicons name="time-outline" size={14} color="#475569" />
                     <Text style={styles.timeText}>{appt.slotTime}</Text>
                   </View>
-                  <Text style={styles.feeText}>₹{appt.fee} Paid</Text>
+                  <Text style={styles.feeText}>{appointmentStatusLabel(appt.status)}</Text>
                 </View>
               </TouchableOpacity>
             ))}
@@ -206,14 +210,16 @@ export default function HealthHubScreen() {
                   </View>
                   <Text style={styles.doctorSpec}>{doc.specialty} • {doc.experienceYears} yrs exp</Text>
                 </View>
-                <View style={styles.ratingBadge}>
-                  <Text style={styles.ratingText}>⭐ {doc.rating}</Text>
-                </View>
+                {doc.rating != null && (
+                  <View style={styles.ratingBadge}>
+                    <Text style={styles.ratingText}>⭐ {doc.rating}</Text>
+                  </View>
+                )}
               </View>
               <View style={styles.trustBanner}>
                 <Ionicons name="shield-checkmark" size={14} color="#065F46" />
                 <Text style={styles.trustText}>
-                  {doc.verifiedCommunityConsultations} verified community members consulted
+                  {doc.verifiedCommunityConsultations} visits completed
                 </Text>
               </View>
               <View style={styles.doctorFooter}>

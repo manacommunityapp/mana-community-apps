@@ -1,7 +1,10 @@
 import api from "./apiClient";
+import { withServerMessage } from "./homeServicesService";
 import {
+  AppointmentStatus,
   DoctorDto,
-  DoctorReview,
+  DoctorSlot,
+  FamilyRelationship,
   FamilyMemberDto,
   HealthAppointmentDto,
   MedicalRecordDto,
@@ -17,10 +20,142 @@ import {
   CareJourneyDto,
 } from "../types/health";
 
+const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const indianDate = (daysAhead: number) =>
+  new Date(Date.now() + INDIA_OFFSET_MS + daysAhead * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/** "Today", "Tomorrow" or "Thu 24 Dec" for a YYYY-MM-DD day. */
+export function dayLabel(date: string): string {
+  if (date === indianDate(0)) return "Today";
+  if (date === indianDate(1)) return "Tomorrow";
+  const day = new Date(`${date}T00:00:00Z`);
+  const name = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day.getUTCDay()];
+  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][day.getUTCMonth()];
+  return `${name} ${day.getUTCDate()} ${month}`;
+}
+
+/** "10:30 AM" for HH:mm or HH:mm:ss. */
+export function timeLabel(time: string): string {
+  const [hour, minute] = time.split(":");
+  const h = Number(hour);
+  return `${h % 12 || 12}:${minute} ${h < 12 ? "AM" : "PM"}`;
+}
+
+const MODE_LABELS: Record<ConsultationMode, string> = {
+  IN_PERSON: "Clinic visit", VIDEO: "Video call", PHONE: "Phone call", HOME_VISIT: "Home visit",
+};
+export const consultationModeLabel = (mode: ConsultationMode) => MODE_LABELS[mode] ?? mode;
+
+const STATUS_LABELS: Record<AppointmentStatus, string> = {
+  REQUESTED: "Waiting for the doctor", CONFIRMED: "Confirmed", IN_PROGRESS: "In progress", COMPLETED: "Completed",
+  CANCELLED: "Cancelled", RESCHEDULED: "Rescheduled", NO_SHOW: "Missed",
+};
+export const appointmentStatusLabel = (status: AppointmentStatus) => STATUS_LABELS[status] ?? status;
+
+interface ServerDoctor {
+  id: number;
+  name: string;
+  specialty: string | null;
+  qualifications: string[];
+  experienceYears: number | null;
+  consultationFee: number;
+  verifiedBadge: boolean;
+  registrationNumber: string | null;
+  medicalCouncil: string | null;
+  phone: string | null;
+  clinicName: string | null;
+  clinicAddress: string | null;
+  verifiedCommunityConsultations: number | null;
+  consultationModes: ConsultationMode[];
+  slots: DoctorSlot[];
+}
+
+interface ServerAppointment {
+  appointmentUuid: string;
+  doctorId: number;
+  doctorName: string | null;
+  specialty: string | null;
+  patientId: string;
+  patientName: string | null;
+  slotDate: string;
+  slotStartTime: string;
+  mode: ConsultationMode;
+  status: AppointmentStatus;
+  consultationFee: number;
+  symptomsSummary: string | null;
+  cancellationReason: string | null;
+  paymentStatus: string | null;
+}
+
+interface ServerPatient {
+  patientUuid: string;
+  fullName: string;
+  relationship: FamilyRelationship;
+  dateOfBirth: string | null;
+  gender: string | null;
+  bloodGroup: string | null;
+}
+
+const slotLabel = (date: string, time: string) => `${dayLabel(date)}, ${timeLabel(time)}`;
+
+const toDoctor = (d: ServerDoctor): DoctorDto => {
+  const labels = d.slots.map(s => slotLabel(s.date, s.startTime));
+  return {
+    id: String(d.id),
+    name: d.name,
+    specialty: d.specialty ?? "Doctor",
+    category: "DOCTOR",
+    qualifications: d.qualifications,
+    experienceYears: d.experienceYears ?? 0,
+    reviewCount: 0,
+    consultationFee: d.consultationFee,
+    consultationModes: d.consultationModes,
+    slots: d.slots,
+    availableSlots: labels,
+    nextAvailableSlot: labels[0] ?? "No free times this week",
+    verifiedBadge: d.verifiedBadge,
+    registrationNumber: d.registrationNumber ?? "Not recorded",
+    medicalCouncil: d.medicalCouncil ?? "Not recorded",
+    languages: [],
+    clinicName: d.clinicName ?? "",
+    clinicAddress: d.clinicAddress ?? "",
+    phone: d.phone ?? undefined,
+    hospitalAffiliations: [],
+    verifiedCommunityConsultations: d.verifiedCommunityConsultations ?? 0,
+    reviews: [],
+  };
+};
+
+const toAppointment = (a: ServerAppointment): HealthAppointmentDto => ({
+  id: a.appointmentUuid,
+  doctorId: String(a.doctorId),
+  doctorName: a.doctorName ?? "Doctor",
+  doctorSpecialty: a.specialty ?? "",
+  patientId: a.patientId,
+  patientName: a.patientName ?? "Patient",
+  slotTime: slotLabel(a.slotDate, a.slotStartTime),
+  startsAt: `${a.slotDate}T${a.slotStartTime.slice(0, 5)}:00+05:30`,
+  mode: a.mode,
+  status: a.status,
+  fee: a.consultationFee,
+  paid: a.paymentStatus === "PAID",
+  note: a.symptomsSummary ?? undefined,
+  cancellationReason: a.cancellationReason ?? undefined,
+});
+
+const toFamilyMember = (p: ServerPatient): FamilyMemberDto => ({
+  id: p.patientUuid,
+  fullName: p.fullName,
+  relationship: p.relationship,
+  dateOfBirth: p.dateOfBirth ?? undefined,
+  gender: p.gender ?? undefined,
+  bloodGroup: p.bloodGroup ?? undefined,
+});
+
 export const healthService = {
   async getDoctors(): Promise<DoctorDto[]> {
-    const res = await api.get<DoctorDto[]>("/health/doctors");
-    return Array.isArray(res.data) ? res.data : [];
+    const { data } = await api.get<ServerDoctor[]>("/health/doctors");
+    return data.map(toDoctor);
   },
 
   async getDoctorById(id: string): Promise<DoctorDto | undefined> {
@@ -29,38 +164,51 @@ export const healthService = {
   },
 
   async getFamilyMembers(): Promise<FamilyMemberDto[]> {
-    const res = await api.get<FamilyMemberDto[]>("/health/family");
-    return Array.isArray(res.data) ? res.data : [];
+    const { data } = await api.get<ServerPatient[]>("/health/patients/family");
+    return data.map(toFamilyMember);
   },
 
-  async addFamilyMember(member: Omit<FamilyMemberDto, "id" | "residentUserId">): Promise<FamilyMemberDto> {
-    const res = await api.post<FamilyMemberDto>("/health/family", member);
-    return res.data;
+  async addFamilyMember(member: Omit<FamilyMemberDto, "id">): Promise<FamilyMemberDto> {
+    const { data } = await withServerMessage(api.post<ServerPatient>("/health/patients/family", member));
+    return toFamilyMember(data);
   },
 
   async getAppointments(): Promise<HealthAppointmentDto[]> {
-    const res = await api.get<HealthAppointmentDto[]>("/health/appointments");
-    return Array.isArray(res.data) ? res.data : [];
+    const { data } = await api.get<ServerAppointment[]>("/health/appointments/my");
+    return data.map(toAppointment);
   },
 
-  async bookAppointment(data: {
+  /** Asks for a slot. The doctor then confirms it. A null patient is the person booking. */
+  async bookAppointment(request: {
     doctorId: string;
-    patientId: string;
-    slotTime: string;
+    patientId: string | null;
+    slot: DoctorSlot;
     mode: ConsultationMode;
-    syncToPersonalFinance?: boolean;
+    note?: string;
   }): Promise<HealthAppointmentDto> {
-    const res = await api.post<HealthAppointmentDto>("/health/appointments", data);
-    return res.data;
+    const { data } = await withServerMessage(api.post<ServerAppointment>("/health/appointments", {
+      doctorId: Number(request.doctorId),
+      patientId: request.patientId,
+      slotDate: request.slot.date,
+      slotStartTime: request.slot.startTime,
+      mode: request.mode,
+      symptomsSummary: request.note?.trim() || null,
+    }));
+    return toAppointment(data);
   },
 
-  async cancelAppointment(apptId: string, reason?: string): Promise<HealthAppointmentDto> {
-    const res = await api.post<HealthAppointmentDto>(`/health/appointments/${apptId}/cancel`, { reason });
-    return res.data;
+  async cancelAppointment(id: string, reason: string): Promise<void> {
+    await withServerMessage(api.put(`/health/appointments/${encodeURIComponent(id)}/cancel`, { reason }));
   },
 
-  async submitDoctorReview(apptId: string, doctorId: string, review: Omit<DoctorReview, "authorName" | "date">): Promise<void> {
-    await api.post(`/health/appointments/${apptId}/review`, { doctorId, ...review });
+  /** Appointments for the doctor this login is linked to. Empty for anyone else. */
+  async getDoctorAppointments(): Promise<HealthAppointmentDto[]> {
+    const { data } = await api.get<ServerAppointment[]>("/health/doctor/appointments");
+    return data.map(toAppointment);
+  },
+
+  async setAppointmentStatus(id: string, status: "CONFIRMED" | "COMPLETED" | "NO_SHOW" | "CANCELLED"): Promise<void> {
+    await withServerMessage(api.put(`/health/doctor/appointments/${encodeURIComponent(id)}/status`, { status }));
   },
 
   async getMedicalRecords(): Promise<MedicalRecordDto[]> {

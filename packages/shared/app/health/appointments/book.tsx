@@ -1,280 +1,147 @@
-import React, { useState, useEffect, useRef } from "react";
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert } from "react-native";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import { healthService } from "@/services/healthService";
-import { DoctorDto, FamilyMemberDto, ConsultationMode } from "@/types/health";
-
-type BookingMode = "slot" | "queue";
+import { LoadFailed } from "@/components/common/LoadFailed";
+import { consultationModeLabel, dayLabel, healthService, timeLabel } from "@/services/healthService";
+import type { ConsultationMode, DoctorDto, DoctorSlot, FamilyMemberDto } from "@/types/health";
 
 export default function AppointmentBookScreen() {
   const { doctorId } = useLocalSearchParams<{ doctorId: string }>();
   const router = useRouter();
   const [doctor, setDoctor] = useState<DoctorDto | null>(null);
-  const [familyMembers, setFamilyMembers] = useState<FamilyMemberDto[]>([]);
-  const [selectedPatientId, setSelectedPatientId] = useState<string>("");
-  const [selectedSlot, setSelectedSlot] = useState<string>("");
-  const [selectedMode, setSelectedMode] = useState<ConsultationMode>("IN_PERSON");
-  const [syncFinance, setSyncFinance] = useState(true);
+  const [family, setFamily] = useState<FamilyMemberDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  /** Null means the person booking. */
+  const [patientId, setPatientId] = useState<string | null>(null);
+  const [mode, setMode] = useState<ConsultationMode | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  const [slot, setSlot] = useState<DoctorSlot | null>(null);
+  const [note, setNote] = useState("");
   const [booking, setBooking] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState("English");
-  const [bookingMode, setBookingMode] = useState<BookingMode>("slot");
-  const [queuePosition, setQueuePosition] = useState<number | null>(null);
-  const [queueJoined, setQueueJoined] = useState(false);
-  const queueTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => {
-    if (doctorId) {
-      healthService.getDoctorById(doctorId).then(d => {
-        if (d) {
-          setDoctor(d);
-          const slots = d.availableSlots || (d.appointmentSlots ? d.appointmentSlots.map(s => s.time) : [d.nextAvailableSlot]);
-          setSelectedSlot(slots[0] || "");
-          setSelectedMode(d.consultationModes[0] || "IN_PERSON");
-        }
-      });
+  const load = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const [found, members] = await Promise.all([
+        healthService.getDoctorById(doctorId),
+        healthService.getFamilyMembers(),
+      ]);
+      setDoctor(found ?? null);
+      setFamily(members.filter(m => m.relationship !== "SELF"));
+      setMode(found?.consultationModes[0] ?? null);
+      setDay(found?.slots[0]?.date ?? null);
+      setSlot(null);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
     }
-    healthService.getFamilyMembers().then(members => {
-      setFamilyMembers(members);
-      if (members.length > 0) setSelectedPatientId(members[0].id);
-    });
   }, [doctorId]);
 
-  const handleConfirm = async () => {
-    if (!doctor || !selectedPatientId || !selectedSlot) return;
+  useEffect(() => { void load(); }, [load]);
+
+  const days = useMemo(() => [...new Set(doctor?.slots.map(s => s.date))], [doctor]);
+
+  const book = async () => {
+    if (!doctor || !slot || !mode) return;
     setBooking(true);
     try {
-      const appt = await healthService.bookAppointment({
-        doctorId: doctor.id,
-        patientId: selectedPatientId,
-        slotTime: selectedSlot,
-        mode: selectedMode,
-        syncToPersonalFinance: syncFinance
-      });
-      Alert.alert(
-        "Appointment Confirmed!",
-        `Booked with ${doctor.name} for ${selectedSlot}. Added to Personal Finance.`,
-        [{ text: "View Details", onPress: () => router.replace(`/health/appointments/${appt.id}`) }]
-      );
-    } catch (err: any) {
-      Alert.alert("Booking Error", err.message || "Failed to book appointment");
+      const booked = await healthService.bookAppointment({ doctorId: doctor.id, patientId, slot, mode, note });
+      router.replace(`/health/appointments/${booked.id}`);
+    } catch (err) {
+      Alert.alert("Not booked", (err as Error).message);
+      await load(); // someone else may have taken the slot
     } finally {
       setBooking(false);
     }
   };
 
-  const handleJoinQueue = () => {
-    if (!selectedPatientId) { Alert.alert("Select Patient", "Please select a family member first."); return; }
-    const pos = Math.floor(Math.random() * 4) + 2;
-    setQueuePosition(pos);
-    setQueueJoined(true);
-    queueTimerRef.current = setInterval(() => {
-      setQueuePosition(prev => {
-        if (prev === null || prev <= 1) {
-          clearInterval(queueTimerRef.current!);
-          Alert.alert("Your Turn! 🎉", `Dr. ${doctor?.name} is ready for you. Join the video call now.`, [
-            { text: "Join Call", onPress: () => router.replace("/health/appointments/video-room" as any) }
-          ]);
-          return 1;
-        }
-        return prev - 1;
-      });
-    }, 8000);
-  };
+  const chip = (key: string, label: string, on: boolean, onPress: () => void) => (
+    <TouchableOpacity
+      key={key}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      style={[styles.chip, on && styles.chipOn]}
+      onPress={onPress}
+    >
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </TouchableOpacity>
+  );
 
-  if (!doctor) return null;
+  if (loading && !doctor) return <ActivityIndicator style={styles.center} size="large" color="#0D9488" />;
+  if (failed && !doctor) return <LoadFailed onRetry={load} message="Could not load this doctor." />;
+  if (!doctor) return <Text style={styles.empty}>This doctor is not taking bookings.</Text>;
 
   return (
     <View style={styles.container}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-        {/* Booking Mode Toggle */}
-        <View style={styles.bookingModeCard}>
-          <Text style={styles.bookingModeLabel}>How would you like to consult?</Text>
-          <View style={styles.bookingModeRow}>
-            <TouchableOpacity
-              style={[styles.bookingModeOption, bookingMode === "slot" && styles.activeBookingMode]}
-              onPress={() => { setBookingMode("slot"); setQueueJoined(false); setQueuePosition(null); if (queueTimerRef.current) clearInterval(queueTimerRef.current); }}
-            >
-              <Ionicons name="calendar" size={18} color={bookingMode === "slot" ? "#0D9488" : "#6B7280"} />
-              <Text style={[styles.bookingModeText, bookingMode === "slot" && styles.activeBookingModeText]}>Book a Slot</Text>
-              <Text style={[styles.bookingModeDesc, bookingMode === "slot" && { color: "#0D9488" }]}>Pick a time</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.bookingModeOption, bookingMode === "queue" && styles.activeBookingMode]}
-              onPress={() => { setBookingMode("queue"); }}
-            >
-              <Ionicons name="people" size={18} color={bookingMode === "queue" ? "#0D9488" : "#6B7280"} />
-              <Text style={[styles.bookingModeText, bookingMode === "queue" && styles.activeBookingModeText]}>Consult Now</Text>
-              <Text style={[styles.bookingModeDesc, bookingMode === "queue" && { color: "#0D9488" }]}>Join queue</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* OPD Queue UI */}
-        {bookingMode === "queue" && (
-          <View style={styles.queueCard}>
-            {!queueJoined ? (
-              <>
-                <View style={styles.queueInfoRow}>
-                  <View style={styles.queueInfoItem}>
-                    <Text style={styles.queueInfoVal}>3</Text>
-                    <Text style={styles.queueInfoLabel}>In queue</Text>
-                  </View>
-                  <View style={styles.queueInfoDivider} />
-                  <View style={styles.queueInfoItem}>
-                    <Text style={styles.queueInfoVal}>~24 min</Text>
-                    <Text style={styles.queueInfoLabel}>Est. wait</Text>
-                  </View>
-                  <View style={styles.queueInfoDivider} />
-                  <View style={styles.queueInfoItem}>
-                    <Text style={[styles.queueInfoVal, { color: "#059669" }]}>Online</Text>
-                    <Text style={styles.queueInfoLabel}>Doctor status</Text>
-                  </View>
-                </View>
-                <Text style={styles.queueNote}>You'll receive a notification when it's your turn. Stay close to your device.</Text>
-              </>
-            ) : (
-              <View style={styles.queueActiveState}>
-                <View style={styles.queuePosBadge}>
-                  <Text style={styles.queuePosNum}>{queuePosition}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.queuePosLabel}>
-                    {queuePosition === 1 ? "You're next! Get ready." : `You are #${queuePosition} in queue`}
-                  </Text>
-                  <Text style={styles.queuePosEst}>
-                    Est. wait: ~{(queuePosition! - 1) * 8} min
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={() => { setQueueJoined(false); setQueuePosition(null); if (queueTimerRef.current) clearInterval(queueTimerRef.current); }}>
-                  <Text style={styles.leaveQueueText}>Leave queue</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Doctor Summary */}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
-          <Text style={styles.sectionHeader}>Consulting Doctor</Text>
-          <Text style={styles.docName}>{doctor.name}</Text>
-          <Text style={styles.docSpec}>{doctor.specialty} • ₹{doctor.consultationFee}</Text>
+          <Text style={styles.doctor}>{doctor.name}</Text>
+          <Text style={styles.meta}>{doctor.specialty}</Text>
+          <Text style={styles.meta}>{[doctor.clinicName, doctor.clinicAddress].filter(Boolean).join(", ")}</Text>
         </View>
 
-        {/* Select Patient (Family Healthcare) */}
         <View style={styles.card}>
-          <Text style={styles.sectionHeader}>Select Patient (Family Member)</Text>
-          <Text style={styles.subtext}>The appointment will be registered under the selected family profile.</Text>
-          <View style={styles.pillsWrap}>
-            {familyMembers.map(member => (
-              <TouchableOpacity
-                key={member.id}
-                style={[styles.patientPill, selectedPatientId === member.id && styles.activePill]}
-                onPress={() => setSelectedPatientId(member.id)}
-              >
-                <Ionicons name="person" size={14} color={selectedPatientId === member.id ? "#FFFFFF" : "#0D9488"} />
-                <Text style={[styles.pillText, selectedPatientId === member.id && styles.activePillText]}>
-                  {member.fullName} ({member.relationship})
-                </Text>
-              </TouchableOpacity>
-            ))}
+          <Text style={styles.heading}>Who is it for?</Text>
+          <View style={styles.chips}>
+            {chip("me", "Me", patientId === null, () => setPatientId(null))}
+            {family.map(m => chip(m.id, m.fullName, patientId === m.id, () => setPatientId(m.id)))}
           </View>
         </View>
 
-        {/* Select Consultation Mode */}
-        <View style={styles.card}>
-          <Text style={styles.sectionHeader}>Consultation Mode</Text>
-          <View style={styles.modeRow}>
-            {doctor.consultationModes.map(m => (
-              <TouchableOpacity
-                key={m}
-                style={[styles.modeCard, selectedMode === m && styles.activeModeCard]}
-                onPress={() => setSelectedMode(m)}
-              >
-                <Ionicons
-                  name={m === "IN_PERSON" ? "business" : m === "VIDEO" ? "videocam" : "call"}
-                  size={20}
-                  color={selectedMode === m ? "#0D9488" : "#6B7280"}
-                />
-                <Text style={[styles.modeCardText, selectedMode === m && styles.activeModeText]}>
-                  {m === "IN_PERSON" ? "Clinic Visit" : m === "VIDEO" ? "Video Call" : "Phone Call"}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Select Time Slot — only for slot mode */}
-        {bookingMode === "slot" && (
+        {doctor.consultationModes.length > 1 && (
           <View style={styles.card}>
-            <Text style={styles.sectionHeader}>Available Time Slots</Text>
-            <View style={styles.slotsWrap}>
-              {(doctor.availableSlots || (doctor.appointmentSlots ? doctor.appointmentSlots.map(s => s.time) : [doctor.nextAvailableSlot])).map(slot => (
-                <TouchableOpacity
-                  key={slot}
-                  style={[styles.slotChip, selectedSlot === slot && styles.activeSlotChip]}
-                  onPress={() => setSelectedSlot(slot)}
-                >
-                  <Text style={[styles.slotText, selectedSlot === slot && styles.activeSlotText]}>{slot}</Text>
-                </TouchableOpacity>
-              ))}
+            <Text style={styles.heading}>Kind of visit</Text>
+            <View style={styles.chips}>
+              {doctor.consultationModes.map(m => chip(m, consultationModeLabel(m), mode === m, () => setMode(m)))}
             </View>
           </View>
         )}
 
-        {/* Language Preference */}
-        <View style={styles.languageCard}>
-          <Text style={styles.languageTitle}>Consultation Language</Text>
-          <View style={styles.languageChips}>
-            {["English", "Hindi", "Telugu", "Tamil", "Kannada", "Marathi", "Bengali"].map(lang => (
-              <TouchableOpacity
-                key={lang}
-                style={[styles.langChip, selectedLanguage === lang && styles.langChipActive]}
-                onPress={() => setSelectedLanguage(lang)}
-              >
-                <Text style={[styles.langChipText, selectedLanguage === lang && styles.langChipTextActive]}>{lang}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+        <View style={styles.card}>
+          <Text style={styles.heading}>Day and time</Text>
+          {days.length === 0 ? (
+            <Text style={styles.meta}>No free times in the next 7 days.{doctor.phone ? ` Call the clinic on ${doctor.phone}.` : ""}</Text>
+          ) : (
+            <>
+              <View style={styles.chips}>{days.map(d => chip(d, dayLabel(d), day === d, () => { setDay(d); setSlot(null); }))}</View>
+              <View style={[styles.chips, styles.times]}>
+                {doctor.slots.filter(s => s.date === day).map(s => chip(s.startTime, timeLabel(s.startTime), slot === s, () => setSlot(s)))}
+              </View>
+            </>
+          )}
         </View>
 
-        {/* Smart Personal Finance Sync */}
-        <TouchableOpacity
-          style={styles.syncCard}
-          onPress={() => setSyncFinance(!syncFinance)}
-          activeOpacity={0.8}
-        >
-          <Ionicons name={syncFinance ? "checkbox" : "square-outline"} size={20} color="#0D9488" />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.syncTitle}>Auto-record to My Money (Personal Finance)</Text>
-            <Text style={styles.syncDesc}>Automatically logs ₹{doctor.consultationFee} expense under Health category in your private ledger.</Text>
-          </View>
-        </TouchableOpacity>
+        <View style={styles.card}>
+          <Text style={styles.heading}>Note for the doctor (optional)</Text>
+          <TextInput
+            accessibilityLabel="Note for the doctor"
+            style={styles.input}
+            value={note}
+            onChangeText={setNote}
+            placeholder="What is the visit about?"
+            placeholderTextColor="#6B7280"
+            multiline
+            maxLength={1000}
+          />
+        </View>
       </ScrollView>
 
-      {/* Bottom CTA */}
-      <View style={styles.bottomBar}>
+      <View style={styles.bottom}>
         <View>
-          <Text style={styles.totalLabel}>Total Payable</Text>
-          <Text style={styles.totalAmount}>₹{doctor.consultationFee}</Text>
+          <Text style={styles.fee}>₹{doctor.consultationFee}</Text>
+          <Text style={styles.meta}>Pay the doctor</Text>
         </View>
-        {bookingMode === "slot" ? (
-          <TouchableOpacity
-            style={[styles.confirmBtn, booking && { opacity: 0.7 }]}
-            onPress={handleConfirm}
-            disabled={booking}
-          >
-            <Text style={styles.confirmBtnText}>{booking ? "Booking..." : "Confirm & Pay"}</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            style={[styles.confirmBtn, queueJoined && { backgroundColor: "#6B7280" }]}
-            onPress={queueJoined ? undefined : handleJoinQueue}
-            disabled={queueJoined}
-          >
-            <Text style={styles.confirmBtnText}>{queueJoined ? "In Queue..." : "Join Queue"}</Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={[styles.primary, (!slot || booking) && styles.disabled]}
+          disabled={!slot || booking}
+          onPress={book}
+        >
+          <Text style={styles.primaryText}>{booking ? "Requesting…" : "Request appointment"}</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -282,64 +149,23 @@ export default function AppointmentBookScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F9FAFB" },
-  scroll: { flex: 1 },
-  scrollContent: { padding: 16, gap: 14 },
-  card: { backgroundColor: "#FFFFFF", padding: 16, borderRadius: 16, borderWidth: 1, borderColor: "#E5E7EB", gap: 10 },
-  sectionHeader: { fontSize: 15, fontWeight: "bold", color: "#111827" },
-  subtext: { fontSize: 12, color: "#6B7280" },
-  docName: { fontSize: 16, fontWeight: "bold", color: "#0D9488" },
-  docSpec: { fontSize: 13, color: "#4B5563" },
-  pillsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  patientPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#F0FDFA", borderWidth: 1, borderColor: "#99F6E4", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
-  activePill: { backgroundColor: "#0D9488", borderColor: "#0D9488" },
-  pillText: { fontSize: 12, fontWeight: "600", color: "#0F766E" },
-  activePillText: { color: "#FFFFFF" },
-  modeRow: { flexDirection: "row", gap: 10 },
-  modeCard: { flex: 1, backgroundColor: "#F9FAFB", borderWidth: 1, borderColor: "#E5E7EB", padding: 12, borderRadius: 12, alignItems: "center", gap: 4 },
-  activeModeCard: { backgroundColor: "#F0FDFA", borderColor: "#0D9488" },
-  modeCardText: { fontSize: 11, fontWeight: "600", color: "#4B5563" },
-  activeModeText: { color: "#0D9488", fontWeight: "bold" },
-  slotsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  slotChip: { backgroundColor: "#F3F4F6", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "#E5E7EB" },
-  activeSlotChip: { backgroundColor: "#0D9488", borderColor: "#0D9488" },
-  slotText: { fontSize: 12, fontWeight: "600", color: "#374151" },
-  activeSlotText: { color: "#FFFFFF" },
-  languageCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E7EB", padding: 14, borderRadius: 14 },
-  languageTitle: { fontSize: 13, fontWeight: "700", color: "#0F172A", marginBottom: 10 },
-  languageChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  langChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: "#F3F4F6", borderWidth: 1, borderColor: "#E5E7EB" },
-  langChipActive: { backgroundColor: "#0D9488", borderColor: "#0D9488" },
-  langChipText: { fontSize: 12, color: "#4B5563" },
-  langChipTextActive: { color: "#FFFFFF", fontWeight: "700" },
-  syncCard: { backgroundColor: "#F0FDFA", borderWidth: 1, borderColor: "#99F6E4", padding: 14, borderRadius: 14, flexDirection: "row", gap: 10, alignItems: "center" },
-  syncTitle: { fontSize: 13, fontWeight: "bold", color: "#0F766E" },
-  syncDesc: { fontSize: 11, color: "#115E59", marginTop: 2 },
-  bottomBar: { backgroundColor: "#FFFFFF", padding: 16, borderTopWidth: 1, borderTopColor: "#E5E7EB", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  totalLabel: { fontSize: 11, color: "#6B7280" },
-  totalAmount: { fontSize: 20, fontWeight: "bold", color: "#0D9488" },
-  confirmBtn: { backgroundColor: "#0D9488", paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
-  confirmBtnText: { color: "#FFFFFF", fontWeight: "bold", fontSize: 14 },
-  // Booking mode
-  bookingModeCard: { backgroundColor: "#FFFFFF", padding: 14, borderRadius: 16, borderWidth: 1, borderColor: "#E5E7EB", gap: 10 },
-  bookingModeLabel: { fontSize: 14, fontWeight: "bold", color: "#111827" },
-  bookingModeRow: { flexDirection: "row", gap: 10 },
-  bookingModeOption: { flex: 1, alignItems: "center", padding: 12, borderRadius: 12, borderWidth: 1.5, borderColor: "#E5E7EB", gap: 4, backgroundColor: "#F9FAFB" },
-  activeBookingMode: { borderColor: "#0D9488", backgroundColor: "#F0FDFA" },
-  bookingModeText: { fontSize: 13, fontWeight: "700", color: "#374151" },
-  activeBookingModeText: { color: "#0D9488" },
-  bookingModeDesc: { fontSize: 11, color: "#9CA3AF" },
-  // Queue
-  queueCard: { backgroundColor: "#FFFFFF", padding: 14, borderRadius: 16, borderWidth: 1, borderColor: "#0D9488", gap: 10 },
-  queueInfoRow: { flexDirection: "row", alignItems: "center" },
-  queueInfoItem: { flex: 1, alignItems: "center" },
-  queueInfoVal: { fontSize: 16, fontWeight: "800", color: "#0F172A" },
-  queueInfoLabel: { fontSize: 10, color: "#6B7280", marginTop: 2 },
-  queueInfoDivider: { width: 1, height: 32, backgroundColor: "#E5E7EB" },
-  queueNote: { fontSize: 11, color: "#6B7280", textAlign: "center", fontStyle: "italic" },
-  queueActiveState: { flexDirection: "row", alignItems: "center", gap: 12 },
-  queuePosBadge: { width: 52, height: 52, borderRadius: 26, backgroundColor: "#0D9488", justifyContent: "center", alignItems: "center" },
-  queuePosNum: { fontSize: 22, fontWeight: "900", color: "#FFFFFF" },
-  queuePosLabel: { fontSize: 14, fontWeight: "700", color: "#0F172A" },
-  queuePosEst: { fontSize: 12, color: "#6B7280", marginTop: 2 },
-  leaveQueueText: { fontSize: 12, color: "#DC2626", fontWeight: "600" },
+  center: { flex: 1 },
+  empty: { textAlign: "center", color: "#6B7280", fontSize: 14, marginTop: 48, paddingHorizontal: 24 },
+  content: { padding: 16, gap: 12 },
+  card: { backgroundColor: "#FFFFFF", padding: 16, borderRadius: 16, borderWidth: 1, borderColor: "#E5E7EB" },
+  heading: { fontSize: 15, fontWeight: "700", color: "#111827", marginBottom: 10 },
+  doctor: { fontSize: 18, fontWeight: "700", color: "#111827" },
+  meta: { fontSize: 13, color: "#6B7280", marginTop: 2 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  times: { marginTop: 12 },
+  chip: { minHeight: 40, justifyContent: "center", paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: "#99F6E4", backgroundColor: "#F0FDFA" },
+  chipOn: { backgroundColor: "#0F766E", borderColor: "#0F766E" },
+  chipText: { fontSize: 13, fontWeight: "600", color: "#0F766E" },
+  chipTextOn: { color: "#FFFFFF" },
+  input: { minHeight: 72, borderWidth: 1, borderColor: "#E5E7EB", borderRadius: 10, padding: 12, fontSize: 14, color: "#111827", textAlignVertical: "top" },
+  bottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, backgroundColor: "#FFFFFF", borderTopWidth: 1, borderTopColor: "#E5E7EB" },
+  fee: { fontSize: 18, fontWeight: "700", color: "#111827" },
+  primary: { minHeight: 48, justifyContent: "center", paddingHorizontal: 20, borderRadius: 12, backgroundColor: "#0F766E" },
+  primaryText: { fontSize: 15, fontWeight: "700", color: "#FFFFFF" },
+  disabled: { opacity: 0.5 },
 });
