@@ -1,0 +1,44 @@
+name: Validation
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  shared:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - id: install
+        run: npm ci
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run routes:check
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run links
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run typecheck -w @mana/shared
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm test
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+  app:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [community, gate, partner, field, sports, education, healthpro]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - id: install
+        run: npm ci
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run typecheck -w @mana/${{ matrix.app }}
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run expo:check -w @mana/${{ matrix.app }}
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run build:check -w @mana/${{ matrix.app }}

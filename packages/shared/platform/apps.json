@@ -1,0 +1,90 @@
+{
+  "community": {
+    "name": "Mana Community", "slug": "mana-community-mobile", "scheme": "mana-community",
+    "identifier": "com.manacommunity.mobile", "easProjectId": "e55b7092-4575-4d6e-bb11-dd2f29ff0d0e",
+    "tagline": "Your home, connected.", "phase": "P0",
+    "entry": "/onboarding", "home": "/tabs/feed", "loginRole": null, "selfRegister": true, "allowedRoles": null,
+    "include": ["*"],
+    "exclude": ["guard", "vendor", "vendor-finance", "mobility/driver", "home-services/provider-deck", "health/provider", "interiors/designer", "jewellery/merchant", "vehicle-care/vendor", "access/kiosk"],
+    "hub": []
+  },
+  "gate": {
+    "name": "Mana Gate", "slug": "mana-gate", "scheme": "mana-gate",
+    "identifier": "com.manacommunity.gate",
+    "tagline": "Gate and security operations", "phase": "P0",
+    "entry": "/auth/login", "home": "/guard/tabs/dashboard", "loginRole": "Guard", "selfRegister": false, "allowedRoles": ["GUARD", "SECURITY"],
+    "include": ["guard", "access", "visitors", "ops", "parking/anpr", "parking/violations", "child-security", "intercom-matrix"],
+    "exclude": [],
+    "hub": []
+  },
+  "partner": {
+    "name": "Mana Partner", "slug": "mana-partner", "scheme": "mana-partner",
+    "identifier": "com.manacommunity.partner",
+    "tagline": "Run your business with Mana", "phase": "P0",
+    "entry": "/auth/login", "home": "/home", "roleHomes": { "VENDOR": "/vendor/tabs/dashboard", "SPORTS_VENDOR": "/vendor/tabs/dashboard" },
+    "loginRole": "Vendor", "selfRegister": true, "allowedRoles": null,
+    "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor"],
+    "exclude": [],
+    "hub": [
+      { "title": "Vendor portal", "subtitle": "Orders, products, inventory and settlements", "icon": "storefront-outline", "route": "/vendor/tabs/dashboard", "roles": ["VENDOR", "SPORTS_VENDOR"] },
+      { "title": "Interior design", "subtitle": "Leads, quotations and projects", "icon": "color-palette-outline", "route": "/interiors/designer" },
+      { "title": "Jewellery store", "subtitle": "Catalogue and appointments", "icon": "diamond-outline", "route": "/jewellery/merchant" },
+      { "title": "Vehicle care", "subtitle": "Wash and service bookings", "icon": "car-sport-outline", "route": "/vehicle-care/vendor" }
+    ]
+  },
+  "field": {
+    "name": "Mana Field", "slug": "mana-field", "scheme": "mana-field",
+    "identifier": "com.manacommunity.field",
+    "tagline": "Deliveries, rides and service jobs", "phase": "P1",
+    "entry": "/auth/login", "home": "/home", "loginRole": "Staff", "selfRegister": true, "allowedRoles": null,
+    "backgroundLocation": true,
+    "include": ["mobility/driver", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck"],
+    "exclude": [],
+    "hub": [
+      { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
+      { "title": "Delivery run", "subtitle": "Fresh delivery stops and handover", "icon": "bicycle-outline", "route": "/vendor/fresh/delivery-run", "roles": ["VENDOR", "SPORTS_VENDOR"] },
+      { "title": "Service jobs", "subtitle": "Home service visits and completion", "icon": "construct-outline", "route": "/home-services/provider-deck" },
+      { "title": "Doorstep scan", "subtitle": "Verify daily basket drops", "icon": "qr-code-outline", "route": "/daily-basket/scanner" }
+    ]
+  },
+  "sports": {
+    "name": "Mana Sports", "slug": "mana-sports", "scheme": "mana-sports",
+    "identifier": "com.manacommunity.sports",
+    "tagline": "Play, score and organise", "phase": "P2",
+    "entry": "/auth/login", "home": "/home", "loginRole": "Resident", "selfRegister": true, "allowedRoles": null,
+    "include": ["sports", "sports-ops", "sports-admin", "payments", "payment-result"],
+    "exclude": [],
+    "hub": [
+      { "title": "Play", "subtitle": "Matches, teams, courts and rankings", "icon": "football-outline", "route": "/sports" },
+      { "title": "Tournaments", "subtitle": "Register, fixtures and standings", "icon": "trophy-outline", "route": "/sports/tournaments" },
+      { "title": "Sports operations", "subtitle": "Coaching, open play and referees", "icon": "clipboard-outline", "route": "/sports-ops" },
+      { "title": "Organiser", "subtitle": "Run tournaments and matches", "icon": "settings-outline", "route": "/sports-admin/tabs/dashboard", "roles": ["SPORTS_ADMIN", "SPORTS_REFEREE", "SPORTS_TRAINER", "ADMIN", "SUPER_ADMIN", "COMMUNITY_ADMIN"] }
+    ]
+  },
+  "education": {
+    "name": "Mana Education", "slug": "mana-education", "scheme": "mana-education",
+    "identifier": "com.manacommunity.education",
+    "tagline": "School life for families and teachers", "phase": "P2",
+    "entry": "/auth/login", "home": "/home", "loginRole": "Resident", "selfRegister": true, "allowedRoles": null,
+    "include": ["education", "academy", "school-bus"],
+    "exclude": [],
+    "hub": [
+      { "title": "School", "subtitle": "Student, parent and teacher portals", "icon": "school-outline", "route": "/education" },
+      { "title": "School bus", "subtitle": "Routes and tracking", "icon": "bus-outline", "route": "/school-bus" },
+      { "title": "Academy", "subtitle": "Courses and coaching", "icon": "book-outline", "route": "/academy" }
+    ]
+  },
+  "healthpro": {
+    "name": "Mana Health Pro", "slug": "mana-health-pro", "scheme": "mana-health-pro",
+    "identifier": "com.manacommunity.healthpro",
+    "tagline": "For doctors and care teams", "phase": "P2",
+    "entry": "/auth/login", "home": "/home", "loginRole": "Staff", "selfRegister": false, "allowedRoles": null,
+    "include": ["health/provider", "healthcare", "healthguard/responder", "healthguard/incidents"],
+    "exclude": [],
+    "hub": [
+      { "title": "Provider workspace", "subtitle": "Appointments and services", "icon": "medkit-outline", "route": "/health/provider" },
+      { "title": "Care operations", "subtitle": "Referrals, follow-ups and diagnostics", "icon": "pulse-outline", "route": "/healthcare" },
+      { "title": "Emergency responder", "subtitle": "Assigned emergency cases", "icon": "alert-circle-outline", "route": "/healthguard/responder" }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "mana-mobile",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "apps:create": "node tools/create-apps.mjs && npm run routes",
+    "routes": "node tools/generate-routes.mjs",
+    "routes:check": "node tools/generate-routes.mjs --check",
+    "links": "node tools/audit-links.mjs",
+    "community": "npm start -w @mana/community --",
+    "gate": "npm start -w @mana/gate --",
+    "partner": "npm start -w @mana/partner --",
+    "field": "npm start -w @mana/field --",
+    "sports": "npm start -w @mana/sports --",
+    "education": "npm start -w @mana/education --",
+    "healthpro": "npm start -w @mana/healthpro --",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test -w @mana/shared",
+    "lint": "npm run lint -w @mana/shared",
+    "postinstall": "node tools/patch-cashfree.mjs"
+  },
+  "overrides": {
+    "react-native-reanimated": "4.7.1",
+    "react-native-svg": "15.16.0"
+  }
+}
