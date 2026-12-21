@@ -248,6 +248,12 @@ const UNASSIGNED_GATE = 'Unassigned tablet';
 const rosterListeners = new Set<() => void>();
 let serverReachable = true;
 let blocked = false;
+let pending = false;
+let pendingDeviceId: string | null = null;
+
+/** A new tablet that an admin has not approved yet. */
+const isPendingResponse = (err: unknown) =>
+  (err as { response?: { status?: number; data?: { error?: string } } } | undefined)?.response?.data?.error === 'GATE_TABLET_PENDING';
 
 /** An admin has blocked this tablet. */
 const isBlockedResponse = (err: unknown) =>
@@ -266,6 +272,16 @@ export const offlineGateEngine = {
   /** True once the server has said an admin blocked this tablet. */
   get blocked(): boolean {
     return blocked;
+  },
+
+  /** True while this new tablet waits for an admin to approve it. */
+  get pending(): boolean {
+    return pending;
+  },
+
+  /** The code an admin sees for this tablet while it waits. */
+  get pendingDeviceId(): string | null {
+    return pendingDeviceId;
   },
 
   /** Called after a roster refresh, which may change this tablet's gate, or after one fails. */
@@ -294,10 +310,16 @@ export const offlineGateEngine = {
       await this.saveRoster(bundle);
       serverReachable = true;
       blocked = false;
+      pending = false;
       return bundle;
     } catch (err) {
       serverReachable = !isServerUnreachable(err);
-      if (isBlockedResponse(err)) {
+      if (isPendingResponse(err)) {
+        // Not approved yet: nothing was ever saved here, so there is nothing to wipe.
+        pending = true;
+        pendingDeviceId = deviceId;
+        blocked = false;
+      } else if (isBlockedResponse(err)) {
         // A lost tablet must not keep admitting visitors, or keep their names. Unsent entries stay, for review.
         blocked = true;
         const roster = await this.getCachedRoster();

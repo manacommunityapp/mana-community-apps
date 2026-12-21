@@ -628,6 +628,8 @@
   },
   "guardOffline": {
     "blocked": "This tablet is blocked. Ask your admin",
+    "pending": "This tablet is waiting for your admin to approve it in Security > Gate tablets. Tablet code: %{id}",
+    "pendingShort": "Waiting for admin approval",
     "openGroup": "Admit this group",
     "online": "Online",
     "offline": "Offline",

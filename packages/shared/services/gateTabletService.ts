@@ -3,7 +3,8 @@ import api from './apiClient';
 export interface GateTabletDto {
   deviceId: string;
   gateName: string | null;
-  status: 'ACTIVE' | 'BLOCKED';
+  /** PENDING: a new tablet waiting for approval; it gets no key or passes until approved. */
+  status: 'ACTIVE' | 'BLOCKED' | 'PENDING';
   lastSeenAt?: string;
 }
 

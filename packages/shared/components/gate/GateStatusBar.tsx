@@ -18,8 +18,9 @@ function ageText(savedAt: number): string {
     : t('guardOffline.hoursAgo', { n: Math.floor(minutes / 60) });
 }
 
-function listText({ blocked, listSavedAt, listExpired }: GateStatus): string {
+function listText({ blocked, pending, listSavedAt, listExpired }: GateStatus): string {
   if (blocked) return t('guardOffline.blocked');
+  if (pending) return t('guardOffline.pendingShort');
   if (listSavedAt == null) return t('guardOffline.listNone');
   if (listExpired) return t('guardOffline.listExpired');
   return t('guardOffline.listAge', { age: ageText(listSavedAt) });

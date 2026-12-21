@@ -6,7 +6,6 @@ reading the code; not reproduced on a device.
 
 | App | Issue | Where |
 |---|---|---|
-| Gate | Any guard login can register a new tablet or fetch the key of one whose code it knows, so tablet identity stops mistakes and lost tablets, not a determined insider | backend `GateOfflineSecurityService` |
 | Gate | A guard is signed out after the app spends 30 minutes in the background, and cannot sign back in while offline | `hooks/useIdleTimeout.ts` |
 | Gate | No photo is taken offline, approving a walk-in needs a connection (it asks the resident), and finding a visitor by phone needs one too | `app/guard/tabs/scan.tsx` |
 | Health | No lab or home-care partner is connected, so lab packages, home sample collection and home care show nothing; residents cannot upload their own records (the server cannot store them) | `services/healthService.ts`, backend `HealthDomainService` |
@@ -65,3 +64,4 @@ reading the code; not reproduced on a device.
 - **Gate lookups:** pass codes, OTPs and phone numbers are looked up only within the guard's own society, so another society's visitor with the same 6-digit OTP can no longer be found or get in the way.
 - **Refused offline entries:** when the refusal was about the pass's status (let in on an expired pass, left without a recorded entry, entry arriving after the exit), the office can record what really happened from Gate entries to review. Suspect tablets and replays stay refused.
 - **Offline gate:** a visitor's 6-digit OTP now works offline from a signed list sent with the tablet's pass list (older apps ignore it). Denying a visitor offline is saved on the tablet and sent when it is back online.
+- **New gate tablets need approval:** a new tablet waits until an admin approves it in Security > Gate tablets, matching the code the tablet shows; until then it gets no key, no pass list and cannot record entries. Tablets already registered keep working. For the pilot, approve each gate tablet once after the guard first signs in on it.
