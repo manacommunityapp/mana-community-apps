@@ -1,14 +1,15 @@
 import apiClient from './apiClient';
 import type { UserPrivacySettingsDto, UserDataExportDto, DataDeletionRequestDto } from '@/types/api';
 
+/** The server's consent purposes (ConsentPurposeCode). */
 export type ConsentPurposeCode =
-  | 'HEALTH_TREATMENT'
-  | 'HEALTH_RESEARCH'
-  | 'COMMUNITY_SERVICES'
-  | 'MARKETING'
+  | 'SERVICE_OPERATION'
+  | 'HEALTHCARE_DATA'
   | 'ANALYTICS'
-  | 'LOCATION_SERVICES'
-  | 'THIRD_PARTY_SHARING';
+  | 'MARKETING'
+  | 'THIRD_PARTY_SHARING'
+  | 'PROFILE_ENHANCEMENT'
+  | 'PUSH_NOTIFICATIONS';
 
 export interface ConsentRecord {
   id: number;
@@ -24,7 +25,7 @@ export interface ConsentRecord {
 export interface RightsRequest {
   id: number;
   requestType: 'ACCESS' | 'CORRECTION' | 'ERASURE' | 'PORTABILITY' | 'GRIEVANCE';
-  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'REJECTED';
+  status: 'PENDING' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'COMPLETED' | 'REJECTED';
   details?: string;
   response?: string;
   createdAt: string;
@@ -40,6 +41,31 @@ export interface HealthAccessEntry {
   recordType: string;
   purpose?: string;
   accessedAt: string;
+}
+
+/** A data-rights request as the server stores it. */
+interface ServerRightsRequest {
+  id: number;
+  rightType: string;
+  status: string;
+  description?: string | null;
+  adminNotes?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  dueBy?: string | null;
+}
+
+function toRightsRequest(r: ServerRightsRequest): RightsRequest {
+  return {
+    id: r.id,
+    requestType: r.rightType as RightsRequest['requestType'],
+    status: r.status as RightsRequest['status'],
+    details: r.description ?? undefined,
+    response: r.adminNotes ?? undefined,
+    createdAt: r.createdAt ?? '',
+    dueDate: r.dueBy ?? '',
+    completedAt: r.status === 'COMPLETED' ? r.updatedAt ?? undefined : undefined,
+  };
 }
 
 export const privacyService = {
@@ -66,39 +92,48 @@ export const privacyService = {
   },
 
   async getRightsRequests(): Promise<RightsRequest[]> {
-    return apiClient.get('/privacy/rights-requests');
+    const { data } = await apiClient.get<ServerRightsRequest[]>('/privacy/data-rights');
+    return (Array.isArray(data) ? data : []).map(toRightsRequest);
   },
 
   async submitRightsRequest(type: RightsRequest['requestType'], details: string): Promise<RightsRequest> {
-    return apiClient.post('/privacy/rights-requests', { requestType: type, details });
+    const { data } = await apiClient.post<{ id: number; status: string; rightType: string; dueBy: string }>(
+      '/privacy/data-rights', { rightType: type, description: details });
+    return toRightsRequest({ id: data.id, rightType: data.rightType, status: data.status, description: details, dueBy: data.dueBy, createdAt: new Date().toISOString() });
   },
 
+  /** Who has read your health records. */
   async getHealthAccessLog(): Promise<HealthAccessEntry[]> {
-    return apiClient.get('/privacy/health-access-log');
+    const { data } = await apiClient.get<HealthAccessEntry[]>('/privacy/health-access-log');
+    return Array.isArray(data) ? data : [];
   },
 
-  // Legacy settings-screen methods
   async getSettings(): Promise<UserPrivacySettingsDto> {
-    return apiClient.get('/privacy/settings');
+    const { data } = await apiClient.get<UserPrivacySettingsDto>('/privacy/settings');
+    return data;
   },
 
   async updateSettings(settings: UserPrivacySettingsDto): Promise<UserPrivacySettingsDto> {
-    return apiClient.put('/privacy/settings', settings);
+    const { data } = await apiClient.put<UserPrivacySettingsDto>('/privacy/settings', settings);
+    return data;
   },
 
   async getDeletionStatus(): Promise<DataDeletionRequestDto[]> {
-    return apiClient.get('/privacy/deletion-requests');
+    const { data } = await apiClient.get<DataDeletionRequestDto[]>('/privacy/deletion-request/status');
+    return Array.isArray(data) ? data : [];
   },
 
   async exportMyData(): Promise<UserDataExportDto> {
-    return apiClient.post('/privacy/export', {});
+    const { data } = await apiClient.get<UserDataExportDto>('/privacy/my-data');
+    return data;
   },
 
   async requestDeletion(reason: string): Promise<DataDeletionRequestDto> {
-    return apiClient.post('/privacy/deletion-requests', { reason });
+    const { data } = await apiClient.post<DataDeletionRequestDto>('/privacy/deletion-request', { reason });
+    return data;
   },
 
   async cancelDeletion(requestId: number): Promise<void> {
-    return apiClient.delete(`/privacy/deletion-requests/${requestId}`);
+    await apiClient.post('/privacy/deletion-request/cancel', { requestId });
   },
 };

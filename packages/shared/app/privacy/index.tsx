@@ -17,13 +17,13 @@ import {
 type Tab = 'consents' | 'rights' | 'health-log';
 
 const PURPOSE_LABELS: Record<ConsentPurposeCode, string> = {
-  HEALTH_TREATMENT: 'Health Treatment',
-  HEALTH_RESEARCH: 'Health Research',
-  COMMUNITY_SERVICES: 'Community Services',
+  SERVICE_OPERATION: 'Running the services you use',
+  HEALTHCARE_DATA: 'Health records and appointments',
   MARKETING: 'Marketing Communications',
   ANALYTICS: 'Usage Analytics',
-  LOCATION_SERVICES: 'Location Services',
   THIRD_PARTY_SHARING: 'Third-Party Sharing',
+  PROFILE_ENHANCEMENT: 'Profile suggestions',
+  PUSH_NOTIFICATIONS: 'Push notifications',
 };
 
 const RIGHTS_LABELS: Record<RightsRequest['requestType'], string> = {
@@ -36,6 +36,7 @@ const RIGHTS_LABELS: Record<RightsRequest['requestType'], string> = {
 
 const STATUS_COLOR: Record<RightsRequest['status'], string> = {
   PENDING: '#f59e0b',
+  ACKNOWLEDGED: '#3b82f6',
   IN_PROGRESS: '#3b82f6',
   COMPLETED: '#10b981',
   REJECTED: '#ef4444',

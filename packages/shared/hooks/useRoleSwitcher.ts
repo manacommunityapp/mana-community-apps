@@ -1,7 +1,8 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/hooks/useAuth';
-import { normalizeRoles } from '@/constants/roleAliases';
+import { normalizeRoles, RESIDENT_ROLES } from '@/constants/roleAliases';
+import { currentAppOwns, homeForRoles } from '@/platform/currentApp';
 import { ADMIN_ROLES, GUARD_ROLES, ROLE_ALIASES, type UserRole } from '@/constants/permissions';
 
 export type PortalInfo = {
@@ -46,6 +47,22 @@ const ROLE_PORTAL_MAP: Record<string, PortalInfo> = {
   CASHIER:              { role: 'CASHIER',                label: 'Cashier Portal',      route: '/admin-role/tabs/dashboard',   icon: 'cash' },
 };
 
+/**
+ * Where a signed-in user lands: the portal of their first non-resident role that
+ * this app ships (an admin who also lives there starts in the admin portal), else
+ * this app's home for their roles. Sign-in and the role switcher both use this,
+ * so they never disagree.
+ */
+export function defaultHomeForRoles(rawRoles: (string | null | undefined)[]): string {
+  const roles = normalizeRoles(rawRoles.flatMap((r) => String(r ?? '').split(',')));
+  for (const role of roles) {
+    if (RESIDENT_ROLES.has(role)) continue;
+    const portal = getPortalForRole(role);
+    if (portal && currentAppOwns(portal.route)) return portal.route;
+  }
+  return homeForRoles(roles);
+}
+
 export function useRoleSwitcher() {
   const { user } = useAuth();
   const router = useRouter();
@@ -81,15 +98,7 @@ export function useRoleSwitcher() {
     }
   }, [router]);
 
-  const getDefaultRoute = useCallback((): string => {
-    if (availableRoles.length === 0) return '/tabs/feed';
-    const RESIDENT_ROLES = new Set(['USER', 'RESIDENT', 'MEMBER', 'OWNER', 'TENANT']);
-    if (availableRoles.some((r) => RESIDENT_ROLES.has(r))) {
-      return '/tabs/feed';
-    }
-    const primary = availableRoles[0];
-    return getPortalForRole(primary)?.route ?? '/tabs/feed';
-  }, [availableRoles]);
+  const getDefaultRoute = useCallback((): string => defaultHomeForRoles(availableRoles), [availableRoles]);
 
   return {
     availableRoles,

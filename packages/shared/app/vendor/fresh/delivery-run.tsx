@@ -240,7 +240,7 @@ export default function FreshDeliveryRunScreen() {
               style={styles.input}
               value={qrInput}
               onChangeText={setQrInput}
-              placeholder="QR-MANA-..."
+              placeholder="Code from the customer's QR"
             />
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancel} onPress={() => setOtpTarget(null)}>

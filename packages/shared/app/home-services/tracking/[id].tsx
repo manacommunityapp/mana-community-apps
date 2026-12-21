@@ -1,12 +1,20 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoadFailed } from '@/components/common/LoadFailed';
-import { COLORS, RADIUS } from '@/constants/config';
+import { COLORS, CONFIG, RADIUS } from '@/constants/config';
+import { getAccessTokenSync } from '@/services/apiClient';
 import { BOOKING_STATUS_LABEL, canCancelBooking, homeServicesService, MY_BOOKINGS_KEY, type HomeServiceBookingDto } from '@/services/homeServicesService';
+
+/** A photo the technician took. Server files need the resident's sign-in; links from external storage carry their own access. */
+function photoSource(url: string) {
+  if (/^https?:\/\//.test(url)) return { uri: url };
+  const token = getAccessTokenSync();
+  return { uri: `${CONFIG.API_BASE_URL}${url.startsWith('/') ? url : `/${url}`}`, headers: token ? { Authorization: `Bearer ${token}` } : undefined };
+}
 
 const STEPS: HomeServiceBookingDto['status'][] = ['REQUESTED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'];
 
@@ -95,6 +103,22 @@ export default function BookingDetailsScreen() {
             ))}
           </View>
 
+          {(booking.beforePhotoUrl || booking.afterPhotoUrl) && (
+            <View style={s.card}>
+              <Text style={s.label}>Photos of the work</Text>
+              <View style={s.photos}>
+                {[['Before', booking.beforePhotoUrl], ['After', booking.afterPhotoUrl]].map(([label, url]) =>
+                  url ? (
+                    <View key={label} style={s.photo}>
+                      <Image source={photoSource(url)} style={s.photoImage} resizeMode="cover" accessibilityLabel={`${label} photo of the work`} />
+                      <Text style={s.photoLabel}>{label}</Text>
+                    </View>
+                  ) : null,
+                )}
+              </View>
+            </View>
+          )}
+
           {booking.status === 'COMPLETED' && (
             <View style={s.card}>
               <Text style={s.label}>{rated ? 'Thank you for your rating' : 'Rate this service'}</Text>
@@ -140,6 +164,10 @@ const s = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   heading: { fontSize: 22, fontWeight: '800', color: COLORS.text },
   loading: { marginTop: 48 },
+  photos: { flexDirection: 'row', gap: 12, marginTop: 8 },
+  photo: { flex: 1, gap: 4 },
+  photoImage: { width: '100%', aspectRatio: 1, borderRadius: RADIUS.md, backgroundColor: COLORS.background },
+  photoLabel: { fontSize: 12, color: COLORS.textMuted, textAlign: 'center' },
   content: { padding: 16, gap: 12 },
   card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border, padding: 16 },
   title: { fontSize: 17, fontWeight: '700', color: COLORS.text },

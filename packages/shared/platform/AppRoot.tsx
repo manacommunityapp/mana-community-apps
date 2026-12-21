@@ -31,8 +31,8 @@ import { offlineSyncService } from '@/services/offlineSyncService';
 import { backgroundSync } from '@/services/backgroundSync';
 import { registerBackgroundSyncTask } from '@/services/backgroundSyncTask';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
-import { getPortalForRole } from '@/hooks/useRoleSwitcher';
-import { currentApp, currentAppOwns, homeForRoles, roleAllowed } from './currentApp';
+import { defaultHomeForRoles } from '@/hooks/useRoleSwitcher';
+import { currentApp, roleAllowed } from './currentApp';
 import { WrongAppScreen } from './WrongAppScreen';
 import { useAppBiometrics } from '@/hooks/useAppBiometrics';
 import { BiometricLockModal } from '@/components/security/BiometricLockModal';
@@ -116,13 +116,7 @@ function AuthGuard() {
       const rawRoles = (user?.roles && user.roles.length > 0)
         ? user.roles
         : (user?.role ? [user.role] : []);
-      const upperRoles = rawRoles.map((r) => String(r).trim().toUpperCase());
-
-      const RESIDENT_ROLES = new Set(['USER', 'RESIDENT', 'MEMBER', 'OWNER', 'TENANT']);
-      const privilegedRole = upperRoles.find((r) => !RESIDENT_ROLES.has(r));
-      const portal = privilegedRole ? getPortalForRole(privilegedRole) : null;
-      // A portal that now lives in another app falls back to this app's home.
-      const home = portal && currentAppOwns(portal.route) ? portal.route : homeForRoles(upperRoles);
+      const home = defaultHomeForRoles(rawRoles);
       router.replace(home as any);
     }
   }, [isAuthenticated, isLoading, isPending, segments, roles]);

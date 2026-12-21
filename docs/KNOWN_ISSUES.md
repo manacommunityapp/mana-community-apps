@@ -13,19 +13,14 @@ reading the code; not reproduced on a device.
 | Gate | Reviewing a refused entry does not correct the visitor record; an admin cannot record the missed entry or exit | `app/admin-role/gate-reviews.tsx` |
 | Gate | A guard is signed out after the app spends 30 minutes in the background, and cannot sign back in while offline | `hooks/useIdleTimeout.ts` |
 | Gate | No photo is taken offline; denying, walk-in approval and OTPs need a connection | `app/guard/tabs/scan.tsx` |
-| Gate | The tab badges always show 4 visitors and 2 incidents | `app/guard/tabs/_layout.tsx` |
-| Fresh | After five wrong codes only an admin can close the delivery | backend `FreshFulfilmentGroupService` |
-| Partner | Packing Manifest asks for a made-up vendor, `v-kitchen-01` | `app/vendor/fresh/packing-manifest.tsx` |
 | Health | Labs, records, benefits, camps, home care and care journeys in the app call server addresses that do not exist | `services/healthService.ts` |
-| Health | The server still returns made-up hospitals, radiology centres and blood bank stock | backend `HealthDomainService` |
+| Health | About 35 health addresses on the server make their data up: hospitals, radiology, blood bank, bed availability, ABHA, insurance claims, surgery, mental health, dental, OPD queue, prescriptions, refills and Mana Gold. Several pretend to succeed (an invented claim number, Gold shown active without payment, a named care buddy with a phone number). No app calls them | backend `HealthDomainService` |
 | Health | The video room pretends to connect and to save a prescription. Nothing links to it now; replace it when a video service is chosen | `app/health/appointments/video-room.tsx` |
 | Community | Video consultations open meet.manacommunity.in, which does not exist | `app/health/care-journey/index.tsx` |
 | Health | A started appointment refund waits as pending, as room bookings do; nothing yet sends it to the payment provider | backend `UnifiedPaymentOrderService.initiateRefund` |
 | Community | Recurring plans can only be listed, paused and cancelled: nothing creates new ones, and the bookings the daily job makes from active plans have no screen or endpoint | backend `HsRecurringPlanService` |
+| Partner | Kitchen Production asks for a made-up vendor, `v-kitchen-01`; kitchen production records name their vendor in free text, so they cannot be tied to a Fresh vendor yet | `app/vendor/fresh/production.tsx`, backend `VendorProductionController` |
 | All | Notifications only reach phones whose app has been updated to say which app it is, or older installs, which get them all | `services/profileService.ts` |
-| Community | The resident cannot see the technician's photos; only the technician and the office can | backend `FileStorageController` |
-| Community | Most of the Privacy screens (data requests, health log, settings, export) read server replies wrongly or call missing addresses | `services/privacyService.ts` |
-| Community | Two role helpers choose different default roles | `platform/AppRoot.tsx`, `hooks/useRoleSwitcher.ts` |
 
 ## Not yet built for the new apps
 
@@ -61,3 +56,9 @@ reading the code; not reproduced on a device.
 - **Commerce QR:** an order's handover QR is now random and shown only to the buyer; it was the order number with a prefix, which the seller knows. Backend migration V725 replaces the old codes.
 - **Health refunds:** cancelling a paid appointment, by the resident or the doctor, starts its refund; a payment that arrives after cancelling is refunded too. If the refund cannot start, the appointment is not cancelled.
 - **Older home services API removed:** its bookings, packages, quality, payouts, ratings and workers endpoints had no community checks and anyone signed in could add records; no app used them. Only a resident's own recurring plans remain (list, pause, cancel). The Workers screen now lists the society's verified technicians from the current API.
+- **Technician photos:** the resident sees the before and after photos of their own job on its tracking screen; other residents still cannot open them.
+- **Fresh wrong codes:** five wrong codes lock a delivery for 15 minutes, then the driver can try again; the office can still close it. Backend migration V726.
+- **Packing manifest:** lists the vendor's own deliveries still to be packed, with address, slot and items, instead of asking for a made-up vendor.
+- **Starting screen:** sign-in and the role switcher use one rule: a person with a staff or admin role starts in that portal if the app has it, otherwise in the app's home.
+- **Privacy screens:** data-rights requests, the deletion request, data export and settings now use the server's real addresses and read its replies. Residents can see who has read their health records (new `/privacy/health-access-log`). Consent names match the server's purposes.
+- **Gate tab badges:** show the real number of visitors expected and incidents not yet resolved, refreshed every minute; no badge when the count cannot be loaded.

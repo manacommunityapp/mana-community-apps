@@ -212,8 +212,8 @@ function DiagnosticsContent() {
 export default function DiagnosticsScreen() {
   return (
     <ConsentGate
-      purpose="HEALTH_TREATMENT"
-      purposeLabel="Health Treatment"
+      purpose="HEALTHCARE_DATA"
+      purposeLabel="Health records and appointments"
       description="Access to your diagnostic orders and lab results requires consent to use your health data for treatment purposes."
     >
       <DiagnosticsContent />
