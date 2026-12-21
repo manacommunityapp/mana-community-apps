@@ -3,6 +3,7 @@ import api from './apiClient';
 import { useAuth } from '@/hooks/useAuth';
 import { requestQueue, QueuedRequest, QueueIdentity } from './requestQueue';
 import { offlineGateEngine, type BatchSyncResponse } from './offlineGateEngine';
+import { durableStorageAdapter } from './storageAdapter';
 
 export type SyncStatus = 'IDLE' | 'SYNCING' | 'ERROR';
 
@@ -78,6 +79,8 @@ function operationEndpoint(op: QueuedRequest['operation']): string {
       return '/visitors/check-out';
     case 'VISITOR_DENY':
       return `/visitors/${op.passId}/deny`;
+    case 'VISITOR_PHOTO':
+      return `/visitors/${op.passId}/photo`;
     case 'GATE_VISITOR_CHECK_IN':
     case 'GATE_SCHOOL_BUS_ENTRY':
     case 'GATE_DIGITAL_PASS_SCAN':
@@ -209,6 +212,19 @@ export const backgroundSync = {
               // Quarantine conflict / replay rejection in DLQ while preserving other synced items
               await requestQueue.remove(req.id);
               result.failed++;
+              if (
+                (ack.status === 'REJECTED_REPLAY' || ack.status === 'REJECTED') &&
+                req.operation.type === 'GATE_VISITOR_CHECK_IN' &&
+                req.operation.entityId != null
+              ) {
+                const rejectedPassId = req.operation.entityId;
+                const stalePhotos = queued.filter(
+                  (q) => q.operation.type === 'VISITOR_PHOTO' && q.operation.passId === rejectedPassId,
+                );
+                for (const photoReq of stalePhotos) {
+                  await requestQueue.remove(photoReq.id);
+                }
+              }
               batchConflicts.push({
                 requestId: req.id,
                 url: '/v1/sync/push',
@@ -243,6 +259,11 @@ export const backgroundSync = {
           await api.post('/visitors/check-in', { passCode: req.operation.passCode, gate: req.operation.gate, visitorName: req.operation.visitorName }, { headers: { 'Idempotency-Key': req.id } });
         } else if (req.operation.type === 'VISITOR_DENY') {
           await api.put(`/visitors/${req.operation.passId}/deny`, {}, { headers: { 'Idempotency-Key': req.id } });
+        } else if (req.operation.type === 'VISITOR_PHOTO') {
+          const photoUrl = await durableStorageAdapter.getItem(req.operation.photoKey);
+          if (photoUrl) {
+            await api.put(`/visitors/${req.operation.passId}/photo`, { photoUrl }, { headers: { 'Idempotency-Key': req.id } });
+          }
         } else if (req.operation.type === 'VISITOR_CHECK_OUT') {
           // Legacy v1 SQLite migration drain handler (new gate scans use GATE_* signed batch sync below).
           await api.post('/visitors/check-out', { passCode: req.operation.passCode, gate: req.operation.gate }, { headers: { 'Idempotency-Key': req.id } });

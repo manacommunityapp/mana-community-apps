@@ -271,8 +271,7 @@ export default function GuardScanScreen() {
 
   /** Checks a visitor in, or throws with the reason. Returns whether the entry is still to be sent. */
   const admit = async (pass: { id: number; passCode: string; visitorName: string }, action: string): Promise<boolean> => {
-    // Photos cannot be saved offline, so do not hold up the gate for one.
-    const photo = offlineSyncService.isOnline ? await captureVisitorPhoto() : undefined;
+    const photo = await captureVisitorPhoto();
     const entry = await checkInAtGate({ ...gateAction(pass), photo });
     if (entry.outcome === 'REFUSED') throw new Error(entry.reason);
     const waitingToSend = entry.outcome === 'QUEUED';

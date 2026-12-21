@@ -72,7 +72,7 @@ an entry disappears from a tablet without reaching the server.
   are always allowed.
 - After 30 minutes in the background the app signs the guard out, and they cannot sign in
   again offline. Keep Mana Gate open on the tablet.
-- Offline, guards cannot take photos, deny a pass, ask a resident for approval or use OTPs.
+- Offline, guards cannot ask a resident for approval or look up a visitor by phone.
 - The remaining issues are in `KNOWN_ISSUES.md`.
 
 ## Builds

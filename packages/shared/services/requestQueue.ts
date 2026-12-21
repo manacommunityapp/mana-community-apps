@@ -28,6 +28,8 @@ export type QueueOperation =
   | { type: 'EXPRESS_CLEARANCE'; passCode: string; gate: string }
   /** A visitor turned away while the tablet was offline; the pass is denied once it is back. */
   | { type: 'VISITOR_DENY'; passId: number; passCode: string }
+  /** Visitor photo saved on the tablet while offline; uploaded once the entry syncs. */
+  | { type: 'VISITOR_PHOTO'; passId: number; passCode: string; photoKey: string }
   | {
       type: 'GATE_VISITOR_CHECK_IN';
       entityId?: number;
@@ -336,9 +338,18 @@ export const requestQueue = {
   },
 
   async remove(id: string): Promise<void> {
+    let photoKeyToDelete: string | undefined;
     await withMutex(async () => {
-      await writeQueue((await readQueue()).filter((entry) => entry.id !== id));
+      const current = await readQueue();
+      const target = current.find((entry) => entry.id === id);
+      if (target?.operation.type === 'VISITOR_PHOTO') {
+        photoKeyToDelete = target.operation.photoKey;
+      }
+      await writeQueue(current.filter((entry) => entry.id !== id));
     });
+    if (photoKeyToDelete) {
+      await durableStorageAdapter.removeItem(photoKeyToDelete).catch(() => undefined);
+    }
     notify();
   },
 
