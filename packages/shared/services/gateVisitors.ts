@@ -73,7 +73,9 @@ async function findSavedPass(passCode: string, communityId: number): Promise<Gat
   if ('bundle' in roster) {
     const { bundle } = roster;
     if (bundle.revokedPassCodes.includes(passCode)) throw new Error('Pass has been revoked or cancelled.');
-    const entry = bundle.entries.find((e) => e.entityType === 'VISITOR_PASS' && e.passCode === passCode);
+    // A pass code, or else an approved visitor's 6-digit OTP from the signed list.
+    const entry = bundle.entries.find((e) => e.entityType === 'VISITOR_PASS' && e.passCode === passCode)
+      ?? offlineGateEngine.findEntryByOtp(bundle, passCode);
     if (entry) {
       const visitor = toVisitor(entry, offlineGateEngine.adjustedNowMs(bundle));
       return (await gatePassState.applyTo([visitor], bundle.localSyncedAtMs ?? 0))[0];
@@ -85,7 +87,7 @@ async function findSavedPass(passCode: string, communityId: number): Promise<Gat
   throw new Error(
     'reason' in roster
       ? roster.reason
-      : 'This pass is not on the list saved on this tablet. Finding a visitor by OTP or phone needs a connection.',
+      : 'This pass or OTP is not on the list saved on this tablet. Finding a visitor by phone needs a connection.',
   );
 }
 

@@ -8,7 +8,7 @@ import { LoadFailed } from '@/components/common/LoadFailed';
 import { COLORS, RADIUS } from '@/constants/config';
 import { ADMIN_COLORS } from '@/constants/adminTheme';
 import { GATE_REVIEWS_KEY, useGateReviews } from '@/hooks/useGateReviews';
-import { gateReviewService, REVIEW_LIST_LIMIT, reviewReason, type GateReviewItem } from '@/services/gateReviewService';
+import { gateReviewService, recordableAs, REVIEW_LIST_LIMIT, reviewReason, type GateReviewItem } from '@/services/gateReviewService';
 
 function titleOf(item: GateReviewItem): string {
   const who = item.subjectName
@@ -32,8 +32,9 @@ export default function GateReviewsScreen() {
   const { data: items = [], isLoading, isError, isRefetching, refetch } = useGateReviews();
 
   const review = useMutation({
-    mutationFn: (id: number) => gateReviewService.markReviewed(id, note.trim()),
-    onSuccess: (_result, id) => {
+    mutationFn: ({ id, record }: { id: number; record: boolean }) =>
+      record ? gateReviewService.recordAndReview(id, note.trim()) : gateReviewService.markReviewed(id, note.trim()),
+    onSuccess: (_result, { id }) => {
       setOpenId(null);
       queryClient.setQueryData<GateReviewItem[]>(GATE_REVIEWS_KEY, (old) => old?.filter((item) => item.id !== id));
       void queryClient.invalidateQueries({ queryKey: GATE_REVIEWS_KEY });
@@ -80,11 +81,23 @@ export default function GateReviewsScreen() {
                 accessibilityRole="button"
                 style={[s.primary, s.grow, review.isPending && s.disabled]}
                 disabled={review.isPending}
-                onPress={() => review.mutate(item.id)}
+                onPress={() => review.mutate({ id: item.id, record: false })}
               >
                 <Text style={s.primaryText}>{review.isPending ? 'Saving…' : 'Mark reviewed'}</Text>
               </TouchableOpacity>
             </View>
+            {recordableAs(item) && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[s.primary, review.isPending && s.disabled]}
+                disabled={review.isPending}
+                onPress={() => review.mutate({ id: item.id, record: true })}
+              >
+                <Text style={s.primaryText}>
+                  {recordableAs(item) === 'exit' ? 'Record that they left' : 'Record that they came in'}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
           <TouchableOpacity accessibilityRole="button" style={s.review} disabled={review.isPending} onPress={() => open(item.id)}>
@@ -103,7 +116,7 @@ export default function GateReviewsScreen() {
         </TouchableOpacity>
         <View style={s.grow}>
           <Text style={s.title}>Gate entries to review</Text>
-          <Text style={s.meta}>Marking one reviewed does not change the visitor&apos;s record.</Text>
+          <Text style={s.meta}>Marking one reviewed does not change the visitor&apos;s record; recording it does.</Text>
         </View>
       </View>
       {isLoading ? (

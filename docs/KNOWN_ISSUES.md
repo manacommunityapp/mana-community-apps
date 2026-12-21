@@ -7,10 +7,8 @@ reading the code; not reproduced on a device.
 | App | Issue | Where |
 |---|---|---|
 | Gate | Any guard login can register a new tablet or fetch the key of one whose code it knows, so tablet identity stops mistakes and lost tablets, not a determined insider | backend `GateOfflineSecurityService` |
-| Gate | OTP and phone lookup search every community, then refuse another community's match, which can hide the right one | backend `VisitorPassService` |
-| Gate | Reviewing a refused entry does not correct the visitor record; an admin cannot record the missed entry or exit | `app/admin-role/gate-reviews.tsx` |
 | Gate | A guard is signed out after the app spends 30 minutes in the background, and cannot sign back in while offline | `hooks/useIdleTimeout.ts` |
-| Gate | No photo is taken offline; denying, walk-in approval and OTPs need a connection | `app/guard/tabs/scan.tsx` |
+| Gate | No photo is taken offline, approving a walk-in needs a connection (it asks the resident), and finding a visitor by phone needs one too | `app/guard/tabs/scan.tsx` |
 | Health | No lab or home-care partner is connected, so lab packages, home sample collection and home care show nothing; residents cannot upload their own records (the server cannot store them) | `services/healthService.ts`, backend `HealthDomainService` |
 | Health | About 35 health addresses on the server make their data up: hospitals, radiology, blood bank, bed availability, ABHA, insurance claims, surgery, mental health, dental, OPD queue, prescriptions, refills and Mana Gold. Several pretend to succeed (an invented claim number, Gold shown active without payment, a named care buddy with a phone number). No app calls them | backend `HealthDomainService` |
 | Health | The video room pretends to connect and to save a prescription. Nothing links to it now; replace it when a video service is chosen | `app/health/appointments/video-room.tsx` |
@@ -64,3 +62,6 @@ reading the code; not reproduced on a device.
 - **Daily Help:** the screen's entry and exit buttons could never work (the server takes staff gate entries only from gate staff, and the app sent the resident's own user number as the staff ID). It now says arrivals are recorded at the gate and links to My Help.
 - **Health emergency:** its SOS button said "dispatched" without sending anything, and the callback form only waited. Both now reach the server; if the SOS fails, the resident is told plainly and offered 108. Emergency contacts are the society's own.
 - **Health sections:** camps, camp registration, the benefits summary, care journeys and the family's records use the server's real addresses. The records screen no longer invents share links, access tokens or encryption claims, and no longer pretends an upload was saved. Lab booking no longer confirms a collection nobody will make, and the server no longer names a made-up phlebotomist.
+- **Gate lookups:** pass codes, OTPs and phone numbers are looked up only within the guard's own society, so another society's visitor with the same 6-digit OTP can no longer be found or get in the way.
+- **Refused offline entries:** when the refusal was about the pass's status (let in on an expired pass, left without a recorded entry, entry arriving after the exit), the office can record what really happened from Gate entries to review. Suspect tablets and replays stay refused.
+- **Offline gate:** a visitor's 6-digit OTP now works offline from a signed list sent with the tablet's pass list (older apps ignore it). Denying a visitor offline is saved on the tablet and sent when it is back online.

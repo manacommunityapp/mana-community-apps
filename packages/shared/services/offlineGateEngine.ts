@@ -46,6 +46,10 @@ export interface SignedGateRosterBundle {
   signatureVersion?: number;
   entries: SignedPreAuthEntry[];
   revokedPassCodes: string[];
+  /** SHA-256 of approved visitors' OTPs, by pass, for checking an OTP offline. Absent from older servers. */
+  otpCodes?: { entityId: number; otpHash: string }[];
+  /** Signs {@link otpCodes} on its own, so the rest of the roster verifies without it. */
+  otpSignature?: string;
   /** Local wall/monotonic anchor recorded at sync time */
   localSyncedAtMs?: number;
 }
@@ -161,6 +165,12 @@ function utf8Encode(str: string): Uint8Array {
     else bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
   }
   return new Uint8Array(bytes);
+}
+
+export function sha256Hex(message: string): string {
+  return Array.from(sha256Bytes(utf8Encode(message)))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 export function hmacSha256Hex(secret: string, message: string): string {
@@ -331,6 +341,22 @@ export const offlineGateEngine = {
       return { reason: 'The offline pass list is for a different community. Reconnect to refresh.' };
     }
     return { bundle };
+  },
+
+  /**
+   * The approved visitor whose OTP this is, from the saved roster, or null. Only used when the
+   * OTP list carries a valid signature, so codes cannot be added on the tablet.
+   */
+  findEntryByOtp(bundle: SignedGateRosterBundle, otp: string): SignedPreAuthEntry | null {
+    const code = otp.trim();
+    if (!/^\d{6}$/.test(code) || !bundle.otpCodes?.length || !bundle.otpSignature) return null;
+    const base = `${bundle.communityId}|${bundle.deviceId}|${bundle.rosterVersion}|${bundle.serverEpochMs}`;
+    const listed = [...bundle.otpCodes].sort((a, b) => a.entityId - b.entityId).map((o) => `${o.entityId}~${o.otpHash}`).join(';');
+    if (hmacSha256Hex(bundle.signingSecret, `${base}|otp|${listed}`) !== bundle.otpSignature) return null;
+    const hash = sha256Hex(code);
+    const match = bundle.otpCodes.find((o) => o.otpHash === hash);
+    if (!match) return null;
+    return bundle.entries.find((e) => e.entityType === 'VISITOR_PASS' && e.entityId === match.entityId) ?? null;
   },
 
   verifyBundleSignature(bundle: SignedGateRosterBundle): boolean {

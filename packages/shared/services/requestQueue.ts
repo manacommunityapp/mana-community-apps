@@ -26,6 +26,8 @@ export type QueueOperation =
   | { type: 'VISITOR_CHECK_IN'; passCode: string; gate: string; visitorName?: string }
   | { type: 'VISITOR_CHECK_OUT'; passCode: string; gate: string }
   | { type: 'EXPRESS_CLEARANCE'; passCode: string; gate: string }
+  /** A visitor turned away while the tablet was offline; the pass is denied once it is back. */
+  | { type: 'VISITOR_DENY'; passId: number; passCode: string }
   | {
       type: 'GATE_VISITOR_CHECK_IN';
       entityId?: number;

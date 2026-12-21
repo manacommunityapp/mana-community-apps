@@ -137,7 +137,7 @@ export default function OfflineSyncScreen() {
               </View>
 
               <Text style={styles.mutationId}>
-                #{item.seqId} · {item.operation.type === 'MARK_BILL_PAID' ? `Bill ${item.operation.billId}` : `${item.operation.passCode} (${item.operation.gate})`}
+                #{item.seqId} · {item.operation.type === 'MARK_BILL_PAID' ? `Bill ${item.operation.billId}` : item.operation.type === 'VISITOR_DENY' ? `${item.operation.passCode} (denied)` : `${item.operation.passCode} (${item.operation.gate})`}
               </Text>
               <Text style={styles.mutationPayload} numberOfLines={2}>
                 {item.lastError ?? `${item.retryCount} retry attempt(s)`}

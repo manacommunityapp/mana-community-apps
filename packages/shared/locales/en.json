@@ -648,6 +648,7 @@
     "exitRefused": "Exit not recorded",
     "denyFailed": "Pass not denied",
     "denyNeedsConnection": "Denying a pass needs a connection. Turn the visitor away now and deny the pass once you are back online.",
+    "deniedQueued": "Turned away. The denial is saved on this tablet and sent when it is back online.",
     "signOutWaiting": "%{n} not sent yet. Only you can send them, by signing in again on this tablet.",
     "signOutOffline": "You are offline. You cannot sign back in until the connection returns.",
     "alertNotSentTitle": "Alert not sent",
