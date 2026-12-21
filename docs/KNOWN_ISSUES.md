@@ -20,11 +20,10 @@ reading the code; not reproduced on a device.
 | Health | The server still returns made-up hospitals, radiology centres and blood bank stock | backend `HealthDomainService` |
 | Health | The video room pretends to connect and to save a prescription. Nothing links to it now; replace it when a video service is chosen | `app/health/appointments/video-room.tsx` |
 | Community | Video consultations open meet.manacommunity.in, which does not exist | `app/health/care-journey/index.tsx` |
-| Home Services | The older home services admin API (`/api/home-services/bookings`, `/packages`, `/plans`, `/quality`) has no community check, and anyone signed in can add packages, plans, photos and rework requests. Status changes are now admin only. No app calls it; remove it or lock it down | backend `homeservices` controllers |
 | Health | A started appointment refund waits as pending, as room bookings do; nothing yet sends it to the payment provider | backend `UnifiedPaymentOrderService.initiateRefund` |
+| Community | Recurring plans can only be listed, paused and cancelled: nothing creates new ones, and the bookings the daily job makes from active plans have no screen or endpoint | backend `HsRecurringPlanService` |
 | All | Notifications only reach phones whose app has been updated to say which app it is, or older installs, which get them all | `services/profileService.ts` |
 | Community | The resident cannot see the technician's photos; only the technician and the office can | backend `FileStorageController` |
-| Community | Home Services > Workers and Recurring Plans call server addresses that do not exist | `services/homeServicesService.ts` |
 | Community | Most of the Privacy screens (data requests, health log, settings, export) read server replies wrongly or call missing addresses | `services/privacyService.ts` |
 | Community | Two role helpers choose different default roles | `platform/AppRoot.tsx`, `hooks/useRoleSwitcher.ts` |
 
@@ -61,3 +60,4 @@ reading the code; not reproduced on a device.
 - **Database enums:** documents, the audit journal, cold chain, recurring baskets and the older home services tables could not be saved or searched on the real database (22 columns are Postgres enums the server wrote as text). All now save and search. No database change is needed.
 - **Commerce QR:** an order's handover QR is now random and shown only to the buyer; it was the order number with a prefix, which the seller knows. Backend migration V725 replaces the old codes.
 - **Health refunds:** cancelling a paid appointment, by the resident or the doctor, starts its refund; a payment that arrives after cancelling is refunded too. If the refund cannot start, the appointment is not cancelled.
+- **Older home services API removed:** its bookings, packages, quality, payouts, ratings and workers endpoints had no community checks and anyone signed in could add records; no app used them. Only a resident's own recurring plans remain (list, pause, cancel). The Workers screen now lists the society's verified technicians from the current API.

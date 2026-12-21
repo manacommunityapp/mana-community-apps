@@ -12,17 +12,19 @@ export default function RecurringPlans() {
   };
   useEffect(() => { load(); }, []);
 
+  const failed = (e: unknown) => Alert.alert('Could not update the plan', e instanceof Error ? e.message : 'Please try again.');
+
   const pause = (id: number) => {
     Alert.alert('Pause Plan', 'Pause this recurring plan?', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Pause', onPress: () => homeServicesService.pausePlan(id).then(load) },
+      { text: 'Pause', onPress: () => homeServicesService.pausePlan(id).then(load).catch(failed) },
     ]);
   };
 
   const cancel = (id: number) => {
     Alert.alert('Cancel Plan', 'Cancel this recurring plan?', [
       { text: 'No', style: 'cancel' },
-      { text: 'Cancel Plan', style: 'destructive', onPress: () => homeServicesService.cancelPlan(id).then(load) },
+      { text: 'Cancel Plan', style: 'destructive', onPress: () => homeServicesService.cancelPlan(id).then(load).catch(failed) },
     ]);
   };
 

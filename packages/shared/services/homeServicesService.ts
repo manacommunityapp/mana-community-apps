@@ -370,24 +370,6 @@ export interface BookWorkerRequest {
 
 
 
-
-export interface HsWorker {
-  id: number;
-  name: string;
-  phone?: string;
-  rating?: number;
-  totalJobs: number;
-  isActive: boolean;
-}
-
-export interface HsServicePackage {
-  id: number;
-  name: string;
-  category: string;
-  durationMinutes: number;
-  basePrice: number;
-}
-
 export interface HsBooking {
   id: number;
   category: string;
@@ -761,38 +743,14 @@ export const homeServicesService = {
   },
 
 
-  listWorkers: (category?: string) =>
-    api.get<HsWorker[]>(`/api/home-services/workers${category ? `?category=${category}` : ''}`).then(r => r.data),
-  listPackages: (category?: string) =>
-    api.get<HsServicePackage[]>(`/api/home-services/packages${category ? `?category=${category}` : ''}`).then(r => r.data),
   createBooking: (data: Partial<HsBooking>) =>
     api.post<HsBooking>(`/api/home-services/bookings`, data).then(r => r.data),
   myBookings: () =>
     api.get<HsBooking[]>(`/api/home-services/bookings/my`).then(r => r.data),
   myPlans: () =>
     api.get<HsRecurringPlan[]>(`/api/home-services/plans/my`).then(r => r.data),
-  createPlan: (data: Partial<HsRecurringPlan>) =>
-    api.post<HsRecurringPlan>(`/api/home-services/plans`, data).then(r => r.data),
   pausePlan: (id: number) =>
     api.put<HsRecurringPlan>(`/api/home-services/plans/${id}/pause`, {}).then(r => r.data),
   cancelPlan: (id: number) =>
     api.delete<HsRecurringPlan>(`/api/home-services/plans/${id}`).then(r => r.data),
-  upsertMorningOverride: (planId: number, deliveryDate: string, overrideQty: number, paused = false) =>
-    api.put<any>(`/api/home-services/plans/${planId}/override`, { deliveryDate, overrideQty, paused }).then(r => r.data),
-  quoteDynamicSlot: (payload: { basePrice: number; isWeekend: boolean; zoneUtilizationPct: number; sameCommunityCluster: boolean }) =>
-    api.post<any>('/api/home-services/bookings/quote-dynamic', payload).then(r => r.data),
-  holdSlot: (slotId: number, holdToken: string) =>
-    api.post<any>(`/api/home-services/bookings/slots/${slotId}/hold`, { holdToken }).then(r => r.data),
-  confirmHeldSlot: (slotId: number, payload: { holdToken: string; flatNumber: string; category: string; quotedPrice: number }) =>
-    api.post<any>(`/api/home-services/bookings/slots/${slotId}/confirm`, payload).then(r => r.data),
-  initiateSplitOrder: (payload: {
-    orderRef: string;
-    bookingId?: number;
-    vendorId: number;
-    grossAmount: number;
-    pointsUsed: number;
-    couponCode?: string;
-    couponDiscount: number;
-    upiAmount: number;
-  }) => api.post<any>('/api/home-services/payouts/multi-tender/initiate', payload).then(r => r.data),
 };
