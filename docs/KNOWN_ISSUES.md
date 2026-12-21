@@ -16,13 +16,12 @@ reading the code; not reproduced on a device.
 | Gate | The tab badges always show 4 visitors and 2 incidents | `app/guard/tabs/_layout.tsx` |
 | Fresh | After five wrong codes only an admin can close the delivery | backend `FreshFulfilmentGroupService` |
 | Partner | Packing Manifest asks for a made-up vendor, `v-kitchen-01` | `app/vendor/fresh/packing-manifest.tsx` |
-| Commerce | An order's QR code is just its order number, so a seller can work it out and finish a non-Fresh order without the buyer | backend `CommerceCoreServiceImpl.verifyHandover` |
-| Health | Cancelling a paid appointment does not refund it. No screen takes payment yet | backend `HealthDoctorService`, `HealthDomainService` |
 | Health | Labs, records, benefits, camps, home care and care journeys in the app call server addresses that do not exist | `services/healthService.ts` |
 | Health | The server still returns made-up hospitals, radiology centres and blood bank stock | backend `HealthDomainService` |
 | Health | The video room pretends to connect and to save a prescription. Nothing links to it now; replace it when a video service is chosen | `app/health/appointments/video-room.tsx` |
 | Community | Video consultations open meet.manacommunity.in, which does not exist | `app/health/care-journey/index.tsx` |
-| All | 20 other database columns are Postgres enums the server writes as text, so saving those records fails: documents, audit journal, cold chain, recurring baskets and the older home services tables (`hs_*`). Found by checking the column types; each needs its labels compared before it is switched | backend entities |
+| Home Services | The older home services admin API (`/api/home-services/bookings`, `/packages`, `/plans`, `/quality`) has no community check, and anyone signed in can add packages, plans, photos and rework requests. Status changes are now admin only. No app calls it; remove it or lock it down | backend `homeservices` controllers |
+| Health | A started appointment refund waits as pending, as room bookings do; nothing yet sends it to the payment provider | backend `UnifiedPaymentOrderService.initiateRefund` |
 | All | Notifications only reach phones whose app has been updated to say which app it is, or older installs, which get them all | `services/profileService.ts` |
 | Community | The resident cannot see the technician's photos; only the technician and the office can | backend `FileStorageController` |
 | Community | Home Services > Workers and Recurring Plans call server addresses that do not exist | `services/homeServicesService.ts` |
@@ -59,3 +58,6 @@ reading the code; not reproduced on a device.
 - **Fresh refunds:** a vendor's failed delivery refunds only that vendor's share, cash on delivery refunds nothing, and the order becomes delivered or partly delivered with its last delivery.
 - **Refunds everywhere:** every refund failed on the real database (an enum column was written as text). Food and Fresh refunds now save.
 - **Notifications:** each app tells the server which app a push token is for (backend migration V724). Technicians are told of new and cancelled jobs in Field; residents of accepted, started, finished and cancelled jobs and appointments in Community; doctors of new and cancelled requests in Health Pro. Tapping one opens the right screen.
+- **Database enums:** documents, the audit journal, cold chain, recurring baskets and the older home services tables could not be saved or searched on the real database (22 columns are Postgres enums the server wrote as text). All now save and search. No database change is needed.
+- **Commerce QR:** an order's handover QR is now random and shown only to the buyer; it was the order number with a prefix, which the seller knows. Backend migration V725 replaces the old codes.
+- **Health refunds:** cancelling a paid appointment, by the resident or the doctor, starts its refund; a payment that arrives after cancelling is refunded too. If the refund cannot start, the appointment is not cancelled.
