@@ -14,19 +14,16 @@ reading the code; not reproduced on a device.
 | Gate | A guard is signed out after the app spends 30 minutes in the background, and cannot sign back in while offline | `hooks/useIdleTimeout.ts` |
 | Gate | No photo is taken offline; denying, walk-in approval and OTPs need a connection | `app/guard/tabs/scan.tsx` |
 | Gate | The tab badges always show 4 visitors and 2 incidents | `app/guard/tabs/_layout.tsx` |
-| Fresh | Failing one vendor's delivery refunds the customer's whole order, even when other vendors are delivering part of it | backend `FreshDeliveryLifecycleService` |
-| Fresh | The order itself is not marked delivered when its last delivery is | backend `FreshFulfilmentGroupService` |
 | Fresh | After five wrong codes only an admin can close the delivery | backend `FreshFulfilmentGroupService` |
 | Partner | Packing Manifest asks for a made-up vendor, `v-kitchen-01` | `app/vendor/fresh/packing-manifest.tsx` |
 | Commerce | An order's QR code is just its order number, so a seller can work it out and finish a non-Fresh order without the buyer | backend `CommerceCoreServiceImpl.verifyHandover` |
 | Health | Cancelling a paid appointment does not refund it. No screen takes payment yet | backend `HealthDoctorService`, `HealthDomainService` |
-| Health | Nobody is notified when an appointment is requested, confirmed or cancelled | backend `HealthDoctorService` |
 | Health | Labs, records, benefits, camps, home care and care journeys in the app call server addresses that do not exist | `services/healthService.ts` |
 | Health | The server still returns made-up hospitals, radiology centres and blood bank stock | backend `HealthDomainService` |
 | Health | The video room pretends to connect and to save a prescription. Nothing links to it now; replace it when a video service is chosen | `app/health/appointments/video-room.tsx` |
-| All | Push registration doesn't say which app the token belongs to | `services/profileService.ts` and backend |
 | Community | Video consultations open meet.manacommunity.in, which does not exist | `app/health/care-journey/index.tsx` |
-| Community | Technicians are not notified of new jobs, nor residents when one is accepted | backend `HomeServiceBookingService` |
+| All | 20 other database columns are Postgres enums the server writes as text, so saving those records fails: documents, audit journal, cold chain, recurring baskets and the older home services tables (`hs_*`). Found by checking the column types; each needs its labels compared before it is switched | backend entities |
+| All | Notifications only reach phones whose app has been updated to say which app it is, or older installs, which get them all | `services/profileService.ts` |
 | Community | The resident cannot see the technician's photos; only the technician and the office can | backend `FileStorageController` |
 | Community | Home Services > Workers and Recurring Plans call server addresses that do not exist | `services/homeServicesService.ts` |
 | Community | Most of the Privacy screens (data requests, health log, settings, export) read server replies wrongly or call missing addresses | `services/privacyService.ts` |
@@ -59,3 +56,6 @@ reading the code; not reproduced on a device.
 - **Fresh deliveries:** drivers see only deliveries of a vendor they are staff of, with the real address and cash to collect. Vendors never receive the customer's code, and need it to mark a delivery done. Failed deliveries are recorded and refunded once. Changing a delivery also failed on the real database before (a JSON column was mapped as text).
 - **Health appointments:** the doctor list was made up and booking called addresses that do not exist. Admins now add doctors, set hours, verify their registration and link their login (Profile > Doctors). Residents request a real free slot at the doctor's fee; the doctor confirms and completes it. A doctor's reads of their list go to the health access log, and calendar entries use Indian time. No database change is needed.
 - **Health, removed because they were not real:** the "Consult Now" queue, appointment reminders, doctor reviews and ratings, the allergy field on family profiles, and the provider screen's slots, rates, queries and staff tabs.
+- **Fresh refunds:** a vendor's failed delivery refunds only that vendor's share, cash on delivery refunds nothing, and the order becomes delivered or partly delivered with its last delivery.
+- **Refunds everywhere:** every refund failed on the real database (an enum column was written as text). Food and Fresh refunds now save.
+- **Notifications:** each app tells the server which app a push token is for (backend migration V724). Technicians are told of new and cancelled jobs in Field; residents of accepted, started, finished and cancelled jobs and appointments in Community; doctors of new and cancelled requests in Health Pro. Tapping one opens the right screen.

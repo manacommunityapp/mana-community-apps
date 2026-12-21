@@ -199,6 +199,16 @@ export function resolveRoute(data: Record<string, unknown>): string | null {
     case 'INVOICE':
       return '/finance';
 
+    // Home services and health appointments
+    case 'HOME_SERVICE_JOB':
+      return '/home-services/provider-deck';
+    case 'HOME_SERVICE_BOOKING':
+      return data.bookingId ? `/home-services/tracking/${data.bookingId}` : '/home-services/bookings';
+    case 'HEALTH_APPOINTMENT_REQUEST':
+      return '/health/provider';
+    case 'HEALTH_APPOINTMENT':
+      return data.appointmentId ? `/health/appointments/${data.appointmentId}` : '/health';
+
     // Helpdesk
     case 'TICKET_UPDATE':
     case 'TICKET_ASSIGNED':

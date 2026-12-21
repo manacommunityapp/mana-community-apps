@@ -1,4 +1,5 @@
 import api from './apiClient';
+import { currentAppId } from '@/platform/currentApp';
 import { inferMimeType, verifyServerUploadResponse } from '@/security';
 import type { UserProfileResponse } from '@/types/api';
 
@@ -168,7 +169,8 @@ export const profileService = {
 
   async registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void> {
     try {
-      await api.post('/users/push-token', { token, platform });
+      // Which app, so the server sends each notification to the app that can open it.
+      await api.post('/users/push-token', { token, platform, app: currentAppId });
     } catch {
       // Push token registration failures are non-critical
     }

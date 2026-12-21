@@ -1,7 +1,9 @@
 import api from '@/services/apiClient';
 import { describeHours, doctorAdminService, EMPTY_DOCTOR, EMPTY_HOURS, hoursForm } from '@/services/doctorAdminService';
 import { dayLabel, healthService, timeLabel } from '@/services/healthService';
+import { profileService } from '@/services/profileService';
 
+jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: { manaApp: 'healthpro' } } } }));
 jest.mock('@/services/apiClient', () => ({
   __esModule: true,
   default: { get: jest.fn(), post: jest.fn(), put: jest.fn() },
@@ -102,5 +104,13 @@ describe('doctorAdminService', () => {
       days: [1, 3], morningStart: '09:00', morningEnd: '12:00', eveningStart: '', eveningEnd: '', slotMinutes: '15',
     });
     expect(hoursForm([])).toBe(EMPTY_HOURS);
+  });
+});
+
+describe('push registration', () => {
+  it('says which app the token belongs to', async () => {
+    client.post.mockResolvedValue({ data: {} });
+    await profileService.registerPushToken('ExponentPushToken[x]', 'android');
+    expect(client.post).toHaveBeenCalledWith('/users/push-token', { token: 'ExponentPushToken[x]', platform: 'android', app: 'healthpro' });
   });
 });
