@@ -93,6 +93,7 @@ export const authService = {
     });
     await tokenStore.setAccess(res.data.token);
     await tokenStore.setRefresh(res.data.refreshToken);
+    await tokenStore.setLastOnlineAuthAt();
     return res.data;
   },
 
@@ -101,6 +102,7 @@ export const authService = {
     const res = await api.post<LoginResponse>('/auth/register', payload);
     await tokenStore.setAccess(res.data.token);
     await tokenStore.setRefresh(res.data.refreshToken);
+    await tokenStore.setLastOnlineAuthAt();
     return res.data;
   },
 
@@ -150,6 +152,7 @@ export const authService = {
     };
     // Persist to encrypted SecureStore so loadUser() can hydrate the app when offline.
     tokenStore.setCachedProfile(JSON.stringify(profile)).catch(() => {});
+    tokenStore.setLastOnlineAuthAt().catch(() => {});
     return profile;
   },
 

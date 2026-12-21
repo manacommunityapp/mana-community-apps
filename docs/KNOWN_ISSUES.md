@@ -6,7 +6,6 @@ reading the code; not reproduced on a device.
 
 | App | Issue | Where |
 |---|---|---|
-| Gate | A guard is signed out after the app spends 30 minutes in the background, and cannot sign back in while offline | `hooks/useIdleTimeout.ts` |
 | Gate | Approving a walk-in needs a connection (it asks the resident), and finding a visitor by phone needs one too | `app/guard/tabs/scan.tsx` |
 | Health | No lab or home-care partner is connected, so lab packages, home sample collection and home care show nothing; residents cannot upload their own records (the server cannot store them) | `services/healthService.ts`, backend `HealthDomainService` |
 | Health | About 35 health addresses on the server make their data up: hospitals, radiology, blood bank, bed availability, ABHA, insurance claims, surgery, mental health, dental, OPD queue, prescriptions, refills and Mana Gold. Several pretend to succeed (an invented claim number, Gold shown active without payment, a named care buddy with a phone number). No app calls them | backend `HealthDomainService` |
@@ -69,4 +68,5 @@ reading the code; not reproduced on a device.
 - **Visitor invites:** a resident's Deny on an approved invite now cancels it (it called reject, which refuses approved passes). Expired and cancelled invites show under history instead of as upcoming visitors with buttons that could not work.
 - **Health consent:** the health screens asked for HEALTHCARE_DATA, which the server's consent list does not accept, so they could never open; they now ask for HEALTH_RECORDS, which the server added to its list.
 - **Offline visitor photos:** photos captured while offline are stored on the tablet and uploaded once the check-in syncs (`services/gateCheckIn.ts`, `services/backgroundSync.ts`).
+- **Guard idle lock:** after 30 minutes in the background, Mana Gate locks locally (`BiometricLockModal`) instead of signing out, so guards unlock offline with their 4-digit PIN or device lock for up to 24 hours since last online sign-in (`hooks/useIdleTimeout.ts`, `components/gate/GuardPinSetupModal.tsx`).
 - **Brought level with the live app (22 Dec):** its privacy service, Privacy screen, consent prompt and health record screens as merged on GitHub (#147, #149), including caregivers viewing records they were given access to, and its Expo package update (#148) across all app and shared packages.

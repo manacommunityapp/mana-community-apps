@@ -10,14 +10,16 @@ export function useAppBiometrics() {
 
   const refreshLockConfig = useCallback(async () => {
     try {
-      const [available, type, enabled] = await Promise.all([
+      const [available, type, enabled, persistedLock] = await Promise.all([
         appLockService.isBiometricsAvailable(),
         appLockService.getBiometricType(),
         appLockService.isAppLockEnabled(),
+        appLockService.isSessionLocked(),
       ]);
       setIsSupported(available);
       setBiometricType(type);
       setAppLockEnabled(enabled);
+      if (persistedLock) setIsLocked(true);
     } catch (err) {
       console.warn('Failed to load lock config', err);
     }
@@ -51,10 +53,21 @@ export function useAppBiometrics() {
   const authenticate = useCallback(async (): Promise<boolean> => {
     const res = await appLockService.authenticateBiometrics('Unlock Mana Community');
     if (res.success) {
+      await appLockService.setSessionLocked(false);
       setIsLocked(false);
       return true;
     }
     return false;
+  }, []);
+
+  const unlock = useCallback(async () => {
+    await appLockService.setSessionLocked(false);
+    setIsLocked(false);
+  }, []);
+
+  const lock = useCallback(async () => {
+    await appLockService.setSessionLocked(true);
+    setIsLocked(true);
   }, []);
 
   return {
@@ -63,8 +76,8 @@ export function useAppBiometrics() {
     appLockEnabled,
     isLocked,
     authenticate,
-    unlock: () => setIsLocked(false),
-    lock: () => setIsLocked(true),
+    unlock,
+    lock,
     refreshLockConfig,
   };
 }

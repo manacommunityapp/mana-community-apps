@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { appLockService, BiometricType } from '@/services/appLockService';
 import { useAuth } from '@/hooks/useAuth';
+import { currentApp, currentAppId } from '@/platform/currentApp';
 import { COLORS, RADIUS, SPACING, FONTS } from '@/constants/config';
 
 interface BiometricLockModalProps {
@@ -20,30 +21,37 @@ interface BiometricLockModalProps {
 }
 
 export const BiometricLockModal: React.FC<BiometricLockModalProps> = ({ visible, onUnlock }) => {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const [pin, setPin] = useState<string>('');
   const [hasCustomPin, setHasCustomPin] = useState<boolean>(false);
   const [biometricType, setBiometricType] = useState<BiometricType>('none');
   const [bioAvailable, setBioAvailable] = useState<boolean>(false);
+  const [deviceAuthAvailable, setDeviceAuthAvailable] = useState<boolean>(false);
   const [pinError, setPinError] = useState<string>('');
+  const [failedAttempts, setFailedAttempts] = useState<number>(0);
+  const [cooldownUntil, setCooldownUntil] = useState<number>(0);
 
   useEffect(() => {
     if (visible) {
       setPin('');
       setPinError('');
+      setFailedAttempts(0);
+      setCooldownUntil(0);
       loadLockState();
     }
-  }, [visible]);
+  }, [visible, user?.id]);
 
   const loadLockState = async () => {
     try {
-      const [type, available, customPin] = await Promise.all([
+      const [type, available, deviceAuth, customPin] = await Promise.all([
         appLockService.getBiometricType(),
         appLockService.isBiometricsAvailable(),
-        appLockService.hasPin(),
+        appLockService.hasDeviceAuth(),
+        appLockService.hasPin(user?.id),
       ]);
       setBiometricType(type);
       setBioAvailable(available);
+      setDeviceAuthAvailable(deviceAuth);
       setHasCustomPin(customPin);
 
       // Automatically trigger biometric prompt on open
@@ -60,8 +68,8 @@ export const BiometricLockModal: React.FC<BiometricLockModalProps> = ({ visible,
   const handleBiometricAuth = async () => {
     const res = await appLockService.authenticateBiometrics(
       biometricType === 'face'
-        ? 'Unlock Mana with Face ID'
-        : 'Unlock Mana with Fingerprint'
+        ? 'Unlock with Face ID'
+        : 'Unlock with Fingerprint'
     );
     if (res.success) {
       onUnlock();
@@ -70,21 +78,38 @@ export const BiometricLockModal: React.FC<BiometricLockModalProps> = ({ visible,
 
   const handleDigitPress = async (digit: string) => {
     if (pin.length >= 4) return;
+    if (Date.now() < cooldownUntil) {
+      const secs = Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000));
+      setPinError(`Too many attempts. Try again in ${secs}s`);
+      return;
+    }
     const newPin = pin + digit;
     setPin(newPin);
     setPinError('');
 
     if (newPin.length === 4) {
-      // Verify PIN
-      const valid = await appLockService.verifyPin(newPin);
+      const valid = await appLockService.verifyPin(newPin, user?.id);
       if (valid) {
         setPin('');
+        setFailedAttempts(0);
         onUnlock();
       } else {
+        const nextAttempts = failedAttempts + 1;
+        setFailedAttempts(nextAttempts);
         if (Platform.OS !== 'web') {
           Vibration.vibrate(100);
         }
-        setPinError('Incorrect 4-digit PIN');
+        if (nextAttempts >= 10) {
+          setPin('');
+          await logout();
+          return;
+        }
+        if (nextAttempts >= 5) {
+          setCooldownUntil(Date.now() + 30_000);
+          setPinError('Too many wrong PINs. Wait 30s or sign in again.');
+        } else {
+          setPinError('Incorrect 4-digit PIN');
+        }
         setTimeout(() => {
           setPin('');
         }, 400);
@@ -135,10 +160,12 @@ export const BiometricLockModal: React.FC<BiometricLockModalProps> = ({ visible,
               <Ionicons name={biometricIcon} size={48} color="#FFFFFF" />
             </LinearGradient>
           </View>
-          <Text style={styles.title}>Mana Community Locked</Text>
+          <Text style={styles.title}>{`${currentApp.name} Locked`}</Text>
           <Text style={styles.sub}>
-            {hasCustomPin
+            {hasCustomPin && bioAvailable
               ? `Use ${biometricTitle} or enter your 4-digit PIN`
+              : hasCustomPin
+              ? 'Enter your 4-digit PIN to unlock'
               : `Authenticate with ${biometricTitle} or device screen lock`}
           </Text>
         </View>
@@ -246,21 +273,25 @@ export const BiometricLockModal: React.FC<BiometricLockModalProps> = ({ visible,
 
         {/* Fallback & Logout actions */}
         <View style={styles.footer}>
-          <TouchableOpacity
-            style={styles.fallbackBtn}
-            onPress={handleDeviceFallback}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="keypad-outline" size={16} color="#94A3B8" />
-            <Text style={styles.fallbackText}>Use Phone PIN / Pattern / Passcode</Text>
-          </TouchableOpacity>
+          {deviceAuthAvailable && (
+            <TouchableOpacity
+              style={styles.fallbackBtn}
+              onPress={handleDeviceFallback}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="keypad-outline" size={16} color="#94A3B8" />
+              <Text style={styles.fallbackText}>Use Phone PIN / Pattern / Passcode</Text>
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             style={styles.logoutBtn}
             onPress={() => logout()}
             activeOpacity={0.8}
           >
-            <Text style={styles.logoutText}>Log Out / Switch Resident</Text>
+            <Text style={styles.logoutText}>
+              {currentAppId === 'gate' ? 'Sign Out / Switch Guard' : 'Log Out / Switch Resident'}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

@@ -14,6 +14,8 @@ import { useGateStatus } from '@/hooks/useGateStatus';
 import { COLORS, SHADOWS, RADIUS, SPACING, getAvatarColor, getInitials } from '@/constants/config';
 import { GUARD_COLORS } from '@/constants/guardTheme';
 import { safetyService, type GuardShift } from '@/services/safetyService';
+import { GuardPinSetupModal } from '@/components/gate/GuardPinSetupModal';
+import { appLockService } from '@/services/appLockService';
 
 type IoniconsName = keyof typeof Ionicons.glyphMap;
 
@@ -118,6 +120,12 @@ export default function GuardProfileScreen() {
   const [weekShifts, setWeekShifts] = useState<GuardShift[]>([]);
   const [statsLoading, setStatsLoading] = useState(true);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [hasUnlockPin, setHasUnlockPin] = useState(false);
+  const [showPinSetup, setShowPinSetup] = useState(false);
+
+  const refreshUnlockPin = useCallback(() => {
+    appLockService.hasPin(user?.id).then(setHasUnlockPin).catch(() => setHasUnlockPin(false));
+  }, [user?.id]);
 
   const elapsed = useLiveElapsed(todayShift?.status === 'IN_PROGRESS' ? todayShift.checkInTime : null);
 
@@ -141,7 +149,7 @@ export default function GuardProfileScreen() {
     }
   }, [user?.id]);
 
-  useFocusEffect(useCallback(() => { loadStats(); }, [loadStats]));
+  useFocusEffect(useCallback(() => { loadStats(); refreshUnlockPin(); }, [loadStats, refreshUnlockPin]));
 
   // Duty status
   const dutyStatus: 'ON DUTY' | 'OFF DUTY' | 'SCHEDULED' =
@@ -377,6 +385,14 @@ export default function GuardProfileScreen() {
         <View style={s.menuSection}>
           <MenuItem icon="person-outline"        label={t('guardProfile.myProfile')}        sublabel={user?.email} onPress={() => router.push('/profile/edit')} iconColor={GUARD_COLORS.accent} iconBg={GUARD_COLORS.accentLight} />
           <MenuItem icon="notifications-outline" label={t('guardProfile.notifications')}     onPress={() => router.push('/notifications')} />
+          <MenuItem
+            icon="keypad-outline"
+            label="Offline Unlock PIN"
+            sublabel={hasUnlockPin ? '4-digit PIN set for offline unlock' : 'Set a 4-digit PIN to unlock offline'}
+            onPress={() => setShowPinSetup(true)}
+            iconColor={GUARD_COLORS.accent}
+            iconBg={GUARD_COLORS.accentLight}
+          />
           <MenuItem icon="lock-closed-outline"   label={t('guardProfile.changePassword')}   onPress={() => router.push('/settings/password')} />
           <MenuItem icon="settings-outline"      label={t('guardProfile.appSettings')}      onPress={() => router.push('/settings')} />
         </View>
@@ -420,6 +436,12 @@ export default function GuardProfileScreen() {
           </TouchableOpacity>
         </View>
       </Modal>
+      <GuardPinSetupModal
+        visible={showPinSetup}
+        userId={user?.id}
+        onDone={() => { setShowPinSetup(false); refreshUnlockPin(); }}
+        onDismiss={() => setShowPinSetup(false)}
+      />
     </SafeAreaView>
   );
 }

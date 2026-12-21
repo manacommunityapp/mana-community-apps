@@ -32,7 +32,7 @@ import { backgroundSync } from '@/services/backgroundSync';
 import { registerBackgroundSyncTask } from '@/services/backgroundSyncTask';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { defaultHomeForRoles } from '@/hooks/useRoleSwitcher';
-import { currentApp, roleAllowed } from './currentApp';
+import { currentApp, currentAppId, roleAllowed } from './currentApp';
 import { WrongAppScreen } from './WrongAppScreen';
 import { useAppBiometrics } from '@/hooks/useAppBiometrics';
 import { BiometricLockModal } from '@/components/security/BiometricLockModal';
@@ -53,14 +53,19 @@ const queryClient = new QueryClient({
 });
 
 function AuthGuard() {
-  const { isAuthenticated, isLoading, user, roles, loadUser, logout, updateUser } = useAuth();
+  const { isAuthenticated, isLoading, isGuard, user, roles, loadUser, logout, updateUser } = useAuth();
   const router   = useRouter();
   const segments = useSegments();
 
   const isPending  = user?.status === 'PENDING' || user?.status === 'SUSPENDED';
+  const { isLocked, lock, unlock } = useAppBiometrics();
 
   usePushNotifications(isAuthenticated && !isPending);
-  useIdleTimeout(isAuthenticated && !isPending, logout);
+  useIdleTimeout(isAuthenticated && !isPending, logout, {
+    preferLock: currentAppId === 'gate' || isGuard,
+    userId: user?.id,
+    onLock: lock,
+  });
   useDeviceSecurity();
   useRealtimeSync(isAuthenticated && !isPending);
 
@@ -120,8 +125,6 @@ function AuthGuard() {
       router.replace(home as any);
     }
   }, [isAuthenticated, isLoading, isPending, segments, roles]);
-
-  const { isLocked, unlock } = useAppBiometrics();
 
   return (
     <BiometricLockModal

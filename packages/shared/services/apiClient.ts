@@ -160,12 +160,13 @@ export function buildTelemetryHeaders(traceId?: string): Record<string, string> 
   return headers;
 }
 
-const ACCESS_TOKEN_KEY    = 'mana_access_token';
-const REFRESH_TOKEN_KEY   = 'mana_refresh_token';
-const PUSH_TOKEN_KEY      = 'mana_push_token';
+const ACCESS_TOKEN_KEY      = 'mana_access_token';
+const REFRESH_TOKEN_KEY     = 'mana_refresh_token';
+const PUSH_TOKEN_KEY        = 'mana_push_token';
+const LAST_ONLINE_AUTH_KEY  = 'mana_last_online_auth_at';
 // Encrypted snapshot of the last-known UserProfileResponse, used for offline launch.
 // Written after every successful getProfile() call; cleared on logout.
-const CACHED_PROFILE_KEY  = 'mana_cached_profile';
+const CACHED_PROFILE_KEY    = 'mana_cached_profile';
 
 const webStore = {
   getItemAsync: (key: string) => Promise.resolve(typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null),
@@ -173,7 +174,7 @@ const webStore = {
   deleteItemAsync: (key: string) => { try { localStorage.removeItem(key); } catch {} return Promise.resolve(); },
 };
 
-const store = Platform.OS === 'web' ? webStore : SecureStore;
+const store = Platform.OS === 'web' && typeof localStorage !== 'undefined' ? webStore : SecureStore;
 
 const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -204,6 +205,14 @@ export const tokenStore = {
   getCachedProfile:   () => store.getItemAsync(CACHED_PROFILE_KEY),
   setCachedProfile:   (json: string) => store.setItemAsync(CACHED_PROFILE_KEY, json, SECURE_STORE_OPTIONS),
   clearCachedProfile: () => store.deleteItemAsync(CACHED_PROFILE_KEY),
+  getLastOnlineAuthAt: async (): Promise<number | null> => {
+    const raw = await store.getItemAsync(LAST_ONLINE_AUTH_KEY);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  },
+  setLastOnlineAuthAt: (epochMs = Date.now()) =>
+    store.setItemAsync(LAST_ONLINE_AUTH_KEY, String(epochMs), SECURE_STORE_OPTIONS),
   clearAll:           async () => {
     _cachedAccessToken = null;
     await Promise.allSettled([
@@ -211,14 +220,18 @@ export const tokenStore = {
       store.deleteItemAsync(REFRESH_TOKEN_KEY),
       store.deleteItemAsync(PUSH_TOKEN_KEY),
       store.deleteItemAsync(CACHED_PROFILE_KEY),
+      store.deleteItemAsync(LAST_ONLINE_AUTH_KEY),
     ]);
   },
 };
 
-// Eagerly hydrate access token cache
-store.getItemAsync(ACCESS_TOKEN_KEY).then((token) => {
-  if (token) _cachedAccessToken = token;
-}).catch(() => {});
+// Eagerly hydrate access token cache (deferred one microtask so test mocks finish initializing)
+Promise.resolve()
+  .then(() => store.getItemAsync(ACCESS_TOKEN_KEY))
+  .then((token) => {
+    if (token) _cachedAccessToken = token;
+  })
+  .catch(() => {});
 
 // ── Axios instance ─────────────────────────────────────────────
 const api: AxiosInstance = axios.create({

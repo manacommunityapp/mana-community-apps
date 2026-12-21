@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { authService } from '@/services/authService';
+import { appLockService } from '@/services/appLockService';
 import { tokenStore, setAuthExpiredHandler, setTenantContext } from '@/services/apiClient';
 import { switchActiveCommunityContext, fetchModuleCatalog, type SwitchCommunityResponse } from '@/services/communityContextService';
 import type { UserProfileResponse, LoginRequest, RegisterRequest } from '@/types/api';
@@ -297,6 +298,8 @@ export const useAuth = create<AuthState>((set, get) => ({
 
   login: async (data) => {
     const generation = ++authSessionGeneration;
+    await appLockService.setSessionLocked(false);
+    await appLockService.setIdleBackgroundedAt(null);
     const res = await authService.login(data);
     if (generation !== authSessionGeneration) {
       const [accessToken, refreshToken] = await Promise.all([
@@ -518,6 +521,8 @@ export const useAuth = create<AuthState>((set, get) => ({
   logout: async () => {
     ++authSessionGeneration;
     setTenantContext(null);
+    await appLockService.setSessionLocked(false);
+    await appLockService.setIdleBackgroundedAt(null);
     set({
       user: null,
       isAuthenticated: false,
@@ -578,6 +583,8 @@ export const useAuth = create<AuthState>((set, get) => ({
 setAuthExpiredHandler(() => {
   ++authSessionGeneration;
   setTenantContext(null);
+  void appLockService.setSessionLocked(false);
+  void appLockService.setIdleBackgroundedAt(null);
   useAuth.setState({
     user: null,
     isAuthenticated: false,

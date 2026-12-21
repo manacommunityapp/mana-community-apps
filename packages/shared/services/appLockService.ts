@@ -6,6 +6,11 @@ import { getExpoCrypto } from '@/utils/expoCrypto';
 const APP_LOCK_ENABLED_KEY = 'mana_app_lock_enabled';
 const APP_LOCK_PIN_KEY = 'mana_app_lock_pin';
 const APP_LOCK_TIMEOUT_KEY = 'mana_app_lock_timeout';
+const IDLE_BACKGROUNDED_AT_KEY = 'mana_idle_backgrounded_at';
+const SESSION_LOCKED_KEY = 'mana_session_locked';
+
+const pinKeyFor = (userId?: number | string | null): string =>
+  userId != null && String(userId).trim() !== '' ? `${APP_LOCK_PIN_KEY}_${String(userId).trim()}` : APP_LOCK_PIN_KEY;
 
 const webStore = {
   getItemAsync: (key: string) => Promise.resolve(typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null),
@@ -13,7 +18,7 @@ const webStore = {
   deleteItemAsync: (key: string) => { try { localStorage.removeItem(key); } catch {} return Promise.resolve(); },
 };
 
-const store = Platform.OS === 'web' ? webStore : SecureStore;
+const store = Platform.OS === 'web' && typeof localStorage !== 'undefined' ? webStore : SecureStore;
 
 export type BiometricType = 'face' | 'fingerprint' | 'iris' | 'none';
 
@@ -98,9 +103,9 @@ export const appLockService = {
     }
   },
 
-  async hasPin(): Promise<boolean> {
+  async hasPin(userId?: number | string | null): Promise<boolean> {
     try {
-      const stored = await store.getItemAsync(APP_LOCK_PIN_KEY);
+      const stored = await store.getItemAsync(pinKeyFor(userId));
       // A legacy plaintext PIN does not parse, so it reads as "no PIN set"
       // and the user is prompted to set a new one.
       return parseStoredPin(stored) !== null;
@@ -109,34 +114,35 @@ export const appLockService = {
     }
   },
 
-  async setPin(pin: string): Promise<boolean> {
+  async setPin(pin: string, userId?: number | string | null): Promise<boolean> {
     try {
       if (!pin || pin.length < 4) return false;
       const Crypto = getExpoCrypto();
       const saltBytes = await Crypto.getRandomBytesAsync(SALT_BYTES);
       const saltHex = toHex(saltBytes);
       const digest = await derivePinDigest(saltHex, pin);
-      await store.setItemAsync(APP_LOCK_PIN_KEY, `${PIN_FORMAT_PREFIX}:${saltHex}:${digest}`);
+      await store.setItemAsync(pinKeyFor(userId), `${PIN_FORMAT_PREFIX}:${saltHex}:${digest}`);
       return true;
     } catch {
       return false;
     }
   },
 
-  async removePin(): Promise<void> {
+  async removePin(userId?: number | string | null): Promise<void> {
     try {
-      await store.deleteItemAsync(APP_LOCK_PIN_KEY);
+      await store.deleteItemAsync(pinKeyFor(userId));
     } catch {}
   },
 
-  async verifyPin(enteredPin: string): Promise<boolean> {
+  async verifyPin(enteredPin: string, userId?: number | string | null): Promise<boolean> {
     try {
-      const stored = await store.getItemAsync(APP_LOCK_PIN_KEY);
+      const key = pinKeyFor(userId);
+      const stored = await store.getItemAsync(key);
       const record = parseStoredPin(stored);
       if (!record) {
         // No PIN, or a legacy plaintext record. Invalidate it so the next
         // `hasPin()` reports false and the user is forced to set a new PIN.
-        if (stored) await store.deleteItemAsync(APP_LOCK_PIN_KEY);
+        if (stored) await store.deleteItemAsync(key);
         return false;
       }
       const candidate = await derivePinDigest(record.saltHex, enteredPin);
@@ -144,6 +150,45 @@ export const appLockService = {
     } catch {
       return false;
     }
+  },
+
+  async getIdleBackgroundedAt(): Promise<number | null> {
+    try {
+      const raw = await store.getItemAsync(IDLE_BACKGROUNDED_AT_KEY);
+      if (!raw) return null;
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async setIdleBackgroundedAt(epochMs: number | null): Promise<void> {
+    try {
+      if (epochMs == null) {
+        await store.deleteItemAsync(IDLE_BACKGROUNDED_AT_KEY);
+      } else {
+        await store.setItemAsync(IDLE_BACKGROUNDED_AT_KEY, String(epochMs));
+      }
+    } catch {}
+  },
+
+  async isSessionLocked(): Promise<boolean> {
+    try {
+      return (await store.getItemAsync(SESSION_LOCKED_KEY)) === 'true';
+    } catch {
+      return false;
+    }
+  },
+
+  async setSessionLocked(locked: boolean): Promise<void> {
+    try {
+      if (locked) {
+        await store.setItemAsync(SESSION_LOCKED_KEY, 'true');
+      } else {
+        await store.deleteItemAsync(SESSION_LOCKED_KEY);
+      }
+    } catch {}
   },
 
   async getLockTimeout(): Promise<number> {
@@ -190,6 +235,26 @@ export const appLockService = {
     } catch {
       return false;
     }
+  },
+
+  async hasDeviceAuth(): Promise<boolean> {
+    try {
+      if (typeof LocalAuthentication.getEnrolledLevelAsync === 'function') {
+        const level = await LocalAuthentication.getEnrolledLevelAsync();
+        return level !== LocalAuthentication.SecurityLevel.NONE;
+      }
+      return await this.isBiometricsAvailable();
+    } catch {
+      return false;
+    }
+  },
+
+  async hasLocalUnlockMethod(userId?: number | string | null): Promise<boolean> {
+    const [pin, device] = await Promise.all([
+      this.hasPin(userId),
+      this.hasDeviceAuth(),
+    ]);
+    return pin || device;
   },
 
   async authenticateBiometrics(promptMessage = 'Unlock Mana Community'): Promise<{ success: boolean; error?: string }> {
