@@ -149,8 +149,8 @@ function ReferralsContent() {
 export default function ReferralsScreen() {
   return (
     <ConsentGate
-      purpose="HEALTHCARE_DATA"
-      purposeLabel="Health records and appointments"
+      purpose="HEALTH_RECORDS"
+      purposeLabel="Health Records"
       description="Access to your specialist referrals requires consent to use your health data for treatment purposes."
     >
       <ReferralsContent />

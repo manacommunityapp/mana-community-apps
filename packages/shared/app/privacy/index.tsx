@@ -17,13 +17,13 @@ import {
 type Tab = 'consents' | 'rights' | 'health-log';
 
 const PURPOSE_LABELS: Record<ConsentPurposeCode, string> = {
-  SERVICE_OPERATION: 'Running the services you use',
-  HEALTHCARE_DATA: 'Health records and appointments',
-  MARKETING: 'Marketing Communications',
-  ANALYTICS: 'Usage Analytics',
-  THIRD_PARTY_SHARING: 'Third-Party Sharing',
-  PROFILE_ENHANCEMENT: 'Profile suggestions',
-  PUSH_NOTIFICATIONS: 'Push notifications',
+  ESSENTIAL: 'Essential Society Operations',
+  PUSH_NOTIFICATIONS: 'Push & SMS Notifications',
+  MARKETING: 'Community Offers & Promotions',
+  ANALYTICS: 'Usage Analytics & Performance',
+  THIRD_PARTY_SHARING: 'Partner Home Services',
+  BIOMETRIC: 'Biometric Gate Access',
+  HEALTH_RECORDS: 'Health Records',
 };
 
 const RIGHTS_LABELS: Record<RightsRequest['requestType'], string> = {

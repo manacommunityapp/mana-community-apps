@@ -259,8 +259,8 @@ function CaregiverContent() {
 export default function CaregiverScreen() {
   return (
     <ConsentGate
-      purpose="HEALTHCARE_DATA"
-      purposeLabel="Health records and appointments"
+      purpose="HEALTH_RECORDS"
+      purposeLabel="Health Records"
       description="Managing caregiver access to your health records requires consent to share your health data for treatment purposes."
     >
       <CaregiverContent />

@@ -1,15 +1,15 @@
 import apiClient from './apiClient';
 import type { UserPrivacySettingsDto, UserDataExportDto, DataDeletionRequestDto } from '@/types/api';
 
-/** The server's consent purposes (ConsentPurposeCode). */
+/** The purposes the server's consent list offers and accepts (PrivacyController's catalog). */
 export type ConsentPurposeCode =
-  | 'SERVICE_OPERATION'
-  | 'HEALTHCARE_DATA'
-  | 'ANALYTICS'
+  | 'ESSENTIAL'
+  | 'PUSH_NOTIFICATIONS'
   | 'MARKETING'
+  | 'ANALYTICS'
   | 'THIRD_PARTY_SHARING'
-  | 'PROFILE_ENHANCEMENT'
-  | 'PUSH_NOTIFICATIONS';
+  | 'BIOMETRIC'
+  | 'HEALTH_RECORDS';
 
 export interface ConsentRecord {
   id: number;
