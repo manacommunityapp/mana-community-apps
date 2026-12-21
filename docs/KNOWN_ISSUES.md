@@ -6,14 +6,12 @@ reading the code; not reproduced on a device.
 
 | App | Issue | Where |
 |---|---|---|
-| Community | Staff self check-in always records "Main Gate"; it runs on their own phone, so there is no tablet to take a gate from | `app/daily-help/index.tsx` |
 | Gate | Any guard login can register a new tablet or fetch the key of one whose code it knows, so tablet identity stops mistakes and lost tablets, not a determined insider | backend `GateOfflineSecurityService` |
-| Gate | Blocking a tablet does not sign its guard out; change that guard's password too | backend `GateTabletService` |
 | Gate | OTP and phone lookup search every community, then refuse another community's match, which can hide the right one | backend `VisitorPassService` |
 | Gate | Reviewing a refused entry does not correct the visitor record; an admin cannot record the missed entry or exit | `app/admin-role/gate-reviews.tsx` |
 | Gate | A guard is signed out after the app spends 30 minutes in the background, and cannot sign back in while offline | `hooks/useIdleTimeout.ts` |
 | Gate | No photo is taken offline; denying, walk-in approval and OTPs need a connection | `app/guard/tabs/scan.tsx` |
-| Health | Labs, records, benefits, camps, home care and care journeys in the app call server addresses that do not exist | `services/healthService.ts` |
+| Health | No lab or home-care partner is connected, so lab packages, home sample collection and home care show nothing; residents cannot upload their own records (the server cannot store them) | `services/healthService.ts`, backend `HealthDomainService` |
 | Health | About 35 health addresses on the server make their data up: hospitals, radiology, blood bank, bed availability, ABHA, insurance claims, surgery, mental health, dental, OPD queue, prescriptions, refills and Mana Gold. Several pretend to succeed (an invented claim number, Gold shown active without payment, a named care buddy with a phone number). No app calls them | backend `HealthDomainService` |
 | Health | The video room pretends to connect and to save a prescription. Nothing links to it now; replace it when a video service is chosen | `app/health/appointments/video-room.tsx` |
 | Community | Video consultations open meet.manacommunity.in, which does not exist | `app/health/care-journey/index.tsx` |
@@ -62,3 +60,7 @@ reading the code; not reproduced on a device.
 - **Starting screen:** sign-in and the role switcher use one rule: a person with a staff or admin role starts in that portal if the app has it, otherwise in the app's home.
 - **Privacy screens:** data-rights requests, the deletion request, data export and settings now use the server's real addresses and read its replies. Residents can see who has read their health records (new `/privacy/health-access-log`). Consent names match the server's purposes.
 - **Gate tab badges:** show the real number of visitors expected and incidents not yet resolved, refreshed every minute; no badge when the count cannot be loaded.
+- **Gate, lost tablet:** blocking a tablet now also signs out the guard who last used it, everywhere. Backend migration V727.
+- **Daily Help:** the screen's entry and exit buttons could never work (the server takes staff gate entries only from gate staff, and the app sent the resident's own user number as the staff ID). It now says arrivals are recorded at the gate and links to My Help.
+- **Health emergency:** its SOS button said "dispatched" without sending anything, and the callback form only waited. Both now reach the server; if the SOS fails, the resident is told plainly and offered 108. Emergency contacts are the society's own.
+- **Health sections:** camps, camp registration, the benefits summary, care journeys and the family's records use the server's real addresses. The records screen no longer invents share links, access tokens or encryption claims, and no longer pretends an upload was saved. Lab booking no longer confirms a collection nobody will make, and the server no longer names a made-up phlebotomist.

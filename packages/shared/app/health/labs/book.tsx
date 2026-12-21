@@ -56,10 +56,8 @@ export default function LabBookingScreen() {
       Alert.alert("Select Patient", "Please choose who the sample collection is for.");
       return;
     }
-    setLoading(true);
-    await new Promise(r => setTimeout(r, 1200));
-    setLoading(false);
-    setBooked(true);
+    // No lab partner is connected yet, so a collection cannot really be booked; say so instead of confirming.
+    Alert.alert("Not available yet", "Home sample collection is not available in your society yet.");
   };
 
   if (booked) {

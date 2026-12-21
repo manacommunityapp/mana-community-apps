@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Share, Modal, TextInput } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Share, Modal, TextInput, Linking } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { healthService } from "@/services/healthService";
 import { MedicalRecordDto, HealthAuditEntry, RecordType } from "@/types/health";
@@ -66,10 +66,13 @@ export default function HealthRecordsScreen() {
 
   const filteredRecords = filter === "ALL" ? records : records.filter(r => r.type === filter);
 
+  // Opening a record is logged by the server; the document opens if one is attached.
   const handleViewRecord = async (r: MedicalRecordDto) => {
-    const log = await healthService.auditAccessRecord(r.id, `VIEW_${r.type}`);
-    setAuditLogs([log, ...auditLogs]);
-    Alert.alert("Vault Access Granted 🔒", `Opened: ${r.title}\n\nAccess logged at ${new Date().toLocaleTimeString()}. Token expires in 15 min.`);
+    if (r.fileUrl && /^https?:\/\//.test(r.fileUrl)) {
+      await Linking.openURL(r.fileUrl);
+      return;
+    }
+    Alert.alert(r.title, r.notes || "No document is attached to this record.");
   };
 
   const handleOpenShareModal = (r: MedicalRecordDto) => {
@@ -79,45 +82,26 @@ export default function HealthRecordsScreen() {
 
   const handleShareToDoctor = async () => {
     if (!shareEmail.trim()) { Alert.alert("Required", "Enter the doctor's email address."); return; }
-    const token = Math.random().toString(36).substring(2, 10).toUpperCase();
-    const shareLink = `https://mana.health/vault/share/${token}`;
+    // Shares a summary only; no document link leaves the app.
     try {
       await Share.share({
-        title: `Share Record: ${showShareModal?.title}`,
-        message: `Record: ${showShareModal?.title}\nPatient: ${showShareModal?.patientName}\nDate: ${showShareModal?.date}\n\nSecure link (expires ${shareExpiry}):\n${shareLink}\n\nShared via Mana Health Vault (AES-256 encrypted)`,
+        title: `Health record: ${showShareModal?.title}`,
+        message: `${showShareModal?.title}\nPatient: ${showShareModal?.patientName}\nDate: ${showShareModal?.date}${showShareModal?.notes ? `\n\n${showShareModal.notes}` : ""}`,
       });
-      const log = await healthService.auditAccessRecord(showShareModal!.id, `SHARE_${showShareModal!.type}`);
-      setAuditLogs(prev => [log, ...prev]);
       setShowShareModal(null);
     } catch (_) {}
   };
 
+  // The server cannot store uploaded records yet, so nothing is pretended to be saved.
   const handleUploadRecord = () => {
-    if (!uploadSource) { Alert.alert("Required", "Select a document source first."); return; }
-    if (!uploadTitle.trim()) { Alert.alert("Required", "Enter a document title."); return; }
-    const newRecord: MedicalRecordDto = {
-      id: `rec-${Date.now()}`,
-      patientId: "self",
-      patientName: "Self",
-      title: uploadTitle,
-      type: uploadType,
-      date: uploadDate,
-      doctorOrLabName: uploadDoctor || "Self-uploaded",
-      fileUrl: "#",
-      notes: uploadNotes || undefined,
-      authorizedUserIds: [],
-    };
-    setRecords(prev => [newRecord, ...prev]);
-    setUploadTitle(""); setUploadDoctor(""); setUploadNotes(""); setUploadSource(null);
-    setTab("records");
-    Alert.alert("Upload Successful ✓", `${newRecord.title} has been added to your Health Vault and is now AES-256 encrypted.`);
+    Alert.alert("Not available yet", "Uploading your own records is not available yet. Records from your doctor appear here.");
   };
 
   return (
     <View style={styles.container}>
       {/* Main Tabs */}
       <View style={styles.tabsRow}>
-        {(["records", "upload", "audit"] as MainTab[]).map(t => (
+        {(["records", "audit"] as MainTab[]).map(t => (
           <TouchableOpacity
             key={t}
             style={[styles.tabBtn, tab === t && styles.activeTabBtn]}
@@ -183,7 +167,7 @@ export default function HealthRecordsScreen() {
                 </View>
                 {rec.notes && <Text style={styles.notesText}>{rec.notes}</Text>}
                 <View style={styles.cardFooter}>
-                  <Text style={styles.vaultNote}>🔒 AES-256 Encrypted</Text>
+                  <Text style={styles.vaultNote}>🔒 Private to your family</Text>
                   <View style={{ flexDirection: "row", gap: 12 }}>
                     <TouchableOpacity onPress={() => handleOpenShareModal(rec)} style={styles.actionBtn}>
                       <Ionicons name="share-social-outline" size={14} color="#2563EB" />
@@ -253,7 +237,7 @@ export default function HealthRecordsScreen() {
 
             <View style={styles.encryptionNote}>
               <Ionicons name="lock-closed" size={14} color="#059669" />
-              <Text style={styles.encryptionText}>This document will be AES-256 encrypted and stored in your private Health Vault. Only you control access.</Text>
+              <Text style={styles.encryptionText}>Uploading your own records is not available yet.</Text>
             </View>
 
             <TouchableOpacity style={styles.uploadBtn} onPress={handleUploadRecord}>

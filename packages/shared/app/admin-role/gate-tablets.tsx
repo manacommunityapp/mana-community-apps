@@ -49,7 +49,7 @@ export default function GateTabletsScreen() {
     }
     Alert.alert(
       'Block this tablet?',
-      'It stops working as soon as it next connects, and loses its saved pass list. If it stays offline, it can admit visitors from that list for up to 4 hours. Also change the password of any guard still signed in on it.',
+      'It stops working as soon as it next connects, and loses its saved pass list. If it stays offline, it can admit visitors from that list for up to 4 hours. The guard who last used it is signed out everywhere and signs in again on a working device.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Block', style: 'destructive', onPress: () => block.mutate(tablet) },

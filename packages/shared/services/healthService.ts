@@ -1,4 +1,6 @@
 import api from "./apiClient";
+import { emergencyService } from "./emergencyService";
+import { privacyService } from "./privacyService";
 import { withServerMessage } from "./homeServicesService";
 import {
   AppointmentStatus,
@@ -18,6 +20,9 @@ import {
   HealthCampRegistrationDto,
   HealthBenefitWalletDto,
   CareJourneyDto,
+  CareJourneyStage,
+  CampCategory,
+  RecordType,
 } from "../types/health";
 
 const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -95,6 +100,28 @@ interface ServerPatient {
   gender: string | null;
   bloodGroup: string | null;
 }
+
+interface ServerRecord { id: number; patientId: string; recordType: RecordType; title: string; recordDate: string; clinicalNotes?: string | null; documentFileUrl?: string | null }
+interface ServerCamp { id: number; title: string; category: CampCategory; partnerProviderName?: string | null; venue?: string | null; campDate: string; startTime: string; endTime: string; maxSlots?: number | null; registeredSlots?: number | null; isFree?: boolean | null; feeAmount?: number | null; description?: string | null }
+interface ServerCampRegistration { id: number; campId: number; patientId?: string | null; tokenNumber?: string | null; slotTime?: string | null }
+interface ServerBenefits { communityAllowance?: number | null; usedAllowance?: number | null; remainingAllowance?: number | null; cashlessActive?: boolean | null }
+interface ServerJourney { careJourneyUuid: string; patientId?: string | null; appointmentUuid?: string | null; currentStage: CareJourneyStage; steps?: { stage: CareJourneyStage; completed: boolean }[] | null; startedAt?: string | null }
+
+const toCamp = (c: ServerCamp): HealthCampDto => ({
+  id: String(c.id),
+  title: c.title,
+  campCategory: c.category,
+  partnerProviderName: c.partnerProviderName ?? "",
+  venue: c.venue ?? "",
+  date: c.campDate,
+  startTime: c.startTime,
+  endTime: c.endTime,
+  totalSlots: c.maxSlots ?? 0,
+  availableSlots: Math.max(0, (c.maxSlots ?? 0) - (c.registeredSlots ?? 0)),
+  isFree: c.isFree ?? true,
+  feePerResident: Number(c.feeAmount ?? 0),
+  servicesIncluded: c.description ? [c.description] : [],
+} as HealthCampDto);
 
 const slotLabel = (date: string, time: string) => `${dayLabel(date)}, ${timeLabel(time)}`;
 
@@ -211,38 +238,71 @@ export const healthService = {
     await withServerMessage(api.put(`/health/doctor/appointments/${encodeURIComponent(id)}/status`, { status }));
   },
 
+  /** Records of everyone in the family; the server keeps them per patient. */
   async getMedicalRecords(): Promise<MedicalRecordDto[]> {
-    const res = await api.get<MedicalRecordDto[]>("/health/records");
-    return Array.isArray(res.data) ? res.data : [];
+    const family = await api.get<ServerPatient[]>("/health/patients/family").then(r => r.data ?? []);
+    const lists = await Promise.all(family.map(p =>
+      api.get<ServerRecord[]>(`/health/records/${encodeURIComponent(p.patientUuid)}`)
+        .then(r => (r.data ?? []).map((rec): MedicalRecordDto => ({
+          id: String(rec.id),
+          patientId: p.patientUuid,
+          patientName: p.fullName,
+          title: rec.title,
+          type: rec.recordType,
+          date: rec.recordDate,
+          doctorOrLabName: "",
+          fileUrl: rec.documentFileUrl ?? "",
+          notes: rec.clinicalNotes ?? undefined,
+          authorizedUserIds: [],
+        })))));
+    return lists.flat().sort((a, b) => b.date.localeCompare(a.date));
   },
 
-  async auditAccessRecord(recordId: string, action: string, accessorName?: string, accessorRole?: string): Promise<HealthAuditEntry> {
-    const res = await api.post<HealthAuditEntry>(`/health/records/${recordId}/audit`, {
-      action,
-      accessorName,
-      accessorRole,
-    });
-    return res.data;
+  /** Reads are logged by the server itself; nothing to send. */
+  async auditAccessRecord(recordId: string, action: string): Promise<HealthAuditEntry | null> {
+    void recordId; void action;
+    return null;
   },
 
+  /** Who has read your family's health records, from the server's access log. */
   async getAuditLogs(): Promise<HealthAuditEntry[]> {
-    const res = await api.get<HealthAuditEntry[]>("/health/audit-logs");
-    return Array.isArray(res.data) ? res.data : [];
+    const log = await privacyService.getHealthAccessLog();
+    return log.map(e => ({
+      id: String(e.id),
+      recordId: e.recordType,
+      accessorName: e.accessorName ?? e.accessorType,
+      accessorRole: e.accessorType,
+      action: e.accessType,
+      timestamp: e.accessedAt,
+    }) as unknown as HealthAuditEntry);
   },
 
+  /** No lab partner is connected yet, so there are no packages to offer. */
   async getLabPackages(): Promise<LabPackageDto[]> {
-    const res = await api.get<LabPackageDto[]>("/health/lab-packages");
-    return Array.isArray(res.data) ? res.data : [];
+    return [];
   },
 
+  /** No home care partner is connected yet. */
   async getHomecareProviders(): Promise<HomecareProviderDto[]> {
-    const res = await api.get<HomecareProviderDto[]>("/health/homecare-providers");
-    return Array.isArray(res.data) ? res.data : [];
+    return [];
   },
 
+  /** The society's emergency numbers (with national numbers as the fallback). */
   async getEmergencyContacts(): Promise<HealthEmergencyContactDto[]> {
-    const res = await api.get<HealthEmergencyContactDto[]>("/health/emergency-contacts");
-    return Array.isArray(res.data) ? res.data : [];
+    const contacts = await emergencyService.getContacts();
+    return contacts.map(c => ({
+      id: c.id,
+      name: c.name || c.role,
+      type: /ambulance|medical/i.test(c.role) ? "AMBULANCE" : /hospital/i.test(c.role) ? "HOSPITAL" : /clinic/i.test(c.role) ? "COMMUNITY_CLINIC" : /pharm/i.test(c.role) ? "PHARMACY" : "COMMUNITY_CLINIC",
+      phone: c.phone,
+      distanceKm: 0,
+      is24x7: /24/.test(c.available),
+      address: "",
+    }));
+  },
+
+  async requestEmergencyCallback(req: { callerName: string; callerPhone: string; emergencyDescription: string; address: string }): Promise<void> {
+    await withServerMessage(api.post("/health/emergency/callback", req));
   },
 
   async triageSymptom(query: string): Promise<AiTriageResponse> {
@@ -293,25 +353,62 @@ export const healthService = {
   },
 
   async getHealthCamps(): Promise<HealthCampDto[]> {
-    const res = await api.get<HealthCampDto[]>("/health/camps");
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<ServerCamp[]>("/health/camps/upcoming");
+    return (Array.isArray(res.data) ? res.data : []).map(toCamp);
   },
 
   async registerForCamp(campId: string, patientId: string, slotTime: string): Promise<HealthCampRegistrationDto> {
-    const res = await api.post<HealthCampRegistrationDto>(`/health/camps/${campId}/register`, {
-      patientId,
-      slotTime,
-    });
-    return res.data;
+    const res = await withServerMessage(api.post<ServerCampRegistration>(`/health/camps/${encodeURIComponent(campId)}/register`, patientId ? { patientId } : {}));
+    const r = res.data;
+    return {
+      id: String(r.id),
+      campId: String(r.campId),
+      campTitle: "",
+      patientId: r.patientId ?? patientId,
+      patientName: "",
+      slotTime: r.slotTime ?? slotTime,
+      attendanceStatus: "REGISTERED",
+      notes: r.tokenNumber ? `Token ${r.tokenNumber}` : undefined,
+    };
   },
 
   async getBenefitWallet(): Promise<HealthBenefitWalletDto> {
-    const res = await api.get<HealthBenefitWalletDto>("/health/benefit-wallet");
-    return res.data;
+    const { data } = await api.get<ServerBenefits>("/health/benefits/summary");
+    return {
+      communityAllowance: Number(data?.communityAllowance ?? 0),
+      usedAllowance: Number(data?.usedAllowance ?? 0),
+      remainingAllowance: Number(data?.remainingAllowance ?? 0),
+      coveredServices: [],
+      reimbursementActive: Boolean(data?.cashlessActive),
+      recentClaims: [],
+    };
   },
 
+  /** Care journeys, with the doctor and patient taken from the appointment each one follows. */
   async getCareJourneys(): Promise<CareJourneyDto[]> {
-    const res = await api.get<CareJourneyDto[]>("/health/care-journeys");
-    return Array.isArray(res.data) ? res.data : [];
+    const [journeys, appointments] = await Promise.all([
+      api.get<ServerJourney[]>("/health/care-journeys/my").then(r => r.data ?? []),
+      this.getAppointments().catch(() => [] as HealthAppointmentDto[]),
+    ]);
+    return journeys.map((j) => {
+      const appt = appointments.find(a => a.id === j.appointmentUuid);
+      const done = (stage: CareJourneyStage) => (j.steps ?? []).some(s => s.stage === stage && s.completed);
+      return {
+        id: j.careJourneyUuid,
+        patientId: j.patientId ?? appt?.patientId ?? "",
+        patientName: appt?.patientName ?? "",
+        patientRelationship: "SELF",
+        doctorId: appt?.doctorId ?? "",
+        doctorName: appt?.doctorName ?? "",
+        doctorSpecialty: appt?.doctorSpecialty ?? "",
+        currentStage: j.currentStage,
+        appointmentId: j.appointmentUuid ?? "",
+        appointmentTime: appt?.slotTime ?? j.startedAt ?? "",
+        mode: appt?.mode ?? "IN_PERSON",
+        sharedReportIds: [],
+        resultsAvailable: done("RESULTS_READY"),
+        resultReadyNotificationSent: false,
+      } as CareJourneyDto;
+    });
   },
 };
