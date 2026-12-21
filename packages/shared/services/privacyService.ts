@@ -1,7 +1,6 @@
 import apiClient from './apiClient';
 import type { UserPrivacySettingsDto, UserDataExportDto, DataDeletionRequestDto } from '@/types/api';
 
-/** The purposes the server's consent list offers and accepts (PrivacyController's catalog). */
 export type ConsentPurposeCode =
   | 'ESSENTIAL'
   | 'PUSH_NOTIFICATIONS'
@@ -9,131 +8,107 @@ export type ConsentPurposeCode =
   | 'ANALYTICS'
   | 'THIRD_PARTY_SHARING'
   | 'BIOMETRIC'
-  | 'HEALTH_RECORDS';
+  | 'HEALTH_RECORDS'
+  | 'CAREGIVER_ACCESS';
 
 export interface ConsentRecord {
-  id: number;
   purposeCode: ConsentPurposeCode;
   purposeName: string;
+  description: string;
   action: 'GRANTED' | 'REVOKED';
-  grantedAt?: string;
-  revokedAt?: string;
-  noticeVersion: string;
+  /** When the user last changed it; empty if they never did. */
+  updatedAt?: string;
   isMandatory: boolean;
 }
 
 export interface RightsRequest {
   id: number;
-  requestType: 'ACCESS' | 'CORRECTION' | 'ERASURE' | 'PORTABILITY' | 'GRIEVANCE';
+  requestType: 'ACCESS' | 'CORRECTION' | 'ERASURE' | 'PORTABILITY' | 'GRIEVANCE' | 'NOMINATION';
   status: 'PENDING' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'COMPLETED' | 'REJECTED';
   details?: string;
   response?: string;
   createdAt: string;
   dueDate: string;
-  completedAt?: string;
 }
 
 export interface HealthAccessEntry {
   id: number;
-  accessorType: string;
-  accessorName?: string;
-  accessType: 'VIEW' | 'DOWNLOAD' | 'SHARE' | 'DISCLOSE' | 'EXPORT';
+  accessorName: string;
+  byPatient: boolean;
   recordType: string;
-  purpose?: string;
   accessedAt: string;
 }
 
-/** A data-rights request as the server stores it. */
-interface ServerRightsRequest {
-  id: number;
-  rightType: string;
-  status: string;
-  description?: string | null;
-  adminNotes?: string | null;
-  createdAt?: string | null;
+// What the backend sends
+
+interface ConsentRow {
+  id: ConsentPurposeCode;
+  title: string;
+  description: string;
+  required: boolean;
+  granted: boolean;
   updatedAt?: string | null;
-  dueBy?: string | null;
 }
 
-function toRightsRequest(r: ServerRightsRequest): RightsRequest {
-  return {
-    id: r.id,
-    requestType: r.rightType as RightsRequest['requestType'],
-    status: r.status as RightsRequest['status'],
-    details: r.description ?? undefined,
-    response: r.adminNotes ?? undefined,
-    createdAt: r.createdAt ?? '',
-    dueDate: r.dueBy ?? '',
-    completedAt: r.status === 'COMPLETED' ? r.updatedAt ?? undefined : undefined,
-  };
+interface RightsRow {
+  id: number;
+  rightType: RightsRequest['requestType'];
+  status: RightsRequest['status'];
+  description?: string | null;
+  adminNotes?: string | null;
+  createdAt: string;
+  dueBy: string;
 }
 
 export const privacyService = {
-  async getConsents(): Promise<ConsentRecord[]> {
-    const { data } = await apiClient.get<{ id: ConsentPurposeCode; title: string; required: boolean; granted: boolean; updatedAt?: string | null }[]>('/privacy/consents');
-    return data.map((row, index) => ({
-      id: index,
+  getConsents: (): Promise<ConsentRecord[]> =>
+    apiClient.get<ConsentRow[]>('/privacy/consents').then(r => r.data.map(row => ({
       purposeCode: row.id,
       purposeName: row.title,
-      action: row.granted ? 'GRANTED' : 'REVOKED',
-      grantedAt: row.granted ? row.updatedAt ?? undefined : undefined,
-      revokedAt: row.granted ? undefined : row.updatedAt ?? undefined,
-      noticeVersion: '',
+      description: row.description,
+      action: row.granted ? 'GRANTED' as const : 'REVOKED' as const,
+      updatedAt: row.updatedAt ?? undefined,
       isMandatory: row.required,
-    }));
-  },
+    }))),
 
-  async grantConsent(purposeCode: ConsentPurposeCode): Promise<void> {
-    await apiClient.post('/privacy/consents', { purpose: purposeCode, granted: true });
-  },
+  grantConsent: (purpose: ConsentPurposeCode): Promise<void> =>
+    apiClient.post('/privacy/consents', { purpose, granted: true, collectionPoint: 'MOBILE' }).then(() => {}),
 
-  async revokeConsent(purposeCode: ConsentPurposeCode): Promise<void> {
-    await apiClient.delete(`/privacy/consents/${purposeCode}`);
-  },
+  revokeConsent: (purpose: ConsentPurposeCode): Promise<void> =>
+    apiClient.delete(`/privacy/consents/${purpose}`).then(() => {}),
 
-  async getRightsRequests(): Promise<RightsRequest[]> {
-    const { data } = await apiClient.get<ServerRightsRequest[]>('/privacy/data-rights');
-    return (Array.isArray(data) ? data : []).map(toRightsRequest);
-  },
+  getRightsRequests: (): Promise<RightsRequest[]> =>
+    apiClient.get<RightsRow[]>('/privacy/data-rights').then(r => r.data.map(row => ({
+      id: row.id,
+      requestType: row.rightType,
+      status: row.status,
+      details: row.description ?? undefined,
+      response: row.adminNotes ?? undefined,
+      createdAt: row.createdAt,
+      dueDate: row.dueBy,
+    }))),
 
-  async submitRightsRequest(type: RightsRequest['requestType'], details: string): Promise<RightsRequest> {
-    const { data } = await apiClient.post<{ id: number; status: string; rightType: string; dueBy: string }>(
-      '/privacy/data-rights', { rightType: type, description: details });
-    return toRightsRequest({ id: data.id, rightType: data.rightType, status: data.status, description: details, dueBy: data.dueBy, createdAt: new Date().toISOString() });
-  },
+  submitRightsRequest: (type: RightsRequest['requestType'], details: string): Promise<void> =>
+    apiClient.post('/privacy/data-rights', { rightType: type, description: details }).then(() => {}),
 
-  /** Who has read your health records. */
-  async getHealthAccessLog(): Promise<HealthAccessEntry[]> {
-    const { data } = await apiClient.get<HealthAccessEntry[]>('/privacy/health-access-log');
-    return Array.isArray(data) ? data : [];
-  },
+  getHealthAccessLog: (): Promise<HealthAccessEntry[]> =>
+    apiClient.get<HealthAccessEntry[]>('/privacy/health-access-log').then(r => r.data),
 
-  async getSettings(): Promise<UserPrivacySettingsDto> {
-    const { data } = await apiClient.get<UserPrivacySettingsDto>('/privacy/settings');
-    return data;
-  },
+  getSettings: (): Promise<UserPrivacySettingsDto> =>
+    apiClient.get<UserPrivacySettingsDto>('/privacy/settings').then(r => r.data),
 
-  async updateSettings(settings: UserPrivacySettingsDto): Promise<UserPrivacySettingsDto> {
-    const { data } = await apiClient.put<UserPrivacySettingsDto>('/privacy/settings', settings);
-    return data;
-  },
+  updateSettings: (settings: UserPrivacySettingsDto): Promise<UserPrivacySettingsDto> =>
+    apiClient.put<UserPrivacySettingsDto>('/privacy/settings', settings).then(r => r.data),
 
-  async getDeletionStatus(): Promise<DataDeletionRequestDto[]> {
-    const { data } = await apiClient.get<DataDeletionRequestDto[]>('/privacy/deletion-request/status');
-    return Array.isArray(data) ? data : [];
-  },
+  getDeletionStatus: (): Promise<DataDeletionRequestDto[]> =>
+    apiClient.get<DataDeletionRequestDto[]>('/privacy/deletion-request/status').then(r => r.data),
 
-  async exportMyData(): Promise<UserDataExportDto> {
-    const { data } = await apiClient.get<UserDataExportDto>('/privacy/my-data');
-    return data;
-  },
+  exportMyData: (): Promise<UserDataExportDto> =>
+    apiClient.get<UserDataExportDto>('/privacy/my-data').then(r => r.data),
 
-  async requestDeletion(reason: string): Promise<DataDeletionRequestDto> {
-    const { data } = await apiClient.post<DataDeletionRequestDto>('/privacy/deletion-request', { reason });
-    return data;
-  },
+  requestDeletion: (reason: string): Promise<DataDeletionRequestDto> =>
+    apiClient.post<DataDeletionRequestDto>('/privacy/deletion-request', { reason }).then(r => r.data),
 
-  async cancelDeletion(requestId: number): Promise<void> {
-    await apiClient.post('/privacy/deletion-request/cancel', { requestId });
-  },
+  cancelDeletion: (requestId: number): Promise<void> =>
+    apiClient.post('/privacy/deletion-request/cancel', { requestId }).then(() => {}),
 };

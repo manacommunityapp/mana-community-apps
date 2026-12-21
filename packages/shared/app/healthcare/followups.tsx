@@ -3,20 +3,21 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, ActivityIndi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { healthcareService, isHealthOffice, PrescriptionFollowup } from '../../services/healthcareService';
 import { useAuth } from '@/hooks/useAuth';
+import { useRecordsOf } from '@/hooks/useRecordsOf';
 
 export default function FollowupsScreen() {
-  const userId = useAuth(s => s.user?.id);
+  const { patientId, asCaregiver, patientName } = useRecordsOf();
   const office = useAuth(s => isHealthOffice(s.roles));
   const [items, setItems] = useState<PrescriptionFollowup[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    if (!userId) return;
+    if (!patientId) return;
     setLoading(true);
-    try { setItems(office ? await healthcareService.listFollowups() : await healthcareService.listFollowupsForPatient(userId)); }
+    try { setItems(office && !asCaregiver ? await healthcareService.listFollowups() : await healthcareService.listFollowupsForPatient(patientId)); }
     catch { Alert.alert('Error', 'Failed to load follow-ups'); }
     finally { setLoading(false); }
-  }, [office, userId]);
+  }, [office, asCaregiver, patientId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -36,6 +37,7 @@ export default function FollowupsScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      {asCaregiver && <Text style={styles.viewing}>Records of {patientName ?? `patient #${patientId}`}</Text>}
       <FlatList
         data={items}
         keyExtractor={i => String(i.id)}
@@ -58,7 +60,7 @@ export default function FollowupsScreen() {
                 </View>
               </View>
               <Text style={styles.meta}>Due: {new Date(item.followupDueDate).toLocaleDateString()}</Text>
-              {!item.completed && (
+              {!item.completed && !asCaregiver && (
                 <TouchableOpacity style={styles.completeBtn} onPress={() => complete(item.id)}>
                   <Text style={{ color: '#059669', fontWeight: '700', fontSize: 13 }}>Mark Complete</Text>
                 </TouchableOpacity>
@@ -72,6 +74,7 @@ export default function FollowupsScreen() {
 }
 
 const styles = StyleSheet.create({
+  viewing: { paddingHorizontal: 16, paddingTop: 12, fontSize: 13, fontWeight: '600', color: '#2563eb' },
   safe: { flex: 1, backgroundColor: '#f8fafc' },
   card: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginBottom: 10, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, elevation: 1 },
   row: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },

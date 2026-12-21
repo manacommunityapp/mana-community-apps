@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { Alert, View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useConsent } from '@/hooks/useConsent';
 import { ConsentPurposeCode } from '@/services/privacyService';
@@ -13,6 +13,14 @@ interface ConsentGateProps {
 
 export function ConsentGate({ purpose, purposeLabel, description, children }: ConsentGateProps) {
   const { hasConsent, isLoading, grant } = useConsent(purpose);
+
+  const accept = async () => {
+    try {
+      await grant();
+    } catch {
+      Alert.alert('Error', 'Your consent could not be saved. Please try again.');
+    }
+  };
 
   if (isLoading) {
     return (
@@ -39,7 +47,7 @@ export function ConsentGate({ purpose, purposeLabel, description, children }: Co
           Under the Digital Personal Data Protection Act (DPDP) 2023, your explicit consent is
           required before accessing this feature.
         </Text>
-        <TouchableOpacity style={styles.button} onPress={grant}>
+        <TouchableOpacity style={styles.button} onPress={accept}>
           <Text style={styles.buttonText}>Grant Consent &amp; Continue</Text>
         </TouchableOpacity>
         <Text style={styles.note}>

@@ -270,9 +270,9 @@ export const healthService = {
     return log.map(e => ({
       id: String(e.id),
       recordId: e.recordType,
-      accessorName: e.accessorName ?? e.accessorType,
-      accessorRole: e.accessorType,
-      action: e.accessType,
+      accessorName: e.byPatient ? 'You' : e.accessorName,
+      accessorRole: e.byPatient ? 'PATIENT' : 'STAFF',
+      action: 'VIEW',
       timestamp: e.accessedAt,
     }) as unknown as HealthAuditEntry);
   },

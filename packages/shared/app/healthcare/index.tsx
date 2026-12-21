@@ -9,6 +9,7 @@ import { isHealthOffice } from '@/services/healthcareService';
 const CARDS = [
   { title: 'Prescription Follow-ups', subtitle: 'Track medication follow-ups', icon: 'medical-outline' as const, route: '/healthcare/followups' },
   { title: 'Referrals', subtitle: 'Manage specialist referrals', icon: 'git-merge-outline' as const, route: '/healthcare/referrals' },
+  { title: 'Caregiver Access', subtitle: 'Who can see your records, and people you care for', icon: 'people-outline' as const, route: '/healthcare/caregiver' },
   { title: 'Provider Credentials', subtitle: 'Monitor certifications', icon: 'ribbon-outline' as const, route: '/healthcare/credentials', officeOnly: true },
   { title: 'Diagnostics SLA', subtitle: 'Track report delivery', icon: 'flask-outline' as const, route: '/healthcare/diagnostics' },
 ];

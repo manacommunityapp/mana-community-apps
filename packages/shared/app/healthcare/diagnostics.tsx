@@ -6,6 +6,7 @@ import { healthcareService, isHealthOffice, DiagnosticsSla } from '../../service
 import { healthcareOpsService, DiagnosticsOrderDto, DiagnosticsStatus } from '../../services/healthcareOpsService';
 import { ConsentGate } from '@/components/privacy/ConsentGate';
 import { useAuth } from '@/hooks/useAuth';
+import { useRecordsOf } from '@/hooks/useRecordsOf';
 
 const ORDER_STEPS: { status: DiagnosticsStatus; label: string }[] = [
   { status: 'ORDERED', label: 'Ordered' },
@@ -53,7 +54,7 @@ function ProgressSteps({ status }: { status: DiagnosticsStatus }) {
 }
 
 function MyOrdersTab() {
-  const patientId = useAuth(s => s.user?.id);
+  const { patientId } = useRecordsOf();
   const [orders, setOrders] = useState<DiagnosticsOrderDto[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -181,7 +182,8 @@ type Tab = 'orders' | 'breaches';
 
 function DiagnosticsContent() {
   const [tab, setTab] = useState<Tab>('orders');
-  const office = useAuth(s => isHealthOffice(s.roles));
+  const { asCaregiver, patientName, patientId } = useRecordsOf();
+  const office = useAuth(s => isHealthOffice(s.roles)) && !asCaregiver;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -190,7 +192,7 @@ function DiagnosticsContent() {
           style={[styles.tab, tab === 'orders' && styles.tabActive]}
           onPress={() => setTab('orders')}
         >
-          <Text style={[styles.tabTxt, tab === 'orders' && styles.tabTxtActive]}>My Orders</Text>
+          <Text style={[styles.tabTxt, tab === 'orders' && styles.tabTxtActive]}>{asCaregiver ? `Orders of ${patientName ?? `patient #${patientId}`}` : 'My Orders'}</Text>
         </TouchableOpacity>
         {office && (
           <TouchableOpacity

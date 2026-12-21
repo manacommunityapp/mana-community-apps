@@ -106,6 +106,7 @@ export default function HealthHubScreen() {
             { title: "Find Doctors", desc: "Book a visit", icon: "medkit", route: "/health/doctors", color: "#0D9488", bg: "#CCFBF1" },
             { title: "Clubhouse Camps", desc: "Screening Drives", icon: "fitness", route: "/health/camps", color: "#059669", bg: "#D1FAE5" },
             { title: "Family Health", desc: "Manage Dependents", icon: "people", route: "/health/family", color: "#6366F1", bg: "#EEF2FF" },
+            { title: "Referrals & Caregivers", desc: "Follow-ups · Lab Orders", icon: "git-merge", route: "/healthcare", color: "#059669", bg: "#D1FAE5" },
             { title: "Health Wallet", desc: "Allowance & Claims", icon: "card", route: "/health/benefits", color: "#2563EB", bg: "#DBEAFE" },
             { title: "For Doctors", desc: "Your appointments", icon: "business", route: "/health/provider", color: "#4F46E5", bg: "#EEF2FF" },
             { title: "Health Vault", desc: "Prescriptions & Reports", icon: "shield-checkmark", route: "/health/records", color: "#0D9488", bg: "#DCFCE7" },
