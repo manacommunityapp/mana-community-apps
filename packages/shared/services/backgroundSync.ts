@@ -77,7 +77,7 @@ function operationEndpoint(op: QueuedRequest['operation']): string {
     case 'VISITOR_CHECK_OUT':
       return '/visitors/check-out';
     case 'VISITOR_DENY':
-      return `/visitors/${op.passId}/reject`;
+      return `/visitors/${op.passId}/deny`;
     case 'GATE_VISITOR_CHECK_IN':
     case 'GATE_SCHOOL_BUS_ENTRY':
     case 'GATE_DIGITAL_PASS_SCAN':
@@ -242,7 +242,7 @@ export const backgroundSync = {
           // Legacy v1 SQLite migration drain handler (new gate scans use GATE_* signed batch sync below).
           await api.post('/visitors/check-in', { passCode: req.operation.passCode, gate: req.operation.gate, visitorName: req.operation.visitorName }, { headers: { 'Idempotency-Key': req.id } });
         } else if (req.operation.type === 'VISITOR_DENY') {
-          await api.put(`/visitors/${req.operation.passId}/reject`, {}, { headers: { 'Idempotency-Key': req.id } });
+          await api.put(`/visitors/${req.operation.passId}/deny`, {}, { headers: { 'Idempotency-Key': req.id } });
         } else if (req.operation.type === 'VISITOR_CHECK_OUT') {
           // Legacy v1 SQLite migration drain handler (new gate scans use GATE_* signed batch sync below).
           await api.post('/visitors/check-out', { passCode: req.operation.passCode, gate: req.operation.gate }, { headers: { 'Idempotency-Key': req.id } });

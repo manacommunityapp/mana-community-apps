@@ -15,6 +15,7 @@ reading the code; not reproduced on a device.
 | Health | A started appointment refund waits as pending, as room bookings do; nothing yet sends it to the payment provider | backend `UnifiedPaymentOrderService.initiateRefund` |
 | Community | Recurring plans can only be listed, paused and cancelled: nothing creates new ones, and the bookings the daily job makes from active plans have no screen or endpoint | backend `HsRecurringPlanService` |
 | Partner | Kitchen Production asks for a made-up vendor, `v-kitchen-01`; kitchen production records name their vendor in free text, so they cannot be tied to a Fresh vendor yet | `app/vendor/fresh/production.tsx`, backend `VendorProductionController` |
+| Community | A resident cannot cancel a visitor invite once it is approved; only a guard can turn the visitor away at the gate | backend `VisitorPassService` (reject accepts only waiting passes) |
 | All | Notifications only reach phones whose app has been updated to say which app it is, or older installs, which get them all | `services/profileService.ts` |
 
 ## Not yet built for the new apps
@@ -65,3 +66,4 @@ reading the code; not reproduced on a device.
 - **Refused offline entries:** when the refusal was about the pass's status (let in on an expired pass, left without a recorded entry, entry arriving after the exit), the office can record what really happened from Gate entries to review. Suspect tablets and replays stay refused.
 - **Offline gate:** a visitor's 6-digit OTP now works offline from a signed list sent with the tablet's pass list (older apps ignore it). Denying a visitor offline is saved on the tablet and sent when it is back online.
 - **New gate tablets need approval:** a new tablet waits until an admin approves it in Security > Gate tablets, matching the code the tablet shows; until then it gets no key, no pass list and cannot record entries. Tablets already registered keep working. For the pilot, approve each gate tablet once after the guard first signs in on it.
+- **Found by the real-database rehearsal and fixed:** a resident's "export my data" always failed (its audit entry was written inside a read-only transaction); approving, rejecting or denying a visitor failed when building the reply (the record was read after the session was cleared); a guard could not deny a visitor who was already approved, and the app's Deny button called the resident's reject; an entry made offline for a pass denied meanwhile was silently marked as done.
