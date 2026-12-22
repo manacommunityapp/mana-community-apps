@@ -50,11 +50,35 @@ describe('health sections', () => {
     expect(j).toMatchObject({ id: 'j1', appointmentId: 'ap1', doctorName: 'Dr. Rao', patientName: 'Asha', currentStage: 'RESULTS_READY', resultsAvailable: true });
   });
 
-  it('reads the benefits summary, and offers no made-up lab or home-care partners', async () => {
-    reply({ '/health/benefits/summary': { communityAllowance: 5000, usedAllowance: 1200, remainingAllowance: 3800, cashlessActive: true } });
+  it('reads benefits, verified local lab packages, and verified home-care providers', async () => {
+    reply({
+      '/health/benefits/summary': { communityAllowance: 5000, usedAllowance: 1200, remainingAllowance: 3800, cashlessActive: true },
+      '/health/labs/packages': [{ id: 'pkg-1', name: 'Full Body Checkup', price: 999, originalPrice: 1499, testCount: 40, testsIncluded: ['CBC', 'Lipid'], homeCollectionAvailable: true, fastingRequired: true, reportTurnaroundHours: 24 }],
+      '/health/homecare/providers': [{ id: '12', name: 'CareFirst Nurses', role: 'Nurse', experienceYears: 6, rating: 4.8, verifiedHealthcareBadge: true, licenseNumber: 'LIC-1', dailyRate: 1200, hourlyRate: 300, available: true, description: 'Verified society nursing agency' }],
+    });
     expect(await healthService.getBenefitWallet()).toMatchObject({ communityAllowance: 5000, remainingAllowance: 3800, reimbursementActive: true, recentClaims: [] });
-    expect(await healthService.getLabPackages()).toEqual([]);
-    expect(await healthService.getHomecareProviders()).toEqual([]);
+    expect(await healthService.getLabPackages()).toMatchObject([{ id: 'pkg-1', name: 'Full Body Checkup', price: 999 }]);
+    expect(await healthService.getHomecareProviders()).toMatchObject([{ id: '12', name: 'CareFirst Nurses', role: 'Nurse' }]);
+  });
+
+  it('books lab home sample collection and home care with the backend', async () => {
+    api.post.mockResolvedValueOnce({ data: { bookingUuid: 'lb-1', packageName: 'CBC', status: 'BOOKED' } });
+    const lab = await healthService.bookLabHomeCollection({
+      packageId: 'pkg-1', patientId: 'pat-1', collectionDate: 'Tomorrow', collectionSlot: '6:00 AM - 9:00 AM', address: 'Flat B-402',
+    });
+    expect(api.post).toHaveBeenCalledWith('/health/labs/home-collection/book', {
+      packageId: 'pkg-1', patientId: 'pat-1', collectionDate: 'Tomorrow', collectionSlot: '6:00 AM - 9:00 AM', address: 'Flat B-402',
+    });
+    expect(lab).toMatchObject({ bookingUuid: 'lb-1', status: 'BOOKED' });
+
+    api.post.mockResolvedValueOnce({ data: { bookingUuid: 'hc-1', providerId: 12, status: 'BOOKED', fee: 1200 } });
+    const care = await healthService.bookHomecare({
+      providerId: '12', patientName: 'Asha', serviceType: 'Nurse', shiftType: '12 Hour Shift', serviceDate: '2026-12-23', startTime: '09:00 AM', address: 'Flat B-402',
+    });
+    expect(api.post).toHaveBeenCalledWith('/health/homecare/bookings', {
+      providerId: '12', patientName: 'Asha', serviceType: 'Nurse', shiftType: '12 Hour Shift', serviceDate: '2026-12-23', startTime: '09:00 AM', address: 'Flat B-402',
+    });
+    expect(care).toMatchObject({ bookingUuid: 'hc-1', fee: 1200 });
   });
 
   it('sends an emergency callback request to the server', async () => {

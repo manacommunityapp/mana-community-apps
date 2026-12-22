@@ -7,7 +7,7 @@ reading the code; not reproduced on a device.
 | App | Issue | Where |
 |---|---|---|
 | Gate | Approving a walk-in needs a connection (it asks the resident), and finding a visitor by phone needs one too | `app/guard/tabs/scan.tsx` |
-| Health | Residents cannot upload their own records (the server cannot store them); lab and home-care sections stay hidden until a partner signs | `app/health/records/index.tsx`, `app/health/index.tsx` |
+| Health | Residents cannot upload their own records yet (the server has no file upload storage); lab packages and home-care stay empty for a society until its admin verifies a local lab or home-care partner and links their Partner account | `app/health/records/index.tsx`, `app/admin-role/health-partners.tsx`, `app/vendor/health-orders.tsx` |
 | Health | About 35 health addresses on the server make their data up: hospitals, radiology, blood bank, bed availability, ABHA, insurance claims, surgery, mental health, dental, OPD queue, prescriptions, refills and Mana Gold. Several pretend to succeed (an invented claim number, Gold shown active without payment, a named care buddy with a phone number). No app calls them | backend `HealthDomainService` |
 | Health | The video room pretends to connect and to save a prescription. Nothing links to it now; replace it when a video service is chosen | `app/health/appointments/video-room.tsx` |
 | Community | Video consultations open meet.manacommunity.in, which does not exist | `app/health/care-journey/index.tsx` |

@@ -255,6 +255,8 @@ export interface MedicalRecordDto {
 
 export interface LabPackageDto {
   id: string;
+  providerId?: number;
+  providerName?: string;
   name: string;
   price: number;
   originalPrice: number;
@@ -265,6 +267,55 @@ export interface LabPackageDto {
   fastingHours?: number;
   reportTurnaroundHours: number;
   category?: string;
+}
+
+export type LabCollectionStatus =
+  | "BOOKED"
+  | "PHLEBOTOMIST_ASSIGNED"
+  | "SAMPLE_COLLECTED"
+  | "PROCESSING"
+  | "REPORT_READY"
+  | "CANCELLED";
+
+export interface LabHomeCollectionDto {
+  id?: number;
+  bookingUuid: string;
+  patientId?: string;
+  packageName: string;
+  providerName?: string;
+  price?: number;
+  collectionDate: string;
+  collectionSlot: string;
+  phlebotomistName?: string;
+  phlebotomistPhone?: string;
+  status: LabCollectionStatus;
+  reportUrl?: string;
+  bookedAt?: string;
+}
+
+export type HomecareBookingStatus =
+  | "BOOKED"
+  | "CAREGIVER_ASSIGNED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export interface HomecareBookingDto {
+  bookingUuid: string;
+  providerId: number;
+  providerName?: string;
+  patientName: string;
+  serviceType: string;
+  shiftType: string;
+  serviceDate: string;
+  startTime: string;
+  address: string;
+  notes?: string;
+  fee: number;
+  status: HomecareBookingStatus;
+  caregiverName?: string;
+  caregiverPhone?: string;
+  createdAt?: string;
 }
 
 export interface HomecareProviderDto {

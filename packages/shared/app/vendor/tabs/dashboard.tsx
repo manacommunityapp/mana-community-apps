@@ -150,6 +150,29 @@ export default function VendorDashboardScreen() {
           <Ionicons name="chevron-forward" size={18} color="#10B981" />
         </TouchableOpacity>
 
+        {/* Lab & Home-Care Partner Fulfilment */}
+        <TouchableOpacity
+          style={[s.groupBuyBanner, { borderColor: '#0D9488' }]}
+          onPress={() => router.push('/vendor/health-orders' as any)}
+          activeOpacity={0.85}
+        >
+          <View style={[s.groupBuyIconWrap, { backgroundColor: '#0D9488' }]}>
+            <Ionicons name="flask" size={22} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={s.groupBuyTitleRow}>
+              <Text style={[s.groupBuyTitle, { color: palette.text }]}>Lab & Home-Care Orders</Text>
+              <View style={[s.groupBuyBadge, { backgroundColor: '#CCFBF1' }]}>
+                <Text style={[s.groupBuyBadgeText, { color: '#0D9488' }]}>HEALTH</Text>
+              </View>
+            </View>
+            <Text style={s.groupBuySub}>
+              Assign collectors & caregivers, update collection status, and share lab reports
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#0D9488" />
+        </TouchableOpacity>
+
         {/* Mana Fresh Kitchen & Operations */}
         <TouchableOpacity
           style={[s.groupBuyBanner, { borderColor: '#0284C7' }]}

@@ -19,6 +19,8 @@ import {
   HealthCampDto,
   HealthCampRegistrationDto,
   HealthBenefitWalletDto,
+  LabHomeCollectionDto,
+  HomecareBookingDto,
   CareJourneyDto,
   CareJourneyStage,
   CampCategory,
@@ -277,14 +279,54 @@ export const healthService = {
     }) as unknown as HealthAuditEntry);
   },
 
-  /** No lab partner is connected yet, so there are no packages to offer. */
   async getLabPackages(): Promise<LabPackageDto[]> {
-    return [];
+    const res = await api.get<LabPackageDto[]>("/health/labs/packages");
+    return Array.isArray(res.data) ? res.data : [];
   },
 
-  /** No home care partner is connected yet. */
+  async bookLabHomeCollection(request: {
+    packageId: string;
+    patientId: string;
+    collectionDate: string;
+    collectionSlot: string;
+    address: string;
+    specialInstructions?: string;
+  }): Promise<LabHomeCollectionDto> {
+    const res = await withServerMessage(
+      api.post<LabHomeCollectionDto>("/health/labs/home-collection/book", request),
+    );
+    return res.data;
+  },
+
+  async getMyLabCollections(): Promise<LabHomeCollectionDto[]> {
+    const res = await api.get<LabHomeCollectionDto[]>("/health/labs/home-collection/my");
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
   async getHomecareProviders(): Promise<HomecareProviderDto[]> {
-    return [];
+    const res = await api.get<HomecareProviderDto[]>("/health/homecare/providers");
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async bookHomecare(request: {
+    providerId: string;
+    patientName: string;
+    serviceType: string;
+    shiftType: string;
+    serviceDate: string;
+    startTime: string;
+    address: string;
+    notes?: string;
+  }): Promise<HomecareBookingDto> {
+    const res = await withServerMessage(
+      api.post<HomecareBookingDto>("/health/homecare/bookings", request),
+    );
+    return res.data;
+  },
+
+  async getMyHomecareBookings(): Promise<HomecareBookingDto[]> {
+    const res = await api.get<HomecareBookingDto[]>("/health/homecare/bookings/my");
+    return Array.isArray(res.data) ? res.data : [];
   },
 
   /** The society's emergency numbers (with national numbers as the fallback). */

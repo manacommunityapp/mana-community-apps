@@ -115,7 +115,8 @@ export default function HomecareScreen() {
 
   const calcPrice = (base: number) => Math.round(base * activeShift.priceMultiplier);
 
-  const handleConfirmBooking = () => {
+  const handleConfirmBooking = async () => {
+    if (!showBooking) return;
     if (!patientName.trim() || !flatNo.trim()) {
       Alert.alert("Required", "Please fill patient name and flat number.");
       return;
@@ -124,12 +125,26 @@ export default function HomecareScreen() {
       Alert.alert("Required", "Please select a start time.");
       return;
     }
-    setShowBooking(null);
-    Alert.alert(
-      "Care Service Booked ✓",
-      `${activeService.label} booked for ${patientName} at Flat ${flatNo}.\n\nDate: ${selectedDate} at ${selectedTime}\nShift: ${activeShift.label}\n\nYour caregiver will arrive 15 min early for handover briefing.`,
-      [{ text: "Done" }]
-    );
+    try {
+      const booking = await healthService.bookHomecare({
+        providerId: showBooking.id,
+        patientName: patientName.trim(),
+        serviceType: activeService.label,
+        shiftType: activeShift.label,
+        serviceDate: selectedDate,
+        startTime: selectedTime,
+        address: `Flat ${flatNo.trim()}`,
+        notes: notes.trim() || undefined,
+      });
+      setShowBooking(null);
+      Alert.alert(
+        "Care Request Sent ✓",
+        `${booking.serviceType} booked for ${booking.patientName} at ${booking.address}.\n\nDate: ${booking.serviceDate} at ${booking.startTime}\nShift: ${booking.shiftType}\n\n${showBooking.name} will assign a caregiver shortly.`,
+        [{ text: "Done" }]
+      );
+    } catch (err) {
+      Alert.alert("Booking Failed", err instanceof Error ? err.message : "Could not book home-care service.");
+    }
   };
 
   return (
