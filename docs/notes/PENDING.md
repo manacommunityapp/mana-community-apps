@@ -9,10 +9,10 @@ what to know before release.
 
 | # | Item | Notes |
 |---|---|---|
-| 1 | Deploy service `develop` to dev | Runs migrations **V722–V730**. Deploy the **service before releasing the apps**: the new Package Room reads `/parcels`, which only becomes resident-scoped with the new server. |
+| 1 | Deploy service `develop` to dev | Runs migrations **V722–V731**. Deploy the **service before releasing the apps**: the new Package Room reads `/parcels`, which only becomes resident-scoped with the new server. |
 | 2 | Expo builds of the 7 apps | Preview builds use `dev.manacommunityhub.com`. |
 | 3 | Gate pilot | New gate tablets wait for admin approval: approve each tablet once in Community > Security > Gate tablets after the guard first signs in. See [`../GATE_PILOT.md`](../GATE_PILOT.md). |
-| 4 | Cashfree sandbox keys | Needed to test payments and refunds end to end. |
+| 4 | Cashfree sandbox keys | Needed to test payments and refunds end to end. Refunds are now really sent to Cashfree, so test them in sandbox first, and set the Cashfree refund webhook (REFUND_STATUS_WEBHOOK) to the server's webhook address. |
 | 5 | Supplier and bus crew phone numbers | Suppliers (Partner > Society procurement) and school-bus drivers/attendants (Field > School bus) are recognised by mobile number. The number the society enters on the supplier record, or as the bus's driver/attendant phone, must be the number they sign in with. |
 | 6 | Old repository | Archive the old mobile repository once the new apps are live. |
 
@@ -35,10 +35,10 @@ Decided (no action): committee admins do **not** see every property CRM lead (on
 | 2 | ~~Guards' parcel list includes each parcel's pickup OTP~~ | service `parcel/`, `app/guard/tabs/parcels.tsx` | Done: only the resident sees the code; guards see "code issued" and type the code shown. Also fixed: the resident's code showed blank, the resident's Confirm Collection always failed, and a correct guard verify showed as an error |
 | 3 | ~~Web school-bus page errors for residents~~ | web `SchoolBusView.tsx` | Done: shows who can see the list instead |
 | 4 | Merge the two parcel systems | see decision 4 | Waiting on decision |
-| 5 | Appointment refunds wait as pending; nothing sends them to the payment provider | service `UnifiedPaymentOrderService.initiateRefund` | Open |
+| 5 | ~~Refunds stopped at "pending"~~ (appointments, room bookings, admin refunds) | service `RefundDispatcher` | Done: after the cancellation is saved, a Cashfree refund is sent (the Cashfree refund webhook completes it) or Mana Pay is credited; unsent ones retry every 15 minutes, up to 10 tries. Migration V731. Manual/UPI-direct payments stay for the office. The appointment/booking itself still shows "refund pending" after the money is returned |
 | 6 | School-bus location is shared only while the Field screen is open (foreground) | `app/bus-crew/[id].tsx` | Open; background tracking needs a task and store review text |
-| 7 | Suppliers get no push when a society publishes an RFQ or sends a purchase order | service procurement | Open |
-| 8 | `hrm/punch` (field attendance punch) is not in Field; the other HR self-service screens are | `apps.json` | Open, small |
+| 7 | ~~Suppliers get no push for new RFQs or purchase orders~~ | service `ProcurementHubController` | Done: pushed to Partner when a request opens (invited suppliers, else the society's linked suppliers) and when a quote or auction bid wins |
+| 8 | ~~`hrm/punch` not in Field~~ | `apps.json` | Done (`3392d72`) |
 | 9 | Settings PIN: PINs set in Settings before 22 Dec were saved under a shared key and must be set again | `app/settings/security.tsx` | Note for release notes |
 
 ## 4. Recently added (22 Dec) — things to know
