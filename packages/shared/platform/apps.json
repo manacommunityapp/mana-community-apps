@@ -47,13 +47,14 @@
       "DELIVERY_STAFF": "/vendor/fresh/delivery-run"
     },
     "loginRole": "Vendor", "selfRegister": true, "allowedRoles": null,
-    "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor"],
+    "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor", "experiences/organizer", "experiences/create"],
     "exclude": [],
     "hub": [
       { "title": "Vendor portal", "subtitle": "Orders, products, inventory and settlements", "icon": "storefront-outline", "route": "/vendor/tabs/dashboard", "roles": ["VENDOR", "SPORTS_VENDOR", "VENDOR_OWNER", "VENDOR_MANAGER", "VENDOR_ACCOUNTANT", "PACKING_STAFF", "PRODUCTION_MANAGER", "QUALITY_MANAGER"] },
       { "title": "Interior design", "subtitle": "Leads, quotations and projects", "icon": "color-palette-outline", "route": "/interiors/designer" },
       { "title": "Jewellery store", "subtitle": "Catalogue and appointments", "icon": "diamond-outline", "route": "/jewellery/merchant" },
-      { "title": "Vehicle care", "subtitle": "Wash and service bookings", "icon": "car-sport-outline", "route": "/vehicle-care/vendor" }
+      { "title": "Vehicle care", "subtitle": "Wash and service bookings", "icon": "car-sport-outline", "route": "/vehicle-care/vendor" },
+      { "title": "Experiences and events", "subtitle": "Host workshops and events, see bookings", "icon": "ticket-outline", "route": "/experiences/organizer" }
     ]
   },
   "field": {
@@ -64,13 +65,14 @@
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
-    "include": ["mobility/driver", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck"],
+    "include": ["mobility/driver", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance"],
     "exclude": [],
     "hub": [
       { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
       { "title": "Delivery run", "subtitle": "Fresh delivery stops and handover", "icon": "bicycle-outline", "route": "/vendor/fresh/delivery-run", "roles": ["VENDOR", "SPORTS_VENDOR", "DELIVERY_STAFF", "DELIVERY_PARTNER", "FIELD_DELIVERY", "VENDOR_OWNER", "VENDOR_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
       { "title": "Service jobs", "subtitle": "Home service visits and completion", "icon": "construct-outline", "route": "/home-services/provider-deck" },
-      { "title": "Doorstep scan", "subtitle": "Verify daily basket drops", "icon": "qr-code-outline", "route": "/daily-basket/scanner" }
+      { "title": "Doorstep scan", "subtitle": "Verify daily basket drops", "icon": "qr-code-outline", "route": "/daily-basket/scanner" },
+      { "title": "Attendance", "subtitle": "Clock in and out of your shift", "icon": "time-outline", "route": "/ops/attendance", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] }
     ]
   },
   "sports": {
