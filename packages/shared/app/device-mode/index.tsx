@@ -19,7 +19,7 @@ type Choice = 'GATE' | DeviceKind;
 
 const OPTIONS: { key: Choice; title: string; body: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: 'GATE', title: 'Gate tablet', body: 'Visitors, deliveries and vehicles at a gate.', icon: 'shield-checkmark-outline' },
-  { key: 'CLUBHOUSE_COUNTER', title: 'Clubhouse counter', body: "Check residents in for today's bookings and scan guest passes.", icon: 'storefront-outline' },
+  { key: 'CLUBHOUSE_COUNTER', title: 'Clubhouse counter', body: "Check in today's bookings, scan guest passes and charge flats' clubhouse tabs.", icon: 'storefront-outline' },
   { key: 'LOBBY_DISPLAY', title: 'Lobby display', body: 'Shows society notices and upcoming events. Runs signed out.', icon: 'tv-outline' },
 ];
 

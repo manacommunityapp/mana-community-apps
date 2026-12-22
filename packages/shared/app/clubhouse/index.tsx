@@ -16,9 +16,9 @@ import type {
   FlatTabAccount,
   GuestAccessPass,
   GuestPassQuote,
-  PosOrder,
   PosTabChallenge,
 } from '@/types/clubhouse';
+import QrCodeDisplay from '@/components/common/QrCodeDisplay';
 
 const SOCIETY_FALLBACK_MESSAGE = 'Your community or flat could not be determined. Please update your profile.';
 
@@ -31,8 +31,10 @@ export default function ClubhouseScreen() {
 
   const [account, setAccount] = useState<FlatTabAccount | null>(null);
   const [challenges, setChallenges] = useState<PosTabChallenge[]>([]);
-  const [orders, setOrders] = useState<PosOrder[]>([]);
   const [pin, setPin] = useState('');
+  const [pinAgain, setPinAgain] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
+  const [shownPass, setShownPass] = useState<string | null>(null);
 
   const [visitDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [guestName, setGuestName] = useState('');
@@ -41,22 +43,17 @@ export default function ClubhouseScreen() {
 
   const loadAll = useCallback(async () => {
     if (!hasAccount) return;
-    try {
-      const [acc, chs, ords, pss, q] = await Promise.all([
-        clubhouseService.getFlatTabAccount(societyId, flatId),
-        clubhouseService.listPendingChallenges(societyId, flatId),
-        clubhouseService.listPosOrders(societyId),
-        clubhouseService.listPasses(societyId, flatId),
-        clubhouseService.quotePoolGuests(societyId, flatId, visitDate, 1),
-      ]);
-      setAccount(acc);
-      setChallenges(chs);
-      setOrders(ords);
-      setPasses(pss);
-      setQuote(q);
-    } catch {
-      // Offline preview safe
-    }
+    // Each part loads on its own, so one failure doesn't blank the screen.
+    const [acc, chs, pss, q] = await Promise.allSettled([
+      clubhouseService.getFlatTabAccount(societyId, flatId),
+      clubhouseService.listPendingChallenges(societyId, flatId),
+      clubhouseService.listPasses(societyId, flatId),
+      clubhouseService.quotePoolGuests(societyId, flatId, visitDate, 1),
+    ]);
+    if (acc.status === 'fulfilled') setAccount(acc.value);
+    if (chs.status === 'fulfilled') setChallenges(chs.value);
+    if (pss.status === 'fulfilled') setPasses(pss.value);
+    if (q.status === 'fulfilled') setQuote(q.value);
   }, [visitDate, hasAccount, societyId, flatId]);
 
   useEffect(() => {
@@ -71,18 +68,26 @@ export default function ClubhouseScreen() {
     return true;
   };
 
-  const handlePinCoffee = async () => {
+  const handleSetPin = async () => {
     if (!requireAccount()) return;
     if (!/^\d{4}$/.test(pin)) {
-      Alert.alert('Invalid PIN', 'Enter your 4-digit resident PIN.');
+      Alert.alert('PIN', 'Enter 4 digits.');
       return;
     }
+    if (pin !== pinAgain) {
+      Alert.alert('PIN', 'The two PINs do not match.');
+      return;
+    }
+    setSavingPin(true);
     try {
-      const res = await clubhouseService.authorizeCoffeeWithPin(societyId, flatId, pin);
-      Alert.alert('POS Authorized', `${res.outcome}: ${res.order?.itemsSummary ?? ''}`);
-      await loadAll();
+      setAccount(await clubhouseService.setTabPin(societyId, flatId, pin));
+      setPin('');
+      setPinAgain('');
+      Alert.alert('PIN set', 'Give this PIN at the clubhouse counter to charge your tab without your phone.');
     } catch (err) {
-      Alert.alert('Denied', err instanceof Error ? err.message : 'Unable to charge tab');
+      Alert.alert('Not set', err instanceof Error ? err.message : 'Could not set the PIN');
+    } finally {
+      setSavingPin(false);
     }
   };
 
@@ -119,16 +124,6 @@ export default function ClubhouseScreen() {
     }
   };
 
-  const handleTurnstileCheck = async (qrToken: string) => {
-    if (!requireAccount()) return;
-    try {
-      const res = await clubhouseService.validateTurnstileQr(societyId, qrToken);
-      Alert.alert(res.reasonCode, `${res.message} (${res.poolOccupancy}/${res.poolCapacity})`);
-      await loadAll();
-    } catch (err) {
-      Alert.alert('Scan Error', err instanceof Error ? err.message : 'Turnstile validation failed');
-    }
-  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -142,13 +137,13 @@ export default function ClubhouseScreen() {
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Available Tab</Text>
             <Text style={styles.kpiVal}>
-              {account ? formatRupees(account.availableCreditPaise) : '₹10,000.00'}
+              {account ? formatRupees(account.availableCreditPaise) : '—'}
             </Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Free Pool Slots</Text>
             <Text style={styles.kpiVal}>
-              {quote ? `${quote.freeRemainingBefore}/${quote.freeLimit}` : '2/2'}
+              {quote ? `${quote.freeRemainingBefore}/${quote.freeLimit}` : '—'}
             </Text>
           </View>
         </View>
@@ -169,24 +164,33 @@ export default function ClubhouseScreen() {
         ))}
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Quick Café Charge (4-Digit PIN 2FA)</Text>
+          <Text style={styles.cardTitle}>Clubhouse tab PIN</Text>
+          <Text style={styles.meta}>
+            {account?.pinSet
+              ? 'Your flat has a PIN. Set a new one here if you need to.'
+              : 'Set a 4-digit PIN to charge your tab at the counter without your phone. Until then the counter sends each charge to your phone to approve.'}
+          </Text>
           <TextInput
             style={styles.input}
             value={pin}
             onChangeText={setPin}
-            placeholder="4-digit Resident PIN"
+            placeholder="New 4-digit PIN"
             keyboardType="number-pad"
             maxLength={4}
             secureTextEntry
           />
-          <TouchableOpacity style={styles.primaryBtn} onPress={handlePinCoffee}>
-            <Text style={styles.btnText}>Pay Cappuccino ₹252.00 via Tab PIN</Text>
+          <TextInput
+            style={styles.input}
+            value={pinAgain}
+            onChangeText={setPinAgain}
+            placeholder="Same PIN again"
+            keyboardType="number-pad"
+            maxLength={4}
+            secureTextEntry
+          />
+          <TouchableOpacity style={[styles.primaryBtn, savingPin && { opacity: 0.6 }]} disabled={savingPin} onPress={handleSetPin}>
+            <Text style={styles.btnText}>{savingPin ? 'Saving…' : 'Set PIN'}</Text>
           </TouchableOpacity>
-          {orders.slice(0, 3).map((o) => (
-            <Text key={o.orderId} style={styles.meta}>
-              • {o.itemsSummary} ({formatRupees(o.totalPaise)}) — {o.status}
-            </Text>
-          ))}
         </View>
 
         <View style={styles.card}>
@@ -213,10 +217,16 @@ export default function ClubhouseScreen() {
                 <Text style={styles.meta}>{p.status} • {formatRupees(p.totalPaise)}</Text>
               </View>
               {p.status === 'ACTIVE' && (
-                <TouchableOpacity style={styles.scanBtn} onPress={() => handleTurnstileCheck(p.qrToken)}>
-                  <Text style={styles.btnText}>Simulate Gate Scan</Text>
+                <TouchableOpacity style={styles.scanBtn} onPress={() => setShownPass(shownPass === p.passId ? null : p.passId)}>
+                  <Text style={styles.btnText}>{shownPass === p.passId ? 'Hide QR' : 'Show QR'}</Text>
                 </TouchableOpacity>
               )}
+            </View>
+          ))}
+          {passes.filter((p) => p.passId === shownPass && p.status === 'ACTIVE').map((p) => (
+            <View key={`qr-${p.passId}`} style={styles.qrBox}>
+              <QrCodeDisplay value={p.qrToken} size={200} />
+              <Text style={styles.meta}>Your guest shows this at the clubhouse counter.</Text>
             </View>
           ))}
         </View>
@@ -244,6 +254,7 @@ const styles = StyleSheet.create({
   declineBtn: { flex: 1, backgroundColor: '#DC2626', padding: 10, borderRadius: 8, alignItems: 'center' },
   scanBtn: { backgroundColor: '#0284C7', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 },
   passRow: { flexDirection: 'row', alignItems: 'center', paddingTop: 6, borderTopWidth: 1, borderTopColor: '#F1F5F9', gap: 8 },
+  qrBox: { alignItems: 'center', gap: 8, paddingTop: 8 },
   passGuest: { fontSize: 13, fontWeight: '600', color: '#0F172A' },
   btnText: { color: '#FFFFFF', fontWeight: '600', fontSize: 13 },
 });

@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { COLORS, RADIUS } from '@/constants/config';
 import { gateOpsService, type AmenityEntry } from '@/services/gateOpsService';
 import { clubhouseService } from '@/services/clubhouseService';
+import CounterChargeSheet from '@/components/clubhouse/CounterChargeSheet';
 import {
   communityDeviceService,
   deviceCode,
@@ -50,6 +51,7 @@ export default function ClubhouseCounterScreen() {
   const [scan, setScan] = useState<ScanTarget>(null);
   const [pass, setPass] = useState<PassResult | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
+  const [charging, setCharging] = useState(false);
 
   const checkStatus = useCallback(async () => {
     const current = await deviceMode.get();
@@ -212,6 +214,11 @@ export default function ClubhouseCounterScreen() {
         </TouchableOpacity>
       </View>
 
+      <TouchableOpacity accessibilityRole="button" style={[s.scanBtn, s.chargeBtn]} onPress={() => setCharging(true)}>
+        <Ionicons name="cafe-outline" size={22} color={COLORS.white} />
+        <Text style={s.scanText}>Charge a flat&apos;s tab</Text>
+      </TouchableOpacity>
+
       <View style={s.row}>
         <TextInput
           accessibilityLabel="Booking code"
@@ -261,6 +268,14 @@ export default function ClubhouseCounterScreen() {
         refreshing={today.isRefetching}
         onRefresh={() => void today.refetch()}
         ListEmptyComponent={today.isLoading ? <ActivityIndicator color={COLORS.primary} /> : <Text style={s.muted}>No bookings today.</Text>}
+      />
+
+      <CounterChargeSheet
+        visible={charging}
+        onClose={() => setCharging(false)}
+        societyId={societyId}
+        terminalId={mode.deviceId}
+        outletName={mode.label}
       />
 
       <Modal visible={scan !== null} animationType="slide" onRequestClose={() => setScan(null)}>
@@ -340,6 +355,7 @@ const s = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   scanBtn: { minHeight: 64, borderRadius: RADIUS.lg, backgroundColor: COLORS.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   passBtn: { backgroundColor: COLORS.primaryDark },
+  chargeBtn: { backgroundColor: COLORS.success },
   scanText: { color: COLORS.white, fontWeight: '800', fontSize: 16 },
   input: { minHeight: 48, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, paddingHorizontal: 12, fontSize: 16, color: COLORS.text, backgroundColor: COLORS.surface },
   message: { fontSize: 14, color: COLORS.textSecondary },

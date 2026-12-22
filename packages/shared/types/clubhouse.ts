@@ -15,6 +15,8 @@ export interface FlatTabAccount {
   billingPreference: SettlementMode;
   overdueFrozen: boolean;
   pinFailedAttempts: number;
+  /** False until a resident of the flat sets a PIN; PIN charges are refused until then. */
+  pinSet?: boolean;
   pinLockedUntil: string | null;
 }
 
