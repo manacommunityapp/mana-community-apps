@@ -1,11 +1,42 @@
-import { Stack } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
-import { COLORS, FONTS } from '@/constants/config';
-import { useRoleGuard } from '@/hooks/useRoleGuard';
-import { ADMIN_PORTAL_ROLES } from '@/constants/permissions';
+import { useEffect } from 'react';
+import { Alert, ActivityIndicator, View } from 'react-native';
+import { Stack, usePathname, useRouter } from 'expo-router';
+import { COLORS } from '@/constants/config';
+import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
+import {
+  ADMIN_PORTAL_ROLES,
+  HRM_MANAGEMENT_ROUTES,
+  STAFF_SELF_SERVICE_ROLES,
+} from '@/constants/permissions';
+import { secureLog } from '@/security/secureLogger';
 
 export default function HrmLayout() {
-  const { authorized, isLoading } = useRoleGuard([...ADMIN_PORTAL_ROLES]);
+  const { user, isLoading } = useAuth();
+  const { hasAnyRole } = usePermissions();
+  const router = useRouter();
+  const pathname = usePathname();
+  const leaf = pathname.replace(/^\/hrm\/?/, '').split('/')[0] || 'index';
+
+  const requiresAdmin = HRM_MANAGEMENT_ROUTES.has(leaf);
+  const authorized = !user
+    ? false
+    : requiresAdmin
+      ? hasAnyRole([...ADMIN_PORTAL_ROLES])
+      : hasAnyRole([...STAFF_SELF_SERVICE_ROLES]);
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!user) {
+      router.replace('/auth/login');
+      return;
+    }
+    if (!authorized) {
+      secureLog.security('UNAUTHORIZED_HRM_ACCESS', { userId: user.id, role: user.role, leaf });
+      Alert.alert('Access Denied', 'You do not have permission to access this HR section.');
+      router.replace('/tabs/feed');
+    }
+  }, [isLoading, user, authorized, leaf, router]);
 
   if (isLoading) {
     return (

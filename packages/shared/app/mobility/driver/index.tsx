@@ -105,6 +105,7 @@ export default function DriverDashboardScreen() {
   });
 
   const [gpsBgEnabled, setGpsBgEnabled] = useState(false);
+  const [locationDenied, setLocationDenied] = useState(false);
   const [lastGpsSyncAt, setLastGpsSyncAt] = useState<string | null>(null);
 
   // Publish live GPS while an approved driver is online, request background
@@ -126,7 +127,11 @@ export default function DriverDashboardScreen() {
 
     (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted' || disposed) return;
+      if (status !== 'granted' || disposed) {
+        if (!disposed) setLocationDenied(status !== 'granted');
+        return;
+      }
+      setLocationDenied(false);
       try {
         const bgPerm = await Location.requestBackgroundPermissionsAsync();
         if (!disposed) setGpsBgEnabled(bgPerm.status === 'granted');
@@ -168,6 +173,7 @@ export default function DriverDashboardScreen() {
       disposed = true;
       subscription?.remove();
       appStateSub.remove();
+      setLocationDenied(false);
     };
   }, [profile?.status, profile?.availability, activeTrip?.id]);
 
@@ -328,7 +334,9 @@ export default function DriverDashboardScreen() {
               </View>
               <Text style={s.availSub}>
                 {isOnline
-                  ? `Live GPS ${gpsBgEnabled ? 'Background + Foreground' : 'Active'}${lastGpsSyncAt ? ` · synced ${lastGpsSyncAt}` : ''}`
+                  ? locationDenied
+                    ? 'Location permission denied — allow location access to share live GPS'
+                    : `Live GPS ${gpsBgEnabled ? 'Background + Foreground' : 'Active'}${lastGpsSyncAt ? ` · synced ${lastGpsSyncAt}` : ''}`
                   : 'Turn on to start receiving ride requests'}
               </Text>
             </View>

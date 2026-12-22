@@ -178,7 +178,7 @@ export const profileService = {
 
   async removePushToken(token: string): Promise<void> {
     try {
-      await api.delete('/users/push-token', { data: { token } });
+      await api.delete('/users/push-token', { data: { token, app: currentAppId } });
     } catch {
       // Push token removal failures are non-critical
     }

@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import apps from './apps.json';
 import { ownsRoute } from './routeRules';
 
@@ -36,8 +35,20 @@ export interface AppDefinition {
 
 const registry = apps as unknown as Record<AppId, AppDefinition>;
 
+function readConfiguredAppId(): string | undefined {
+  try {
+    // Load lazily so Jest/Node service tests that don't mock expo-constants don't crash importing requestQueue/authService.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('expo-constants');
+    const Constants = mod?.default ?? mod;
+    return Constants?.expoConfig?.extra?.manaApp as string | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Set per app in app.config.js (`extra.manaApp`). */
-const configuredId = Constants?.expoConfig?.extra?.manaApp as string | undefined;
+const configuredId = readConfiguredAppId();
 
 export const currentAppId: AppId = configuredId && configuredId in registry ? (configuredId as AppId) : 'community';
 export const currentApp: AppDefinition = registry[currentAppId];

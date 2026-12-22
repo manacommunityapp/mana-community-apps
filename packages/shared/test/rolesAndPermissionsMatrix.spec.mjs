@@ -58,8 +58,8 @@ const ROLE_PORTAL_MAP = {
   TENANT:               { role: 'TENANT',                 label: 'Tenant Home',         route: '/tabs/feed',                   icon: 'home' },
   SPORTS_VENDOR:        { role: 'SPORTS_VENDOR',          label: 'Sports Vendor',       route: '/vendor/tabs/dashboard',       icon: 'construct' },
   SPORTS_TRAINER:       { role: 'SPORTS_TRAINER',         label: 'Sports Trainer',      route: '/sports-admin/tabs/dashboard', icon: 'barbell' },
-  STAFF:                { role: 'STAFF',                  label: 'Staff Portal',        route: '/admin-role/tabs/dashboard',   icon: 'people' },
-  CASHIER:              { role: 'CASHIER',                label: 'Cashier Portal',      route: '/admin-role/tabs/dashboard',   icon: 'cash' },
+  STAFF:                { role: 'STAFF',                  label: 'Staff Portal',        route: '/hrm/attendance',              icon: 'people' },
+  CASHIER:              { role: 'CASHIER',                label: 'Cashier Portal',      route: '/hrm/profile',                 icon: 'cash' },
 };
 
 function getPortalForRole(role) {
@@ -330,9 +330,9 @@ describe('Roles and Permissions Matrix — Minute Level Audit', () => {
       assert.strictEqual(getPortalForRole('SPORTS_TRAINER')?.route, '/sports-admin/tabs/dashboard');
     });
 
-    it('Routes STAFF and CASHIER to /admin-role/tabs/dashboard', () => {
-      assert.strictEqual(getPortalForRole('STAFF')?.route, '/admin-role/tabs/dashboard');
-      assert.strictEqual(getPortalForRole('CASHIER')?.route, '/admin-role/tabs/dashboard');
+    it('Routes STAFF and CASHIER to HR self-service instead of admin console', () => {
+      assert.strictEqual(getPortalForRole('STAFF')?.route, '/hrm/attendance');
+      assert.strictEqual(getPortalForRole('CASHIER')?.route, '/hrm/profile');
     });
 
     it('Handles case-insensitivity in role lookup', () => {
@@ -349,19 +349,20 @@ describe('Roles and Permissions Matrix — Minute Level Audit', () => {
         'MODERATOR', 'FINANCE_ADMIN', 'FINANCE_MGMT_ADMIN', 'FACILITY_MANAGER',
         'FOOD_ADMIN', 'FOOD_OS_ADMIN', 'HELPDESK_AGENT', 'HELPDESK_ADMIN', 'COMMITTEE_MEMBER',
         'ACCOUNTANT', 'READONLY_ADMIN', 'VISITORS_ADMIN', 'COMMUNITY_FEED_ADMIN',
-        'STAFF', 'CASHIER',
       ];
       for (const role of expected) {
         assert.ok(ADMIN_PORTAL_ROLES.has(role), `${role} must be in ADMIN_PORTAL_ROLES`);
       }
     });
 
-    it('Does not allow RESIDENT, GUARD, or VENDOR in ADMIN_PORTAL_ROLES', () => {
+    it('Does not allow RESIDENT, GUARD, VENDOR, STAFF, or CASHIER in ADMIN_PORTAL_ROLES', () => {
       assert.strictEqual(ADMIN_PORTAL_ROLES.has('RESIDENT'), false);
       assert.strictEqual(ADMIN_PORTAL_ROLES.has('OWNER'), false);
       assert.strictEqual(ADMIN_PORTAL_ROLES.has('TENANT'), false);
       assert.strictEqual(ADMIN_PORTAL_ROLES.has('GUARD'), false);
       assert.strictEqual(ADMIN_PORTAL_ROLES.has('VENDOR'), false);
+      assert.strictEqual(ADMIN_PORTAL_ROLES.has('STAFF'), false);
+      assert.strictEqual(ADMIN_PORTAL_ROLES.has('CASHIER'), false);
     });
 
     it('Includes SPORTS_ADMIN, SPORTS_REFEREE, SPORTS_TRAINER, ADMIN, SUPER_ADMIN, COMMUNITY_ADMIN in SPORTS_ADMIN_PORTAL_ROLES', () => {

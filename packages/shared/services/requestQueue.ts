@@ -1,4 +1,5 @@
 import { durableStorageAdapter } from './storageAdapter';
+import { currentAppId } from '@/platform/currentApp';
 
 const QUEUE_KEY = '@mana/request_queue_v2';
 const SEQ_KEY = '@mana/request_queue_seq_v2';
@@ -19,6 +20,15 @@ let drainChain: Promise<unknown> = Promise.resolve();
 export interface QueueIdentity {
   userId: number;
   communityId: number | null;
+  appId?: string;
+  workspaceId?: string | number | null;
+}
+
+function withIdentityContext(identity: QueueIdentity): QueueIdentity {
+  return {
+    ...identity,
+    appId: identity.appId ?? currentAppId,
+  };
 }
 
 export type QueueOperation =
@@ -130,7 +140,14 @@ async function writeQueue(queue: QueuedRequest[]): Promise<void> {
 }
 
 function belongsTo(entry: QueuedRequest, identity: QueueIdentity): boolean {
-  return entry.identity.userId === identity.userId && entry.identity.communityId === identity.communityId;
+  const entryApp = entry.identity.appId ?? 'community';
+  const callerApp = identity.appId ?? currentAppId;
+  return (
+    entry.identity.userId === identity.userId &&
+    entry.identity.communityId === identity.communityId &&
+    entryApp === callerApp &&
+    (entry.identity.workspaceId ?? null) === (identity.workspaceId ?? null)
+  );
 }
 
 export const requestQueue = {
@@ -185,7 +202,7 @@ export const requestQueue = {
         id,
         seqId,
         operation: { type: 'MARK_BILL_PAID', billId },
-        identity,
+        identity: withIdentityContext(identity),
         retryCount: 0,
         createdAt: new Date().toISOString(),
         status: 'PENDING',
@@ -215,7 +232,7 @@ export const requestQueue = {
         id,
         seqId,
         operation,
-        identity,
+        identity: withIdentityContext(identity),
         retryCount: 0,
         createdAt: new Date().toISOString(),
         status: 'PENDING',
@@ -248,7 +265,7 @@ export const requestQueue = {
         id,
         seqId,
         operation,
-        identity,
+        identity: withIdentityContext(identity),
         retryCount: 0,
         createdAt: new Date().toISOString(),
         status: 'PENDING',

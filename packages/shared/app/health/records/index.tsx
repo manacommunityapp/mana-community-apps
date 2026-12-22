@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Share, Modal, TextInput, Linking } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Share, Modal, TextInput, Linking, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { healthService } from "@/services/healthService";
-import { MedicalRecordDto, HealthAuditEntry, RecordType } from "@/types/health";
+import { FamilyMemberDto, MedicalRecordDto, HealthAuditEntry, RecordType } from "@/types/health";
 
 type MainTab = "records" | "upload" | "audit";
 type FilterType = "ALL" | RecordType;
@@ -20,8 +21,6 @@ const RECORD_TYPE_FILTERS: { id: FilterType; label: string; icon: string; color:
 const UPLOAD_SOURCES = [
   { id: "camera", label: "Take Photo", icon: "camera", color: "#0D9488", bg: "#F0FDFA" },
   { id: "gallery", label: "Photo Library", icon: "images", color: "#2563EB", bg: "#EFF6FF" },
-  { id: "file", label: "PDF / File", icon: "document", color: "#7C3AED", bg: "#F5F3FF" },
-  { id: "abha", label: "Fetch from ABHA", icon: "link", color: "#059669", bg: "#F0FDF4" },
 ];
 
 const TYPE_ICONS: Record<RecordType, string> = {
@@ -58,10 +57,22 @@ export default function HealthRecordsScreen() {
   const [uploadDate, setUploadDate] = useState(new Date().toISOString().split("T")[0]);
   const [uploadNotes, setUploadNotes] = useState("");
   const [uploadSource, setUploadSource] = useState<string | null>(null);
+  const [uploadLocalUri, setUploadLocalUri] = useState<string | null>(null);
+  const [family, setFamily] = useState<FamilyMemberDto[]>([]);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>("");
+  const [uploading, setUploading] = useState(false);
+
+  const loadAll = () => {
+    healthService.getMedicalRecords().then(setRecords).catch(() => {});
+    healthService.getAuditLogs().then(setAuditLogs).catch(() => {});
+    healthService.getFamilyMembers().then((members) => {
+      setFamily(members);
+      if (members.length > 0) setSelectedPatientId((prev) => prev || members[0].id);
+    }).catch(() => {});
+  };
 
   useEffect(() => {
-    healthService.getMedicalRecords().then(setRecords);
-    healthService.getAuditLogs().then(setAuditLogs);
+    loadAll();
   }, []);
 
   const filteredRecords = filter === "ALL" ? records : records.filter(r => r.type === filter);
@@ -92,16 +103,72 @@ export default function HealthRecordsScreen() {
     } catch (_) {}
   };
 
-  // The server cannot store uploaded records yet, so nothing is pretended to be saved.
-  const handleUploadRecord = () => {
-    Alert.alert("Not available yet", "Uploading your own records is not available yet. Records from your doctor appear here.");
+  const pickSourceImage = async (sourceId: string) => {
+    setUploadSource(sourceId);
+    try {
+      const perm = sourceId === "camera"
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("Permission required", `Allow ${sourceId === "camera" ? "camera" : "photo library"} access to attach a health record.`);
+        return;
+      }
+      const result = sourceId === "camera"
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 });
+      if (!result.canceled && result.assets[0]?.uri) {
+        setUploadLocalUri(result.assets[0].uri);
+      }
+    } catch {
+      Alert.alert("Could not attach", "Please try picking the image again.");
+    }
+  };
+
+  const handleUploadRecord = async () => {
+    const targetPatient = family.find((m) => m.id === selectedPatientId) ?? family[0];
+    if (!targetPatient) {
+      Alert.alert("No patient profile", "Add a family member profile first before uploading a record.");
+      return;
+    }
+    if (!uploadTitle.trim()) {
+      Alert.alert("Title required", "Enter a title for this health record.");
+      return;
+    }
+    setUploading(true);
+    try {
+      let documentFileUrl: string | undefined;
+      if (uploadLocalUri) {
+        documentFileUrl = await healthService.uploadMedicalRecordFile(uploadLocalUri);
+      }
+      const saved = await healthService.addMedicalRecord({
+        patientId: targetPatient.id,
+        patientName: targetPatient.fullName,
+        recordType: uploadType,
+        title: uploadTitle.trim(),
+        recordDate: uploadDate.trim() || undefined,
+        clinicalNotes: [uploadDoctor.trim(), uploadNotes.trim()].filter(Boolean).join(" — ") || undefined,
+        documentFileUrl,
+      });
+      setRecords((prev) => [saved, ...prev]);
+      setUploadTitle("");
+      setUploadDoctor("");
+      setUploadNotes("");
+      setUploadLocalUri(null);
+      setUploadSource(null);
+      setTab("records");
+      Alert.alert("Saved", "Your health record has been saved to Health Vault.");
+    } catch (err) {
+      Alert.alert("Upload failed", err instanceof Error ? err.message : "Could not save your health record.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
     <View style={styles.container}>
       {/* Main Tabs */}
       <View style={styles.tabsRow}>
-        {(["records", "audit"] as MainTab[]).map(t => (
+        {(["records", "upload", "audit"] as MainTab[]).map(t => (
           <TouchableOpacity
             key={t}
             style={[styles.tabBtn, tab === t && styles.activeTabBtn]}
@@ -192,13 +259,7 @@ export default function HealthRecordsScreen() {
                 <TouchableOpacity
                   key={src.id}
                   style={[styles.sourceCard, uploadSource === src.id && { borderColor: src.color, borderWidth: 2 }, { backgroundColor: src.bg }]}
-                  onPress={() => {
-                    setUploadSource(src.id);
-                    Alert.alert(
-                      "Not available yet",
-                      "Uploading your own files or fetching ABHA records is not available yet. Records shared by your doctor appear in the Records tab.",
-                    );
-                  }}
+                  onPress={() => void pickSourceImage(src.id)}
                 >
                   <Ionicons name={src.icon as any} size={26} color={src.color} />
                   <Text style={[styles.sourceLabel, { color: src.color }]}>{src.label}</Text>
@@ -210,6 +271,25 @@ export default function HealthRecordsScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+
+            {family.length > 0 && (
+              <>
+                <Text style={styles.uploadSectionTitle}>Patient</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+                  {family.map((m) => (
+                    <TouchableOpacity
+                      key={m.id}
+                      style={[styles.typeChip, (selectedPatientId || family[0].id) === m.id && { backgroundColor: "#0D9488", borderColor: "#0D9488" }]}
+                      onPress={() => setSelectedPatientId(m.id)}
+                    >
+                      <Text style={[styles.typeChipText, (selectedPatientId || family[0].id) === m.id && { color: "#FFFFFF" }]}>
+                        {m.fullName}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </>
+            )}
 
             <Text style={styles.uploadSectionTitle}>Document Type</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
@@ -239,12 +319,20 @@ export default function HealthRecordsScreen() {
 
             <View style={styles.encryptionNote}>
               <Ionicons name="lock-closed" size={14} color="#059669" />
-              <Text style={styles.encryptionText}>Uploading your own records is not available yet.</Text>
+              <Text style={styles.encryptionText}>
+                {uploadLocalUri ? "Photo attached and ready to upload securely." : "Private to your family inside Health Vault."}
+              </Text>
             </View>
 
-            <TouchableOpacity style={styles.uploadBtn} onPress={handleUploadRecord}>
-              <Ionicons name="cloud-upload" size={18} color="#FFFFFF" />
-              <Text style={styles.uploadBtnText}>Upload to Health Vault</Text>
+            <TouchableOpacity style={[styles.uploadBtn, uploading && { opacity: 0.7 }]} onPress={() => void handleUploadRecord()} disabled={uploading}>
+              {uploading ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <>
+                  <Ionicons name="cloud-upload" size={18} color="#FFFFFF" />
+                  <Text style={styles.uploadBtnText}>Upload to Health Vault</Text>
+                </>
+              )}
             </TouchableOpacity>
           </>
         )}

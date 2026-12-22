@@ -348,6 +348,37 @@ it('finds today’s cached visitors by phone number while offline', async () => 
   expect(await findGatePass('9876543210', 1, false)).toMatchObject({ id: 7, passCode: 'VP-7', visitorName: 'Ravi' });
 });
 
+it('scopes offline queue items by appId and workspaceId', async () => {
+  const gateOp = await requestQueue.enqueueGuardOperation(
+    { type: 'VISITOR_DENY', passId: 11, passCode: 'VP-11' },
+    { userId: 55, communityId: 1, appId: 'gate', workspaceId: 'north-gate' },
+  );
+  const partnerOp = await requestQueue.enqueueGuardOperation(
+    { type: 'VISITOR_DENY', passId: 12, passCode: 'VP-12' },
+    { userId: 55, communityId: 1, appId: 'partner', workspaceId: 'vendor-9' },
+  );
+
+  const drained: string[] = [];
+  const communityDrain = await requestQueue.processQueue({ userId: 55, communityId: 1, appId: 'community' }, async (req) => {
+    drained.push(req.id);
+  });
+  expect(communityDrain.processed).toBe(0);
+
+  const wrongGateDrain = await requestQueue.processQueue(
+    { userId: 55, communityId: 1, appId: 'gate', workspaceId: 'south-gate' },
+    async (req) => { drained.push(req.id); },
+  );
+  expect(wrongGateDrain.processed).toBe(0);
+
+  const rightGateDrain = await requestQueue.processQueue(
+    { userId: 55, communityId: 1, appId: 'gate', workspaceId: 'north-gate' },
+    async (req) => { drained.push(req.id); },
+  );
+  expect(rightGateDrain.succeeded).toBe(1);
+  expect(drained).toEqual([gateOp.id]);
+  expect((await requestQueue.getAll()).map((r) => r.id)).toEqual([partnerOp.id]);
+});
+
 describe('offline visitor photos', () => {
   const answer = (status: string) => (_url: string, body: unknown) => {
     const { mutations } = body as { mutations?: { clientMutationId: string }[] };

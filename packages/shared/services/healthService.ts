@@ -2,6 +2,7 @@ import api from "./apiClient";
 import { emergencyService } from "./emergencyService";
 import { privacyService } from "./privacyService";
 import { withServerMessage } from "./homeServicesService";
+import { inferMimeType, verifyServerUploadResponse } from "@/security";
 import {
   AppointmentStatus,
   DoctorDto,
@@ -258,6 +259,59 @@ export const healthService = {
           authorizedUserIds: [],
         })))));
     return lists.flat().sort((a, b) => b.date.localeCompare(a.date));
+  },
+
+  async uploadMedicalRecordFile(localUri: string): Promise<string> {
+    const mimeType = inferMimeType(localUri, "image/jpeg");
+    const ext = (mimeType.split("/")[1] || "jpg").split(";")[0];
+    const form = new FormData();
+    form.append("file", {
+      uri: localUri,
+      name: `health-record-${Date.now()}.${ext}`,
+      type: mimeType,
+    } as any);
+    form.append("request", new Blob([JSON.stringify({
+      module: "HEALTHCARE",
+      moduleId: "health-vault",
+      communityId: 0,
+      mediaType: mimeType.startsWith("application/") ? "DOCUMENT" : "IMAGE",
+      subContext: "medical-record",
+    })], { type: "application/json" }) as any);
+    const res = await withServerMessage(api.post<Record<string, unknown>>("/media/upload", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }));
+    return verifyServerUploadResponse(res.data);
+  },
+
+  async addMedicalRecord(input: {
+    patientId: string;
+    patientName?: string;
+    recordType: RecordType;
+    title: string;
+    recordDate?: string;
+    clinicalNotes?: string;
+    documentFileUrl?: string;
+  }): Promise<MedicalRecordDto> {
+    const { data } = await withServerMessage(api.post<ServerRecord>("/health/records", {
+      patientId: input.patientId,
+      recordType: input.recordType,
+      title: input.title.trim(),
+      recordDate: input.recordDate?.trim() || undefined,
+      clinicalNotes: input.clinicalNotes?.trim() || undefined,
+      documentFileUrl: input.documentFileUrl?.trim() || undefined,
+    }));
+    return {
+      id: String(data.id),
+      patientId: data.patientId ?? input.patientId,
+      patientName: input.patientName ?? "",
+      title: data.title,
+      type: data.recordType,
+      date: data.recordDate,
+      doctorOrLabName: "",
+      fileUrl: data.documentFileUrl ?? "",
+      notes: data.clinicalNotes ?? undefined,
+      authorizedUserIds: [],
+    };
   },
 
   /** Reads are logged by the server itself; nothing to send. */

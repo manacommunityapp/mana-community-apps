@@ -86,4 +86,17 @@ describe('health sections', () => {
     await healthService.requestEmergencyCallback({ callerName: 'Asha', callerPhone: '9000000000', emergencyDescription: 'Fall', address: 'B-204' });
     expect(api.post).toHaveBeenCalledWith('/health/emergency/callback', { callerName: 'Asha', callerPhone: '9000000000', emergencyDescription: 'Fall', address: 'B-204' });
   });
+
+  it('saves a resident-uploaded medical record to the backend', async () => {
+    api.post.mockResolvedValueOnce({
+      data: { id: 14, patientId: 'pat-1', recordType: 'LAB_REPORT', title: 'Thyroid Report', recordDate: '2026-12-22', documentFileUrl: 'https://cdn.example/thyroid.jpg' },
+    });
+    const rec = await healthService.addMedicalRecord({
+      patientId: 'pat-1', patientName: 'Asha', recordType: 'LAB_REPORT', title: 'Thyroid Report', documentFileUrl: 'https://cdn.example/thyroid.jpg',
+    });
+    expect(api.post).toHaveBeenCalledWith('/health/records', {
+      patientId: 'pat-1', recordType: 'LAB_REPORT', title: 'Thyroid Report', recordDate: undefined, clinicalNotes: undefined, documentFileUrl: 'https://cdn.example/thyroid.jpg',
+    });
+    expect(rec).toMatchObject({ id: '14', title: 'Thyroid Report', fileUrl: 'https://cdn.example/thyroid.jpg' });
+  });
 });
