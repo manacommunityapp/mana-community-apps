@@ -9,7 +9,7 @@ what to know before release.
 
 | # | Item | Notes |
 |---|---|---|
-| 1 | Dev server | Service `develop` deploys to the dev server **automatically on every push** (GitHub Actions "Dev-Server", tests first). Migrations V722–V733 run there. Release the apps only after the server they use has these changes. Production (`main`/`prod.yml`) is separate and not done. |
+| 1 | Dev server | Service `develop` deploys to the dev server **automatically on every push** (GitHub Actions "Dev-Server", tests first). Migrations V722–V734 run there. Release the apps only after the server they use has these changes. Production (`main`/`prod.yml`) is separate and not done. |
 | 2 | Expo builds of the 7 apps | Preview builds use `dev.manacommunityhub.com`. |
 | 3 | Gate pilot | New gate tablets wait for admin approval: approve each tablet once in Community > Security > Gate tablets after the guard first signs in. See [`../GATE_PILOT.md`](../GATE_PILOT.md). |
 | 4 | Cashfree sandbox keys | Needed to test payments and refunds end to end. Refunds are now really sent to Cashfree, so test them in sandbox first, and set the Cashfree refund webhook (REFUND_STATUS_WEBHOOK) to the server's webhook address. |
@@ -41,7 +41,8 @@ Decided (no action): committee admins do **not** see every property CRM lead (on
 | 8 | ~~`hrm/punch` not in Field~~ | `apps.json` | Done (`3392d72`) |
 | 10 | ~~No way to add a school bus or set its crew's phones~~ | service `SchoolBusAdminController`, `app/admin-role/school-buses.tsx` | Done: admins add, edit and remove buses (removal blocked while children are on it) |
 | 11 | ~~Web supplier portal could not submit a quote~~ | web `procurementSourcingService.ts` | Done: submits through the supplier endpoint |
-| 12 | Live app (`mana-community-mobile`) checked against the 22 Dec server changes | live app | No new breakage. Its own parcel bugs remain (blank pickup code, resident Confirm Collection fails, guard verify shows an error, guard logging loses the flat); fixed only in the new apps |
+| 12 | Live app (`mana-community-mobile`) checked against the 22 Dec server changes | live app | No new breakage. Its parcel bugs (blank pickup code, resident Confirm Collection fails, guard verify shows an error, guard logging loses the flat) are fixed on branch `claude/live-parcel-fixes` (`2729657`), not pushed yet |
+| 13 | ~~Real-server rehearsal of the 22 Dec features~~ | local server on Postgres 17, schema validated | Done: school buses, supplier quotes/awards/auctions and the merged parcel flow pass end to end. It found and fixed: the office could never view quotes (session closed), suppliers added by the office had no society so saw no requests, the bus passenger list failed once a child was registered, and crew phones typed with spaces were not found (V734 stores digits only). Refunds were not rehearsed (need Cashfree sandbox keys) |
 | 9 | Settings PIN: PINs set in Settings before 22 Dec were saved under a shared key and must be set again | `app/settings/security.tsx` | Note for release notes |
 
 ## 4. Recently added (22 Dec) — things to know
