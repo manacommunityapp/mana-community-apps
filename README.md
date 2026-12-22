@@ -1,6 +1,6 @@
 # Mana Mobile
 
-Seven installable apps built from one shared codebase.
+Nine installable apps built from one shared codebase.
 
 | App | Folder | Identifier | For | Phase |
 |---|---|---|---|---|
@@ -11,16 +11,18 @@ Seven installable apps built from one shared codebase.
 | Mana Sports | `apps/sports` | `com.manacommunity.sports` | Players, scorers, organisers | P2 |
 | Mana Education | `apps/education` | `com.manacommunity.education` | Parents, students, teachers | P2 |
 | Mana Health Pro | `apps/healthpro` | `com.manacommunity.healthpro` | Doctors, care teams | P2 |
+| Mana Manage | `apps/manage` | `com.manacommunity.manage` | Committee, facility managers, helpdesk | P3 |
+| Mana Workforce | `apps/workforce` | `com.manacommunity.workforce` | Employees, managers, HR | P3 |
 
-Admin, event-admin and sports-admin workspaces stay inside Community for now.
-[docs/APPS_ROADMAP.md](docs/APPS_ROADMAP.md) covers the apps we may add later
-(Mana Manage, Mana Workforce) and what should stay inside an existing app.
+Community keeps its admin, event-admin and sports-admin workspaces, so committee
+members who are residents don't need Manage. [docs/APPS_ROADMAP.md](docs/APPS_ROADMAP.md)
+covers what each app is for and what should stay inside an existing app.
 
 ## Run an app
 
 ```sh
 npm install
-npm run gate            # or community, partner, field, sports, education, healthpro
+npm run gate            # or community, partner, field, sports, education, healthpro, manage, workforce
 npm run gate -- local   # use a Spring Boot backend on this machine
 ```
 

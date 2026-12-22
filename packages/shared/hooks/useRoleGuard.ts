@@ -12,6 +12,7 @@ import {
   type UserRole,
 } from '@/constants/permissions';
 import { secureLog } from '@/security/secureLogger';
+import { currentApp } from '@/platform/currentApp';
 
 type PortalType = 'admin' | 'guard' | 'vendor' | 'sports-admin' | 'event-admin';
 
@@ -99,7 +100,7 @@ export function useModuleGuard(...moduleKeys: string[]) {
         modules: moduleKeys,
       });
       Alert.alert('Not Available', 'This feature is not enabled for your community.');
-      router.replace('/tabs/feed');
+      router.replace(currentApp.home as never);
     }
   }, [isLoading, user, allowed, router]);
 
@@ -126,7 +127,7 @@ export function useRoleGuard(requiredRoles: UserRole[]) {
         required: requiredRoles,
       });
       Alert.alert('Access Denied', 'You do not have permission to access this area.');
-      router.replace('/tabs/feed');
+      router.replace(currentApp.home as never);
     }
   }, [isLoading, user, authorized, router]);
 

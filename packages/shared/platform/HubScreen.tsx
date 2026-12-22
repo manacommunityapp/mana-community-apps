@@ -11,8 +11,10 @@ import { currentApp } from './currentApp';
 export default function HubScreen() {
   const router = useRouter();
   const { palette } = useAppTheme();
-  const { user, roles, logout } = useAuth();
-  const items = currentApp.hub.filter((i) => !i.roles || i.roles.some((r) => roles.includes(r)));
+  const { user, roles, workforceCapabilities, logout } = useAuth();
+  // Capabilities count too: drivers, delivery staff and HR employees often hold no platform role.
+  const held = [...roles, ...workforceCapabilities];
+  const items = currentApp.hub.filter((i) => !i.roles || i.roles.some((r) => held.includes(r)));
   const go = (route: string) => router.push(route as never);
 
   return (

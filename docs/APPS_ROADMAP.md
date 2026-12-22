@@ -1,43 +1,49 @@
 # Apps roadmap
 
-The seven apps in the [README](../README.md) are the ones we ship. This page covers
-the apps we may add later, and the things that should stay inside an existing app.
+The [README](../README.md) lists the nine apps. This page covers Mana Manage and
+Mana Workforce, added on 22 Dec 2026, and the things that should stay inside an
+existing app.
 
 Screen counts are files under `packages/shared/app/<folder>/`, not counting `_layout.tsx`.
 "Today" is what `packages/shared/platform/apps.json` ships as of 22 Dec 2026.
 
-## Apps to add later
+## Mana Manage and Mana Workforce
 
 ### 8. Mana Manage (committee, facility managers, helpdesk)
 
-- **Code it would use:** `admin` (11 screens), `admin-role` (13, including gate tablets,
-  gate reviews, doctors, health partners, technicians, helpdesk and approvals), `helpdesk`, `maintenance` (generator, water), `inventory`,
-  `projects`, `governance`, `iot` and `meter`.
-- **For now:** keep it as a Manage workspace inside Community. Presidents,
-  secretaries and treasurers are usually residents too, so they switch workspaces
-  instead of installing a second app.
-- **Today:** Community ships all of these folders. Committee, facility-manager,
-  helpdesk, finance and accountant roles open `/admin-role/tabs/dashboard` from the
-  workspace switcher. Platform-level admin screens are already excluded (see
-  Super Admin below).
-- **Make it a separate app when:** we sign a property-management company that runs
-  several societies with its own facility team.
+- **App:** `apps/manage` (`com.manacommunity.manage`), 66 screens. Ships `admin`,
+  `admin-role` (13, including gate tablets, gate reviews, doctors, health partners,
+  technicians, helpdesk and approvals), `helpdesk`, `maintenance` (generator, water),
+  `amc`, `inventory`, `projects`, `governance`, `iot` and `meter`. The platform-admin
+  `admin/*` screens stay on the web, as in Community.
+- **Who can sign in:** admin, society admin, estate manager, moderator, committee,
+  facility manager, helpdesk, finance, accountant, view-only admin, visitors admin and
+  feed moderator roles. Residents, staff and guards see the wrong-app page.
+- **Home:** a hub with 12 tiles (dashboard, approvals, helpdesk, members,
+  announcements, finance, security, maintenance, inventory, projects, meters,
+  governance), each limited to the roles that use it.
+- **Community too:** presidents, secretaries and treasurers are usually residents, so
+  Community keeps the same screens in its Manage workspace. Manage is for a
+  property-management company that runs several societies with its own facility team.
 
 ### 9. Mana Workforce (employees, managers, HR)
 
-- **Code it would use:** `hrm` (25 screens: attendance, punch, leave, approvals,
-  expenses, payslips, shifts, timesheets, compliance, forecasting and more), plus the
-  server's `hrm`, `staffpayroll` and `guardpayroll` packages.
-- **For now:** field workers get attendance and payslips through Field. Office
-  staff use an employee workspace in Community.
-- **Today:**
-  - Field ships `hrm/punch` (selfie and location check-in), `hrm/attendance`,
-    `hrm/leaves`, `hrm/apply-leave`, `hrm/payslips`, `hrm/shifts` and `hrm/profile`,
-    plus `ops/attendance` (the society staff shift clock).
-  - Community ships the rest of `hrm` except `analytics`, `compliance`,
-    `forecasting` and `integrations`. The `STAFF` role opens the Staff Portal at
-    `/hrm/attendance`.
-- **Make it a separate app when:** we sell HRM to companies outside Mana societies.
+- **App:** `apps/workforce` (`com.manacommunity.workforce`), 45 screens. Ships all of
+  `hrm` (25 screens, including `analytics`, `compliance`, `forecasting` and
+  `integrations`, which Community leaves out) and `ops/attendance`. The server side is
+  `hrm`, `staffpayroll` and `guardpayroll`.
+- **Who can sign in:** `STAFF` and `CASHIER`, admins, estate and facility managers,
+  and anyone with an HRM employee record. The server reports that record as
+  workforce capabilities (`/api/v1/workforce/access/me`): `HR_EMPLOYEE` for an active
+  or on-notice employee, plus `HR_ADMIN`, `HR_MANAGER` or `HR_LINE_MANAGER` for their
+  HRM roles. So an office employee with no platform staff role can still sign in.
+- **Home:** a hub with nine self-service tiles (check in, attendance, leaves, shifts,
+  timesheets, payslips, expenses, tasks, HR profile) and five manager tiles (HR
+  dashboard, approvals, analytics, compliance, forecasting) for HR admins, HR and line
+  managers and society admins. The HRM API still checks each organisation's roles.
+- **Field and Community too:** field workers keep attendance, leave and payslips in
+  Field, and Community keeps its Staff Portal. Workforce is the app to sell HRM to
+  companies outside Mana societies.
 
 ## Things that should not become apps
 

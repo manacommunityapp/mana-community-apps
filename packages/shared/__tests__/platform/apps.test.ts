@@ -79,6 +79,47 @@ describe('current app', () => {
     expect(roleAllowed(['HEALTH_DOCTOR'], registry.healthpro)).toBe(true);
   });
 
+  it('limits Manage to committee, facility and helpdesk roles', () => {
+    for (const role of ['COMMITTEE_MEMBER', 'FACILITY_MANAGER', 'HELPDESK_AGENT', 'ACCOUNTANT', 'ADMIN']) {
+      expect([role, roleAllowed([role], registry.manage)]).toEqual([role, true]);
+    }
+    expect(roleAllowed(['RESIDENT'], registry.manage)).toBe(false);
+    expect(roleAllowed(['STAFF'], registry.manage)).toBe(false);
+    expect(roleAllowed(['GUARD'], registry.manage)).toBe(false);
+  });
+
+  it('ships society operations in Manage but keeps platform admin on the web', () => {
+    for (const route of ['admin-role/tabs/dashboard', 'admin/members', 'helpdesk', 'maintenance/generator', 'amc',
+      'inventory/audit', 'projects/create', 'governance/elections', 'iot/meters', 'meter']) {
+      expect([route, ownsRoute(registry.manage, route)]).toEqual([route, true]);
+    }
+    for (const route of ['admin/roles', 'admin/assign-role', 'admin/audit-logs', 'admin/privacy', 'finance/tally-export', 'hrm', 'tabs/feed']) {
+      expect([route, ownsRoute(registry.manage, route)]).toEqual([route, false]);
+    }
+  });
+
+  it('lets HR employees and managers into Workforce by their HRM capabilities', () => {
+    expect(registry.workforce.workforceGate).toBe(true);
+    for (const role of ['STAFF', 'HR_EMPLOYEE', 'HR_LINE_MANAGER', 'HR_ADMIN']) {
+      expect([role, roleAllowed([role], registry.workforce)]).toEqual([role, true]);
+    }
+    expect(roleAllowed(['RESIDENT'], registry.workforce)).toBe(false);
+    expect(roleAllowed(['FIELD_DRIVER'], registry.workforce)).toBe(false);
+  });
+
+  it('ships all of HRM in Workforce, including the management screens Community leaves out', () => {
+    for (const route of ['hrm', 'hrm/punch', 'hrm/approvals', 'hrm/analytics', 'hrm/compliance', 'hrm/forecasting', 'hrm/integrations', 'ops/attendance']) {
+      expect([route, ownsRoute(registry.workforce, route)]).toEqual([route, true]);
+    }
+    expect(ownsRoute(registry.workforce, 'admin')).toBe(false);
+    expect(findOwningApp('/hrm/analytics')?.name).toBe('Mana Workforce');
+  });
+
+  it('waits for workforce capabilities only where records grant access', () => {
+    const gated = Object.entries(registry).filter(([, app]) => app.workforceGate).map(([id]) => id).sort();
+    expect(gated).toEqual(['field', 'healthpro', 'workforce']);
+  });
+
   it('sends vendors to the vendor portal and other partners to the hub', () => {
     expect(homeForRoles(['VENDOR'], registry.partner)).toBe('/vendor/tabs/dashboard');
     expect(homeForRoles(['RESIDENT'], registry.partner)).toBe('/home');

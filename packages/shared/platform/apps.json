@@ -69,6 +69,7 @@
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
+    "workforceGate": true,
     "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/shifts", "hrm/profile", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
@@ -130,12 +131,64 @@
     "roleHomes": { "HEALTH_DOCTOR": "/health/provider", "DOCTOR": "/health/provider" },
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "STAFF", "DOCTOR", "NURSE", "HEALTHCARE_PROVIDER", "HEALTH_DOCTOR"],
+    "workforceGate": true,
     "include": ["health/provider", "healthcare", "healthguard/responder", "healthguard/incidents"],
     "exclude": [],
     "hub": [
       { "title": "Provider workspace", "subtitle": "Appointments and services", "icon": "medkit-outline", "route": "/health/provider" },
       { "title": "Care operations", "subtitle": "Referrals, follow-ups and diagnostics", "icon": "pulse-outline", "route": "/healthcare" },
       { "title": "Emergency responder", "subtitle": "Assigned emergency cases", "icon": "alert-circle-outline", "route": "/healthguard/responder" }
+    ]
+  },
+  "manage": {
+    "name": "Mana Manage", "slug": "mana-manage", "scheme": "mana-manage",
+    "identifier": "com.manacommunity.manage",
+    "tagline": "Committee and facility operations", "phase": "P3",
+    "entry": "/auth/login", "home": "/home",
+    "loginRole": "Staff", "selfRegister": false,
+    "allowedRoles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "MODERATOR", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "HELPDESK_AGENT", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN", "VISITORS_ADMIN", "COMMUNITY_FEED_ADMIN"],
+    "include": ["admin", "admin-role", "helpdesk", "maintenance", "amc", "inventory", "projects", "governance", "iot", "meter"],
+    "exclude": ["admin/assign-role", "admin/audit-logs", "admin/bulk-upload", "admin/community-settings", "admin/privacy", "admin/roles"],
+    "hub": [
+      { "title": "Dashboard", "subtitle": "Dues, complaints, visitors and alerts at a glance", "icon": "speedometer-outline", "route": "/admin-role/tabs/dashboard" },
+      { "title": "Approvals", "subtitle": "Members, bookings and requests waiting on you", "icon": "checkmark-done-outline", "route": "/admin-role/tabs/approvals" },
+      { "title": "Helpdesk", "subtitle": "Residents' complaints and service requests", "icon": "headset-outline", "route": "/helpdesk" },
+      { "title": "Members", "subtitle": "Residents, owners and tenants", "icon": "people-outline", "route": "/admin/members", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Announcements", "subtitle": "Notices and broadcasts to residents", "icon": "megaphone-outline", "route": "/admin/announcements", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "MODERATOR", "COMMUNITY_FEED_ADMIN"] },
+      { "title": "Finance", "subtitle": "Collections, dues and expenses", "icon": "cash-outline", "route": "/admin-role/tabs/finance", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Security", "subtitle": "Gate tablets, guards and visitor reviews", "icon": "shield-checkmark-outline", "route": "/admin-role/tabs/security", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "VISITORS_ADMIN"] },
+      { "title": "Maintenance", "subtitle": "Generator and water", "icon": "construct-outline", "route": "/maintenance", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Inventory and assets", "subtitle": "Stock, audits and asset maintenance", "icon": "cube-outline", "route": "/inventory", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Projects", "subtitle": "Repairs and upgrades with budgets", "icon": "hammer-outline", "route": "/projects", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Meters and sensors", "subtitle": "Utility meters and IoT devices", "icon": "speedometer-outline", "route": "/iot", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Governance", "subtitle": "Meetings, elections, voting and records", "icon": "library-outline", "route": "/governance", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "READONLY_ADMIN"] }
+    ]
+  },
+  "workforce": {
+    "name": "Mana Workforce", "slug": "mana-workforce", "scheme": "mana-workforce",
+    "identifier": "com.manacommunity.workforce",
+    "tagline": "Attendance, leave and pay at work", "phase": "P3",
+    "entry": "/auth/login", "home": "/home",
+    "loginRole": "Staff", "selfRegister": false,
+    "allowedRoles": ["STAFF", "CASHIER", "HR_EMPLOYEE", "HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"],
+    "workforceGate": true,
+    "include": ["hrm", "ops/attendance"],
+    "exclude": [],
+    "hub": [
+      { "title": "Check in", "subtitle": "Check in and out with a selfie and your location", "icon": "camera-outline", "route": "/hrm/punch" },
+      { "title": "My attendance", "subtitle": "Monthly calendar and check-in history", "icon": "calendar-outline", "route": "/hrm/attendance" },
+      { "title": "Leaves", "subtitle": "Leave balances and requests", "icon": "briefcase-outline", "route": "/hrm/leaves" },
+      { "title": "My shifts", "subtitle": "Weekly schedule and shift swaps", "icon": "repeat-outline", "route": "/hrm/shifts" },
+      { "title": "Timesheets", "subtitle": "Hours worked on each task", "icon": "time-outline", "route": "/hrm/timesheets" },
+      { "title": "Payslips", "subtitle": "Salary slips and deductions", "icon": "document-text-outline", "route": "/hrm/payslips" },
+      { "title": "Expenses", "subtitle": "Claims and reimbursements", "icon": "receipt-outline", "route": "/hrm/expenses" },
+      { "title": "Tasks", "subtitle": "Work assigned to you", "icon": "list-outline", "route": "/hrm/tasks" },
+      { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile" },
+      { "title": "HR dashboard", "subtitle": "Headcount, attendance and alerts", "icon": "grid-outline", "route": "/hrm", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
+      { "title": "Approvals", "subtitle": "Leave, expenses and timesheets to approve", "icon": "checkmark-done-outline", "route": "/hrm/approvals", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
+      { "title": "Analytics", "subtitle": "Attrition, overtime and cost trends", "icon": "bar-chart-outline", "route": "/hrm/analytics", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
+      { "title": "Compliance", "subtitle": "PF, ESI and labour law alerts", "icon": "shield-outline", "route": "/hrm/compliance", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
+      { "title": "Forecasting", "subtitle": "Staffing needs ahead", "icon": "trending-up-outline", "route": "/hrm/forecasting", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] }
     ]
   }
 }
