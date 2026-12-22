@@ -23,8 +23,10 @@ reading the code; not reproduced on a device.
   Partner keeps `allowedRoles: null` while sub-routes guard by vendor/staff
   capability (`VENDOR_OWNER`, `VENDOR_MANAGER`, `VENDOR_ACCOUNTANT` for finance;
   operational staff for Fresh workflows).
-- **Partner:** procurement supplier screens stay in Community because they are
-  limited to admins.
+- **Partner:** suppliers now have their own side of procurement under Society
+  procurement (requests for quotes, quotes, auctions, purchase orders); the
+  society's buyer screens stay in Community for admins. Open items are in
+  [`notes/PENDING.md`](notes/PENDING.md).
 - **Sign-up:** Sports and Education share the app-aware registration screen
   without flat/tower fields; Partner registers business accounts (`userType: VENDOR`);
   Gate, Field and Health Pro disable public self-registration and show invite-only
