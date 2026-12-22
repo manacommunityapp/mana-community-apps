@@ -9,11 +9,11 @@ what to know before release.
 
 | # | Item | Notes |
 |---|---|---|
-| 1 | Deploy service `develop` to dev | Runs migrations **V722–V732**. Deploy the **service before releasing the apps**: the new Package Room reads `/parcels`, which only becomes resident-scoped with the new server. |
+| 1 | Dev server | Service `develop` deploys to the dev server **automatically on every push** (GitHub Actions "Dev-Server", tests first). Migrations V722–V733 run there. Release the apps only after the server they use has these changes. Production (`main`/`prod.yml`) is separate and not done. |
 | 2 | Expo builds of the 7 apps | Preview builds use `dev.manacommunityhub.com`. |
 | 3 | Gate pilot | New gate tablets wait for admin approval: approve each tablet once in Community > Security > Gate tablets after the guard first signs in. See [`../GATE_PILOT.md`](../GATE_PILOT.md). |
 | 4 | Cashfree sandbox keys | Needed to test payments and refunds end to end. Refunds are now really sent to Cashfree, so test them in sandbox first, and set the Cashfree refund webhook (REFUND_STATUS_WEBHOOK) to the server's webhook address. |
-| 5 | Supplier and bus crew phone numbers | Suppliers (Partner > Society procurement) and school-bus drivers/attendants (Field > School bus) are recognised by mobile number. The number the society enters on the supplier record, or as the bus's driver/attendant phone, must be the number they sign in with. |
+| 5 | Supplier and bus crew phone numbers | Suppliers (Partner > Society procurement) and school-bus drivers/attendants (Field > School bus) are recognised by mobile number. Add buses in Community > Profile > Management > School buses; the driver/attendant phone, and the supplier record's mobile, must be the number they sign in with. |
 | 6 | Old repository | Archive the old mobile repository once the new apps are live. |
 
 ## 2. Decisions waiting on you
@@ -34,14 +34,19 @@ Decided (no action): committee admins do **not** see every property CRM lead (on
 | 1 | ~~Awarding a reverse-auction bid creates no purchase order~~ | service `ProcurementHubController.awardAuctionBid` | Done: one order line at the bid total, items listed in its notes |
 | 2 | ~~Guards' parcel list includes each parcel's pickup OTP~~ | service `parcel/`, `app/guard/tabs/parcels.tsx` | Done: only the resident sees the code; guards see "code issued" and type the code shown. Also fixed: the resident's code showed blank, the resident's Confirm Collection always failed, and a correct guard verify showed as an error |
 | 3 | ~~Web school-bus page errors for residents~~ | web `SchoolBusView.tsx` | Done: shows who can see the list instead |
-| 4 | ~~Merge the two parcel systems~~ | service `communityops/parcel`, migration V732 | Done: the office desk (web admin, Ops screens) now reads and writes the gate's parcels, so Package Room, My parcels, the guard list and the control-room counts all show every parcel. V732 copies existing office parcels across once; `parcel_log` is kept, unused. Old office parcel numbers change (links in old notifications open the Package Room) |
+| 4 | ~~Merge the two parcel systems~~ | service `communityops/parcel`, migration V732 | Done: the office desk (web admin, Ops screens) now reads and writes the gate's parcels, so Package Room, My parcels, the guard list and the control-room counts all show every parcel. V732 copies existing office parcels across once; `parcel_log` is kept, unused. Old office parcel numbers change (links in old notifications open the Package Room). Migration renumbered to V733 (see note below) |
 | 5 | ~~Refunds stopped at "pending"~~ (appointments, room bookings, admin refunds) | service `RefundDispatcher` | Done: after the cancellation is saved, a Cashfree refund is sent (the Cashfree refund webhook completes it) or Mana Pay is credited; unsent ones retry every 15 minutes, up to 10 tries. Migration V731. Manual/UPI-direct payments stay for the office. When the money is back, the appointment or room booking shows refunded (or partly refunded) |
 | 6 | ~~School-bus location shared only while the screen is open~~ | `services/busLocationTask.ts` | Done: with "Allow all the time" location, Field keeps sharing during a trip (screen off, other apps) with a "School bus trip running" notification, until the trip is finished; otherwise it shares while the screen is open. App Store / Play review needs a note that background location is used only during school-bus trips |
 | 7 | ~~Suppliers get no push for new RFQs or purchase orders~~ | service `ProcurementHubController` | Done: pushed to Partner when a request opens (invited suppliers, else the society's linked suppliers) and when a quote or auction bid wins |
 | 8 | ~~`hrm/punch` not in Field~~ | `apps.json` | Done (`3392d72`) |
+| 10 | ~~No way to add a school bus or set its crew's phones~~ | service `SchoolBusAdminController`, `app/admin-role/school-buses.tsx` | Done: admins add, edit and remove buses (removal blocked while children are on it) |
+| 11 | ~~Web supplier portal could not submit a quote~~ | web `procurementSourcingService.ts` | Done: submits through the supplier endpoint |
+| 12 | Live app (`mana-community-mobile`) checked against the 22 Dec server changes | live app | No new breakage. Its own parcel bugs remain (blank pickup code, resident Confirm Collection fails, guard verify shows an error, guard logging loses the flat); fixed only in the new apps |
 | 9 | Settings PIN: PINs set in Settings before 22 Dec were saved under a shared key and must be set again | `app/settings/security.tsx` | Note for release notes |
 
 ## 4. Recently added (22 Dec) — things to know
+
+- **Migration numbers:** two V731 migrations reached `develop` a minute apart (refund dispatch and parcel status), which stopped every dev deploy. The refund one stays V731 (dev had applied it), the parcel status one is V732 and the parcel merge V733. Its test (`ParcelStatusMigrationTest`) runs only where Docker is available, so check CI after migration changes.
 
 - **Partner > Society procurement:** suppliers see requests for quotes open to them (invited, or in their society) without the society's budget, quote once per request before the deadline, withdraw an undecided quote, bid in reverse auctions (they see the lowest bid and their own rank; the society's maximum stays hidden) and confirm purchase orders. Endpoints: `/api/procurement-hub/supplier/*`. Migration V730 adds `supplier_profiles.owner_user_id`.
 - **Field > School bus:** the driver or attendant starts a trip to school or home, the bus location is shared while it runs, and each child is marked boarded, dropped (or at school) or absent. Parents see it on their school-bus screen and get a push. Endpoints: `/api/school-bus/crew/*`.
