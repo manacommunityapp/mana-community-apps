@@ -17,9 +17,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Header } from '@/components/common/Header';
 import { appLockService, BiometricType } from '@/services/appLockService';
 import { COLORS, SHADOWS, RADIUS, SPACING, FONTS } from '@/constants/config';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function SecuritySettingsScreen() {
   const router = useRouter();
+  // The lock screen and idle lock read the PIN for the signed-in user, so store it the same way.
+  const userId = useAuth().user?.id;
   const [appLockEnabled, setAppLockEnabled] = useState(false);
   const [biometricType, setBiometricType] = useState<BiometricType>('none');
   const [hasPin, setHasPin] = useState(false);
@@ -32,14 +35,14 @@ export default function SecuritySettingsScreen() {
 
   useEffect(() => {
     loadSettings();
-  }, []);
+  }, [userId]);
 
   const loadSettings = async () => {
     try {
       const [enabled, type, customPin, timeout] = await Promise.all([
         appLockService.isAppLockEnabled(),
         appLockService.getBiometricType(),
-        appLockService.hasPin(),
+        appLockService.hasPin(userId),
         appLockService.getLockTimeout(),
       ]);
       setAppLockEnabled(enabled);
@@ -98,7 +101,7 @@ export default function SecuritySettingsScreen() {
       setPinError('');
       if (next.length === 4) {
         if (next === firstPin) {
-          appLockService.setPin(next).then(() => {
+          appLockService.setPin(next, userId).then(() => {
             setHasPin(true);
             setPinModalVisible(false);
             Alert.alert('PIN Created', 'Your 4-digit App PIN has been set successfully.');
@@ -134,7 +137,7 @@ export default function SecuritySettingsScreen() {
           text: 'Remove',
           style: 'destructive',
           onPress: async () => {
-            await appLockService.removePin();
+            await appLockService.removePin(userId);
             setHasPin(false);
           },
         },

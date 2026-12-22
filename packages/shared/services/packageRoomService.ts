@@ -34,23 +34,42 @@ export interface PackageStats {
   totalThisMonth: number;
 }
 
+/**
+ * The gate's parcel API (`/parcels`) returns `flatNo`, `courierName`, `createdAt` and the status
+ * `AWAITING_PICKUP`; the screens use the Package Room names. Map once here so the guard and resident
+ * screens show the flat, courier and time, and pending parcels land in the right tab.
+ */
+const SERVER_STATUS: Record<string, PackageStatus> = { AWAITING_PICKUP: 'RECEIVED' };
+
+export function toPackageEntry(raw: any): PackageEntry {
+  const status = String(raw?.status ?? 'RECEIVED');
+  return {
+    ...raw,
+    flatNumber: raw?.flatNumber ?? raw?.flatNo ?? '',
+    courierPartner: raw?.courierPartner ?? raw?.courierName ?? 'OTHER',
+    receivedAt: raw?.receivedAt ?? raw?.createdAt ?? '',
+    status: SERVER_STATUS[status] ?? (status as PackageStatus),
+    packageCount: raw?.packageCount ?? 1,
+  };
+}
+
+const toList = (data: unknown): PackageEntry[] => (Array.isArray(data) ? data.map(toPackageEntry) : []);
+
 export const packageRoomService = {
+  /** The resident's parcels at the gate. The server returns only their own parcels for non-staff. */
   async getMyPackages(): Promise<PackageEntry[]> {
     try {
-      const res = await api.get<PackageEntry[]>('/parcels/my');
-      if (Array.isArray(res.data)) return res.data;
-    } catch {}
-    try {
-      const res = await api.get<PackageEntry[]>('/parcels');
-      if (Array.isArray(res.data)) return res.data;
-    } catch {}
-    return [];
+      const res = await api.get<unknown>('/parcels');
+      return toList(res.data);
+    } catch {
+      return [];
+    }
   },
 
   async getAllPackages(status?: PackageStatus): Promise<PackageEntry[]> {
     try {
-      const res = await api.get<PackageEntry[]>('/parcels', { params: { status } });
-      return res.data ?? [];
+      const res = await api.get<unknown>('/parcels', { params: { status } });
+      return toList(res.data);
     } catch {
       return [];
     }
@@ -85,8 +104,12 @@ export const packageRoomService = {
 
   async addPackage(data: Partial<PackageEntry>): Promise<PackageEntry> {
     try {
-      const res = await api.post<PackageEntry>('/parcels', data);
-      return res.data;
+      const res = await api.post<unknown>('/parcels', {
+        flatNo: data.flatNumber,
+        courierName: data.courierPartner,
+        trackingNumber: data.trackingNumber,
+      });
+      return toPackageEntry(res.data);
     } catch (err: any) {
       throw new Error(err?.response?.data?.message || 'Failed to register parcel');
     }
