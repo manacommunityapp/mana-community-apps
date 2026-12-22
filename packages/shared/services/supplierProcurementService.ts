@@ -81,6 +81,17 @@ export interface SupplierPurchaseOrder {
   createdAt: string;
 }
 
+export interface SupplierAuction {
+  rfq: SupplierRfq;
+  auctionDeadline?: string | null;
+  bidCount: number;
+  /** The lowest bid so far; other suppliers' names are never shown. */
+  lowestBid: number | null;
+  myBid: number | null;
+  myRank: number | null;
+  won: boolean;
+}
+
 export interface QuoteLineInput {
   rfqItemId: number;
   pricePerUnit: number;
@@ -155,6 +166,21 @@ export const supplierProcurementService = {
   async myQuotes(): Promise<SupplierQuote[]> {
     const res = await api.get<SupplierQuote[]>(`${BASE}/quotes`);
     return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async auctions(): Promise<SupplierAuction[]> {
+    const res = await api.get<SupplierAuction[]>(`${BASE}/auctions`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async bid(rfqId: number, bidAmount: number, deliveryDays?: number): Promise<SupplierAuction> {
+    const res = await api.post<SupplierAuction>(`${BASE}/auctions/${rfqId}/bids`, { bidAmount, deliveryDays });
+    return res.data;
+  },
+
+  async withdrawBid(rfqId: number): Promise<SupplierAuction> {
+    const res = await api.delete<SupplierAuction>(`${BASE}/auctions/${rfqId}/bids`);
+    return res.data;
   },
 
   async purchaseOrders(): Promise<SupplierPurchaseOrder[]> {

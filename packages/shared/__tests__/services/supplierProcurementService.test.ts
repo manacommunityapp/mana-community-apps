@@ -28,6 +28,15 @@ describe('supplierProcurementService', () => {
     expect(post).toHaveBeenCalledWith('/procurement-hub/supplier/purchase-orders/4/acknowledge');
   });
 
+  it('bids and withdraws through the supplier auction endpoints', async () => {
+    const post = jest.spyOn(api, 'post').mockResolvedValue({ data: {} } as never);
+    const del = jest.spyOn(api, 'delete').mockResolvedValue({ data: {} } as never);
+    await supplierProcurementService.bid(3, 4500);
+    await supplierProcurementService.withdrawBid(3);
+    expect(post).toHaveBeenCalledWith('/procurement-hub/supplier/auctions/3/bids', { bidAmount: 4500, deliveryDays: undefined });
+    expect(del).toHaveBeenCalledWith('/procurement-hub/supplier/auctions/3/bids');
+  });
+
   it('totals a quote the way the server does', () => {
     const totals = quoteTotals(
       [{ id: 11, quantity: 20 }, { id: 12, quantity: 5 }],
