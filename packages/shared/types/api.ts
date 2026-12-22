@@ -89,6 +89,8 @@ export interface UserProfileResponse {
   community?: string | { id: number; name: string };
   enabledModules?: string[];
   permissions?: string[];
+  roleChangedAt?: string | null;
+  vendorId?: string | number | null;
 }
 
 // ── Community ──────────────────────────────────────────────────

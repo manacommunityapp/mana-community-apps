@@ -14,6 +14,7 @@ import { hrmService } from '@/services/hrmService';
 import { useAuth } from '@/hooks/useAuth';
 import { useHrmOrg } from '@/hooks/useHrmOrg';
 import { COLORS, FONTS, SHADOWS, RADIUS, SPACING } from '@/constants/config';
+import { currentAppOwns } from '@/platform/currentApp';
 import type { AttendanceRecord, LeaveBalance } from '@/types/hrm';
 
 function formatTime(iso?: string): string {
@@ -281,15 +282,19 @@ export default function HrmHomeScreen() {
             <QuickLink icon="people-outline" label="Workforce Pool" onPress={() => router.push('/hrm/pool')} color="#7C3AED" bgColor="#F5F3FF" />
             <QuickLink icon="briefcase-outline" label="Job Board" onPress={() => router.push('/hrm/jobs')} color="#1D4ED8" bgColor="#EFF6FF" />
             <QuickLink icon="swap-horizontal-outline" label="Duty Handover" onPress={() => router.push('/hrm/handover')} color="#B45309" bgColor="#FFFBEB" />
-            <QuickLink icon="link-outline" label="Integrations" onPress={() => router.push('/hrm/integrations')} color="#0369A1" bgColor="#F0F9FF" />
-            <QuickLink icon="trending-up-outline" label="Forecasting" onPress={() => router.push('/hrm/forecasting')} color="#7C3AED" bgColor="#F5F3FF" />
+            {currentAppOwns('/hrm/integrations') && (
+              <QuickLink icon="link-outline" label="Integrations" onPress={() => router.push('/hrm/integrations')} color="#0369A1" bgColor="#F0F9FF" />
+            )}
+            {currentAppOwns('/hrm/forecasting') && (
+              <QuickLink icon="trending-up-outline" label="Forecasting" onPress={() => router.push('/hrm/forecasting')} color="#7C3AED" bgColor="#F5F3FF" />
+            )}
             {isManager && (
               <QuickLink icon="checkmark-done-outline" label="Approvals" onPress={() => router.push('/hrm/approvals')} color={COLORS.error} bgColor={COLORS.errorLight} />
             )}
-            {isManager && (
+            {isManager && currentAppOwns('/hrm/analytics') && (
               <QuickLink icon="bar-chart-outline" label="Analytics" onPress={() => router.push('/hrm/analytics')} color="#0369A1" bgColor="#E0F2FE" />
             )}
-            {isManager && (
+            {isManager && currentAppOwns('/hrm/compliance') && (
               <QuickLink icon="alert-circle-outline" label="Compliance" onPress={() => router.push('/hrm/compliance')} color="#B45309" bgColor="#FEF3C7" />
             )}
           </View>

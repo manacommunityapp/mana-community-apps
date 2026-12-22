@@ -8,6 +8,7 @@ import WorkspaceSwitcherBar from '@/components/common/WorkspaceSwitcherBar';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/hooks/useAuth';
+import { useVendorAccess } from '@/hooks/useVendorAccess';
 import { useAppTheme } from '@/context/ThemeContext';
 import { COLORS, SHADOWS, RADIUS } from '@/constants/config';
 import { VENDOR_COLORS } from '@/constants/vendorTheme';
@@ -43,6 +44,7 @@ function StatCard({ icon, label, value, color, bg }: StatCardProps) {
 export default function VendorDashboardScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { canViewFinance, activeRoles } = useVendorAccess();
   const { palette } = useAppTheme();
   const [stats, setStats] = useState<VendorDashboardStats | null>(null);
   const [bookings, setBookings] = useState<VendorBooking[]>([]);
@@ -101,7 +103,9 @@ export default function VendorDashboardScreen() {
           <StatCard icon="calendar" label="Today's Bookings" value={String(stats?.todayBookings ?? 0)} color={VENDOR_COLORS.accent} bg={VENDOR_COLORS.accentLight} />
           <StatCard icon="time" label="Pending" value={String(stats?.pendingBookings ?? 0)} color="#EA580C" bg="#FFF7ED" />
           <StatCard icon="construct" label="Work Orders" value={String(stats?.activeWorkOrders ?? 0)} color="#7C3AED" bg="#EDE9FE" />
-          <StatCard icon="cash" label="This Month" value={`₹${((stats?.monthRevenue ?? 0) / 1000).toFixed(1)}k`} color="#059669" bg="#D1FAE5" />
+          {canViewFinance && (
+            <StatCard icon="cash" label="This Month" value={`₹${((stats?.monthRevenue ?? 0) / 1000).toFixed(1)}k`} color="#059669" bg="#D1FAE5" />
+          )}
         </View>
 
         {/* Group Buying Wholesale Commerce Banner */}
@@ -176,7 +180,15 @@ export default function VendorDashboardScreen() {
         {/* Mana Fresh Kitchen & Operations */}
         <TouchableOpacity
           style={[s.groupBuyBanner, { borderColor: '#0284C7' }]}
-          onPress={() => router.push('/vendor/fresh/production' as any)}
+          onPress={() =>
+            router.push(
+              (activeRoles.includes('PACKING_STAFF')
+                ? '/vendor/fresh/packing-manifest'
+                : activeRoles.includes('DELIVERY_STAFF')
+                  ? '/vendor/fresh/delivery-run'
+                  : '/vendor/fresh/production') as any,
+            )
+          }
           activeOpacity={0.85}
         >
           <View style={[s.groupBuyIconWrap, { backgroundColor: '#0284C7' }]}>

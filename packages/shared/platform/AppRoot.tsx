@@ -53,9 +53,10 @@ const queryClient = new QueryClient({
 });
 
 function AuthGuard() {
-  const { isAuthenticated, isLoading, isGuard, user, roles, loadUser, logout, updateUser } = useAuth();
+  const { isAuthenticated, isLoading, isGuard, user, roles, workforceCapabilities, workforceLoaded, loadUser, logout, updateUser } = useAuth();
   const router   = useRouter();
   const segments = useSegments();
+  const effectiveRoles = [...roles, ...workforceCapabilities];
 
   const isPending  = user?.status === 'PENDING' || user?.status === 'SUSPENDED';
   const { isLocked, lock, unlock } = useAppBiometrics();
@@ -113,18 +114,23 @@ function AuthGuard() {
       return;
     }
 
+    // Wait for workforce capability resolution on apps that gate by linked driver/worker/doctor records.
+    if ((currentAppId === 'field' || currentAppId === 'healthpro') && !workforceLoaded && !roleAllowed(effectiveRoles)) {
+      return;
+    }
+
     // No role for this app: WrongAppOverlay explains, so don't enter any portal.
-    if (!roleAllowed(roles)) return;
+    if (!roleAllowed(effectiveRoles)) return;
 
     // Fully verified — send to role-appropriate home
     if (inOnboarding || inAuth) {
       const rawRoles = (user?.roles && user.roles.length > 0)
         ? user.roles
         : (user?.role ? [user.role] : []);
-      const home = defaultHomeForRoles(rawRoles);
+      const home = defaultHomeForRoles([...rawRoles, ...workforceCapabilities]);
       router.replace(home as any);
     }
-  }, [isAuthenticated, isLoading, isPending, segments, roles]);
+  }, [isAuthenticated, isLoading, isPending, segments, roles, workforceCapabilities, workforceLoaded]);
 
   return (
     <BiometricLockModal
@@ -141,8 +147,11 @@ function ThemedStatusBar() {
 
 /** Covers the app when the signed-in account has none of the roles it serves. */
 function WrongAppOverlay() {
-  const { isAuthenticated, isPending, roles, logout } = useAuth();
-  if (!isAuthenticated || isPending || roleAllowed(roles)) return null;
+  const { isAuthenticated, isPending, roles, workforceCapabilities, workforceLoaded, logout } = useAuth();
+  const effectiveRoles = [...roles, ...workforceCapabilities];
+  const waitingForWorkforce =
+    (currentAppId === 'field' || currentAppId === 'healthpro') && !workforceLoaded;
+  if (!isAuthenticated || isPending || waitingForWorkforce || roleAllowed(effectiveRoles)) return null;
   return <WrongAppScreen onSignOut={logout} />;
 }
 

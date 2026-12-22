@@ -5,7 +5,20 @@
     "tagline": "Your home, connected.", "phase": "P0",
     "entry": "/onboarding", "home": "/tabs/feed", "loginRole": null, "selfRegister": true, "allowedRoles": null,
     "include": ["*"],
-    "exclude": ["guard", "vendor", "vendor-finance", "mobility/driver", "home-services/provider-deck", "health/provider", "interiors/designer", "jewellery/merchant", "vehicle-care/vendor", "access/kiosk"],
+    "exclude": [
+      "guard", "vendor", "vendor-finance", "mobility/driver", "home-services/provider-deck",
+      "health/provider", "interiors/designer", "jewellery/merchant", "vehicle-care/vendor", "access/kiosk",
+      "forensics", "recovery", "intercom-matrix",
+      "academy/admin",
+      "admin/assign-role", "admin/audit-logs", "admin/bulk-upload", "admin/community-settings", "admin/privacy", "admin/roles",
+      "automation",
+      "finance/accounting-periods", "finance/accounting", "finance/bank-reconciliation", "finance/bulk-billing",
+      "finance/finops", "finance/pg-settlements", "finance/society-reports", "finance/statutory-tax",
+      "finance/tally-export", "finance/tally-sync", "finance/tds-challan",
+      "hrm/analytics", "hrm/compliance", "hrm/forecasting", "hrm/integrations",
+      "mobility/ops",
+      "procurement/analytics", "procurement/finance", "procurement/manage-suppliers"
+    ],
     "hub": []
   },
   "gate": {
@@ -13,7 +26,7 @@
     "identifier": "com.manacommunity.gate",
     "tagline": "Gate and security operations", "phase": "P0",
     "entry": "/auth/login", "home": "/guard/tabs/dashboard", "loginRole": "Guard", "selfRegister": false, "allowedRoles": ["GUARD", "SECURITY"],
-    "include": ["guard", "access", "visitors", "ops", "parking/anpr", "parking/violations", "child-security", "intercom-matrix"],
+    "include": ["guard", "access", "visitors", "ops", "parking/anpr", "parking/violations", "child-security"],
     "exclude": [],
     "hub": []
   },
@@ -21,12 +34,23 @@
     "name": "Mana Partner", "slug": "mana-partner", "scheme": "mana-partner",
     "identifier": "com.manacommunity.partner",
     "tagline": "Run your business with Mana", "phase": "P0",
-    "entry": "/auth/login", "home": "/home", "roleHomes": { "VENDOR": "/vendor/tabs/dashboard", "SPORTS_VENDOR": "/vendor/tabs/dashboard" },
+    "entry": "/auth/login", "home": "/home",
+    "roleHomes": {
+      "VENDOR": "/vendor/tabs/dashboard",
+      "SPORTS_VENDOR": "/vendor/tabs/dashboard",
+      "VENDOR_OWNER": "/vendor/tabs/dashboard",
+      "VENDOR_MANAGER": "/vendor/tabs/dashboard",
+      "VENDOR_ACCOUNTANT": "/vendor/tabs/dashboard",
+      "PACKING_STAFF": "/vendor/fresh/packing-manifest",
+      "PRODUCTION_MANAGER": "/vendor/fresh/production",
+      "QUALITY_MANAGER": "/vendor/fresh/quality-check",
+      "DELIVERY_STAFF": "/vendor/fresh/delivery-run"
+    },
     "loginRole": "Vendor", "selfRegister": true, "allowedRoles": null,
     "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor"],
     "exclude": [],
     "hub": [
-      { "title": "Vendor portal", "subtitle": "Orders, products, inventory and settlements", "icon": "storefront-outline", "route": "/vendor/tabs/dashboard", "roles": ["VENDOR", "SPORTS_VENDOR"] },
+      { "title": "Vendor portal", "subtitle": "Orders, products, inventory and settlements", "icon": "storefront-outline", "route": "/vendor/tabs/dashboard", "roles": ["VENDOR", "SPORTS_VENDOR", "VENDOR_OWNER", "VENDOR_MANAGER", "VENDOR_ACCOUNTANT", "PACKING_STAFF", "PRODUCTION_MANAGER", "QUALITY_MANAGER"] },
       { "title": "Interior design", "subtitle": "Leads, quotations and projects", "icon": "color-palette-outline", "route": "/interiors/designer" },
       { "title": "Jewellery store", "subtitle": "Catalogue and appointments", "icon": "diamond-outline", "route": "/jewellery/merchant" },
       { "title": "Vehicle care", "subtitle": "Wash and service bookings", "icon": "car-sport-outline", "route": "/vehicle-care/vendor" }
@@ -36,13 +60,23 @@
     "name": "Mana Field", "slug": "mana-field", "scheme": "mana-field",
     "identifier": "com.manacommunity.field",
     "tagline": "Deliveries, rides and service jobs", "phase": "P1",
-    "entry": "/auth/login", "home": "/home", "loginRole": "Staff", "selfRegister": true, "allowedRoles": null,
+    "entry": "/auth/login", "home": "/home",
+    "roleHomes": {
+      "FIELD_DRIVER": "/mobility/driver",
+      "DRIVER": "/mobility/driver",
+      "FIELD_TECHNICIAN": "/home-services/provider-deck",
+      "TECHNICIAN": "/home-services/provider-deck",
+      "FIELD_DELIVERY": "/vendor/fresh/delivery-run",
+      "DELIVERY_STAFF": "/vendor/fresh/delivery-run"
+    },
+    "loginRole": "Staff", "selfRegister": false,
+    "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
     "include": ["mobility/driver", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck"],
     "exclude": [],
     "hub": [
       { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
-      { "title": "Delivery run", "subtitle": "Fresh delivery stops and handover", "icon": "bicycle-outline", "route": "/vendor/fresh/delivery-run", "roles": ["VENDOR", "SPORTS_VENDOR"] },
+      { "title": "Delivery run", "subtitle": "Fresh delivery stops and handover", "icon": "bicycle-outline", "route": "/vendor/fresh/delivery-run", "roles": ["VENDOR", "SPORTS_VENDOR", "DELIVERY_STAFF", "DELIVERY_PARTNER", "FIELD_DELIVERY", "VENDOR_OWNER", "VENDOR_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
       { "title": "Service jobs", "subtitle": "Home service visits and completion", "icon": "construct-outline", "route": "/home-services/provider-deck" },
       { "title": "Doorstep scan", "subtitle": "Verify daily basket drops", "icon": "qr-code-outline", "route": "/daily-basket/scanner" }
     ]
@@ -78,7 +112,10 @@
     "name": "Mana Health Pro", "slug": "mana-health-pro", "scheme": "mana-health-pro",
     "identifier": "com.manacommunity.healthpro",
     "tagline": "For doctors and care teams", "phase": "P2",
-    "entry": "/auth/login", "home": "/home", "loginRole": "Staff", "selfRegister": false, "allowedRoles": null,
+    "entry": "/auth/login", "home": "/home",
+    "roleHomes": { "HEALTH_DOCTOR": "/health/provider", "DOCTOR": "/health/provider" },
+    "loginRole": "Staff", "selfRegister": false,
+    "allowedRoles": ["ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "STAFF", "DOCTOR", "NURSE", "HEALTHCARE_PROVIDER", "HEALTH_DOCTOR"],
     "include": ["health/provider", "healthcare", "healthguard/responder", "healthguard/incidents"],
     "exclude": [],
     "hub": [

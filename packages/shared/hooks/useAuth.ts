@@ -7,6 +7,10 @@ import type { UserProfileResponse, LoginRequest, RegisterRequest } from '@/types
 import { ROLE_PERMISSIONS, ROLE_ALIASES, type UserRole } from '@/constants/permissions';
 import { normalizeRoles } from '@/constants/roleAliases';
 import { isModuleEnabledInList, syncModuleCatalogAliases } from '@/constants/modules';
+import { currentAppId } from '@/platform/currentApp';
+import { requestQueue, resolveQueueRoleVersion, type QueueOperation } from '@/services/requestQueue';
+import { durableStorageAdapter } from '@/services/storageAdapter';
+import { workforceAccessService } from '@/services/workforceAccessService';
 
 export type UserPersona = 'RESIDENT' | 'ADMIN' | 'STAFF' | 'VENDOR';
 
@@ -21,6 +25,8 @@ interface AuthState {
 
   // Computed role & module state
   roles: string[];
+  workforceCapabilities: string[];
+  workforceLoaded: boolean;
   permissions: string[];
   enabledModules: string[];
   activePersona: UserPersona;
@@ -96,6 +102,39 @@ function resolvePrimaryPersona(roles: string[]): UserPersona {
   return 'RESIDENT';
 }
 
+const WORKFORCE_CAPS_KEY = (userId: number | string) => `@mana/workforce_caps_v1/${userId}`;
+
+function allowedQueueOperations(roles: string[], capabilities: string[] = []): Set<QueueOperation['type']> {
+  const combined = new Set([...roles, ...capabilities].map((r) => String(r ?? '').trim().toUpperCase()));
+  const allowed = new Set<QueueOperation['type']>(['MARK_BILL_PAID']);
+  if (
+    combined.has('GUARD') ||
+    combined.has('SECURITY') ||
+    combined.has('ADMIN') ||
+    combined.has('COMMUNITY_ADMIN') ||
+    combined.has('SUPER_ADMIN') ||
+    combined.has('VISITORS_ADMIN')
+  ) {
+    allowed.add('GATE_VISITOR_CHECK_IN');
+    allowed.add('GATE_SCHOOL_BUS_ENTRY');
+    allowed.add('GATE_DIGITAL_PASS_SCAN');
+    allowed.add('VISITOR_CHECK_IN');
+    allowed.add('VISITOR_CHECK_OUT');
+    allowed.add('VISITOR_DENY');
+    allowed.add('VISITOR_PHOTO');
+    allowed.add('EXPRESS_CLEARANCE');
+  } else if (
+    combined.has('VENDOR') ||
+    combined.has('SPORTS_VENDOR') ||
+    combined.has('STAFF') ||
+    combined.has('DELIVERY_STAFF') ||
+    combined.has('FIELD_DELIVERY')
+  ) {
+    allowed.add('EXPRESS_CLEARANCE');
+  }
+  return allowed;
+}
+
 async function enrichUserProfile(
   user: UserProfileResponse,
   fallbackCid?: number,
@@ -147,6 +186,8 @@ export const useAuth = create<AuthState>((set, get) => ({
   isOffline: false,
 
   roles: [],
+  workforceCapabilities: [],
+  workforceLoaded: false,
   permissions: [],
   enabledModules: [],
   activePersona: 'RESIDENT',
@@ -199,7 +240,7 @@ export const useAuth = create<AuthState>((set, get) => ({
       setTenantContext(null);
       set({
         user: null, isAuthenticated: false, isLoading: false, isOffline: false,
-        roles: [], permissions: [], enabledModules: [],
+        roles: [], workforceCapabilities: [], workforceLoaded: false, permissions: [], enabledModules: [],
         activePersona: 'RESIDENT', isPending: false, isRejected: false,
         isAdmin: false, isSuperAdmin: false, isGuard: false, isVendor: false, isAnyAdmin: false,
       });
@@ -236,6 +277,42 @@ export const useAuth = create<AuthState>((set, get) => ({
         isVendor,
         isAnyAdmin,
       });
+      if (user.id) {
+        const uid = Number(user.id);
+        void requestQueue.evictStaleForContext({
+          userId: uid,
+          activeCommunityId: user.communityId ?? null,
+          activeAppId: currentAppId,
+          currentRoleVersion: resolveQueueRoleVersion(roles, user.roleChangedAt),
+          allowedOperationTypes: allowedQueueOperations(roles),
+        }).catch(() => undefined);
+
+        void (async () => {
+          const cachedRaw = await durableStorageAdapter.getItem(WORKFORCE_CAPS_KEY(uid)).catch(() => null);
+          let cachedCaps: string[] = [];
+          if (cachedRaw) {
+            try {
+              const parsed = JSON.parse(cachedRaw);
+              if (Array.isArray(parsed)) cachedCaps = parsed;
+            } catch {
+              cachedCaps = [];
+            }
+          }
+          if (cachedCaps.length > 0 && isCurrentSession()) {
+            set({ workforceCapabilities: cachedCaps });
+          }
+          try {
+            const access = await workforceAccessService.getMyAccess();
+            if (!isCurrentSession()) return;
+            const caps = access.derivedCapabilities ?? [];
+            await durableStorageAdapter.setItem(WORKFORCE_CAPS_KEY(uid), JSON.stringify(caps)).catch(() => undefined);
+            set({ workforceCapabilities: caps, workforceLoaded: true });
+          } catch {
+            if (!isCurrentSession()) return;
+            set({ workforceCapabilities: cachedCaps, workforceLoaded: true });
+          }
+        })();
+      }
     };
 
     try {
@@ -364,6 +441,22 @@ export const useAuth = create<AuthState>((set, get) => ({
       isAnyAdmin,
     });
 
+    if (initialUser.id) {
+      const uid = initialUser.id;
+      void workforceAccessService.getMyAccess()
+        .then(async (access) => {
+          if (generation !== authSessionGeneration) return;
+          const caps = access.derivedCapabilities ?? [];
+          await durableStorageAdapter.setItem(WORKFORCE_CAPS_KEY(uid), JSON.stringify(caps)).catch(() => undefined);
+          set({ workforceCapabilities: caps, workforceLoaded: true });
+        })
+        .catch(() => {
+          if (generation === authSessionGeneration) {
+            set({ workforceLoaded: true });
+          }
+        });
+    }
+
     // Background profile hydration with community enrichment
     authService.getProfile()
       .then(async (fullUser) => {
@@ -474,6 +567,22 @@ export const useAuth = create<AuthState>((set, get) => ({
       isAnyAdmin,
     });
 
+    if (initialUser.id) {
+      const uid = initialUser.id;
+      void workforceAccessService.getMyAccess()
+        .then(async (access) => {
+          if (generation !== authSessionGeneration) return;
+          const caps = access.derivedCapabilities ?? [];
+          await durableStorageAdapter.setItem(WORKFORCE_CAPS_KEY(uid), JSON.stringify(caps)).catch(() => undefined);
+          set({ workforceCapabilities: caps, workforceLoaded: true });
+        })
+        .catch(() => {
+          if (generation === authSessionGeneration) {
+            set({ workforceLoaded: true });
+          }
+        });
+    }
+
     // Background profile hydration with community enrichment
     authService.getProfile()
       .then(async (fullUser) => {
@@ -519,10 +628,14 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
+    const previousUserId = get().user?.id;
     ++authSessionGeneration;
     setTenantContext(null);
     await appLockService.setSessionLocked(false);
     await appLockService.setIdleBackgroundedAt(null);
+    if (previousUserId) {
+      await requestQueue.pruneNonGatePendingForUser(Number(previousUserId), currentAppId).catch(() => undefined);
+    }
     set({
       user: null,
       isAuthenticated: false,
@@ -531,6 +644,8 @@ export const useAuth = create<AuthState>((set, get) => ({
       isPending: false,
       isRejected: false,
       roles: [],
+      workforceCapabilities: [],
+      workforceLoaded: false,
       permissions: [],
       enabledModules: [],
       activePersona: 'RESIDENT',
@@ -552,6 +667,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     const isVendor = roleSet.has('VENDOR');
     const isAnyAdmin = isSuperAdmin || roles.some((r: string) => r.includes('ADMIN'));
     const permissions = computeEffectivePermissions(roles, user.permissions);
+    const workforceCapabilities = get().workforceCapabilities;
 
     setTenantContext({
       communityId: user.communityId ?? null,
@@ -559,6 +675,16 @@ export const useAuth = create<AuthState>((set, get) => ({
       flatId: user.flatId ?? null,
       userId: user.id ?? null,
     });
+
+    if (user.id) {
+      void requestQueue.evictStaleForContext({
+        userId: Number(user.id),
+        activeCommunityId: user.communityId ?? null,
+        activeAppId: currentAppId,
+        currentRoleVersion: resolveQueueRoleVersion(roles, user.roleChangedAt),
+        allowedOperationTypes: allowedQueueOperations(roles, workforceCapabilities),
+      }).catch(() => undefined);
+    }
 
     set({
       user,
@@ -574,15 +700,28 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 
   switchCommunity: async (communityId: number, flatId?: number) => {
+    const uid = get().user?.id;
     const res = await switchActiveCommunityContext(communityId, flatId);
+    if (uid) {
+      await requestQueue.evictStaleForContext({
+        userId: Number(uid),
+        activeCommunityId: communityId,
+        activeAppId: currentAppId,
+        reason: 'Switched community workspace before offline sync.',
+      }).catch(() => undefined);
+    }
     await get().loadUser();
     return res;
   },
 }));
 
 setAuthExpiredHandler(() => {
+  const previousUserId = useAuth.getState().user?.id;
   ++authSessionGeneration;
   setTenantContext(null);
+  if (previousUserId) {
+    void requestQueue.pruneNonGatePendingForUser(Number(previousUserId), currentAppId).catch(() => undefined);
+  }
   void appLockService.setSessionLocked(false);
   void appLockService.setIdleBackgroundedAt(null);
   useAuth.setState({
@@ -593,6 +732,8 @@ setAuthExpiredHandler(() => {
     isPending: false,
     isRejected: false,
     roles: [],
+    workforceCapabilities: [],
+    workforceLoaded: false,
     permissions: [],
     enabledModules: [],
     activePersona: 'RESIDENT',

@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { mobilityPassengerService } from '@/services/mobilityService';
 import { COLORS, SHADOWS, RADIUS, FONTS } from '@/constants/config';
+import { currentAppOwns } from '@/platform/currentApp';
 import type { MobilityServiceType } from '@/types/mobility';
 // On-demand fare quote, dispatch, tracking and cancellation APIs are live.
 // Payment checkout remains optional; cash trips continue to work while gateway
@@ -351,7 +352,7 @@ export default function MobilityHubScreen() {
         <View style={s.section}>
           <Text style={s.sectionTitle}>Quick Shortcuts</Text>
           <View style={s.quickGrid}>
-            {QUICK_ACTIONS.map((item) => (
+            {QUICK_ACTIONS.filter((item) => currentAppOwns(item.route)).map((item) => (
               <TouchableOpacity
                 key={item.label}
                 style={s.quickCard}

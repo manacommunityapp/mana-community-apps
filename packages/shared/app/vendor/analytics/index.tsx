@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,24 +6,36 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
+import { useVendorAccess } from '@/hooks/useVendorAccess';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
 import { vendorService } from '@/services/vendorService';
 
 export default function VendorCommerceAnalyticsScreen() {
   const { user } = useAuth();
-  const vendorId = (user as any)?.vendorId || (user?.id ? String(user.id) : 'v1');
+  const { canViewFinance, primaryVendorId, isLoading: accessLoading } = useVendorAccess();
+  const router = useRouter();
+  const vendorId = primaryVendorId ?? ((user as { vendorId?: string | number } | null)?.vendorId ? String((user as { vendorId?: string | number }).vendorId) : undefined);
+
+  useEffect(() => {
+    if (!accessLoading && !canViewFinance) {
+      Alert.alert('Access Denied', 'Financial analytics are restricted to owners and accountants.');
+      router.replace('/vendor/tabs/dashboard');
+    }
+  }, [accessLoading, canViewFinance, router]);
 
   const { data: analytics, isLoading } = useQuery({
     queryKey: ['vendor-commerce-analytics', vendorId],
     queryFn: () => vendorService.getCommerceAnalytics(vendorId),
+    enabled: !accessLoading && canViewFinance,
   });
 
-  if (isLoading || !analytics) {
+  if (accessLoading || !canViewFinance || isLoading || !analytics) {
     return (
       <View style={s.center}>
         <ActivityIndicator size="large" color={COLORS.primary} />

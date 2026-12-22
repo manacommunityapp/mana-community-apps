@@ -20,4 +20,9 @@ describe('defaultHomeForRoles (Partner app)', () => {
     expect(defaultHomeForRoles(['RESIDENT'])).toBe(homeForRoles(['RESIDENT']));
     expect(defaultHomeForRoles([])).toBe(currentApp.home);
   });
+
+  it('routes Fresh packing and kitchen staff directly to their operational Partner screens', () => {
+    expect(defaultHomeForRoles(['RESIDENT', 'PACKING_STAFF'])).toBe('/vendor/fresh/packing-manifest');
+    expect(defaultHomeForRoles(['USER', 'PRODUCTION_MANAGER'])).toBe('/vendor/fresh/production');
+  });
 });

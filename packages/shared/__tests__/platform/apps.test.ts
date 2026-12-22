@@ -23,10 +23,23 @@ describe('app registry', () => {
     }
   });
 
-  it('keeps operational screens out of Community', () => {
-    for (const route of ['guard/tabs/scan', 'vendor/tabs/dashboard', 'mobility/driver', 'health/provider']) {
+  it('keeps operational, internal diagnostic, and web-first screens out of public consumer builds', () => {
+    for (const route of [
+      'guard/tabs/scan',
+      'vendor/tabs/dashboard',
+      'mobility/driver',
+      'health/provider',
+      'forensics',
+      'recovery',
+      'intercom-matrix',
+      'finance/accounting',
+      'finance/tally-export',
+      'admin/bulk-upload',
+      'automation',
+    ]) {
       expect(ownsRoute(registry.community, route)).toBe(false);
     }
+    expect(ownsRoute(registry.gate, 'intercom-matrix')).toBe(false);
     expect(ownsRoute(registry.community, 'mobility/book')).toBe(true);
   });
 
@@ -48,10 +61,15 @@ describe('current app', () => {
     expect(findOwningApp('/mobility/driver/onboard')?.name).toBe('Mana Field');
   });
 
-  it('limits Gate to security roles', () => {
+  it('limits Gate, Field, and HealthPro to their authorized roles and capabilities', () => {
     expect(roleAllowed(['GUARD'], registry.gate)).toBe(true);
     expect(roleAllowed(['RESIDENT', 'VENDOR'], registry.gate)).toBe(false);
     expect(roleAllowed(['RESIDENT'], registry.partner)).toBe(true);
+    expect(roleAllowed(['RESIDENT'], registry.field)).toBe(false);
+    expect(roleAllowed(['FIELD_DRIVER'], registry.field)).toBe(true);
+    expect(roleAllowed(['FIELD_DELIVERY'], registry.field)).toBe(true);
+    expect(roleAllowed(['RESIDENT'], registry.healthpro)).toBe(false);
+    expect(roleAllowed(['HEALTH_DOCTOR'], registry.healthpro)).toBe(true);
   });
 
   it('sends vendors to the vendor portal and other partners to the hub', () => {

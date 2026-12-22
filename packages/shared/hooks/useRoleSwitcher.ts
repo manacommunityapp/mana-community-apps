@@ -45,6 +45,19 @@ const ROLE_PORTAL_MAP: Record<string, PortalInfo> = {
   SPORTS_TRAINER:       { role: 'SPORTS_TRAINER',         label: 'Sports Trainer',      route: '/sports-admin/tabs/dashboard', icon: 'barbell' },
   STAFF:                { role: 'STAFF',                  label: 'Staff Portal',        route: '/hrm/attendance',              icon: 'id-badge-2' },
   CASHIER:              { role: 'CASHIER',                label: 'Cashier Portal',      route: '/hrm/profile',                 icon: 'cash' },
+  VENDOR_OWNER:         { role: 'VENDOR',                 label: 'Vendor Owner',        route: '/vendor/tabs/dashboard',       icon: 'storefront' },
+  VENDOR_MANAGER:       { role: 'VENDOR',                 label: 'Vendor Manager',      route: '/vendor/tabs/dashboard',       icon: 'storefront' },
+  VENDOR_ACCOUNTANT:    { role: 'VENDOR',                 label: 'Vendor Accounts',     route: '/vendor/tabs/dashboard',       icon: 'wallet' },
+  PACKING_STAFF:        { role: 'VENDOR',                 label: 'Packing List',        route: '/vendor/fresh/packing-manifest', icon: 'cube' },
+  PRODUCTION_MANAGER:   { role: 'VENDOR',                 label: 'Kitchen Production',  route: '/vendor/fresh/production',     icon: 'nutrition' },
+  QUALITY_MANAGER:      { role: 'VENDOR',                 label: 'Quality Gate',        route: '/vendor/fresh/quality-check',  icon: 'checkmark-circle' },
+  INVENTORY_MANAGER:    { role: 'VENDOR',                 label: 'Vendor Inventory',    route: '/vendor/inventory',            icon: 'layers' },
+  CATALOGUE_MANAGER:    { role: 'VENDOR',                 label: 'Product Catalogue',   route: '/vendor/products',             icon: 'pricetags' },
+  DELIVERY_STAFF:       { role: 'VENDOR',                 label: 'Delivery Run',        route: '/vendor/fresh/delivery-run',   icon: 'bicycle' },
+  FIELD_DRIVER:         { role: 'USER',                   label: 'Driver Duty',         route: '/mobility/driver',             icon: 'car' },
+  FIELD_TECHNICIAN:     { role: 'USER',                   label: 'Service Jobs',        route: '/home-services/provider-deck', icon: 'construct' },
+  FIELD_DELIVERY:       { role: 'VENDOR',                 label: 'Delivery Run',        route: '/vendor/fresh/delivery-run',   icon: 'bicycle' },
+  HEALTH_DOCTOR:        { role: 'STAFF',                  label: 'Doctor Workspace',    route: '/health/provider',             icon: 'medkit' },
 };
 
 /**

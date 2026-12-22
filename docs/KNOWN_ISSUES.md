@@ -16,14 +16,20 @@ reading the code; not reproduced on a device.
 
 ## Not yet built for the new apps
 
-- **Roles:** only Gate restricts who can sign in. Field has no driver, delivery or
-  technician role to check, so it relies on the server. Its delivery screen still
-  needs a vendor role.
+- **Roles:** Gate, Field and Health Pro restrict who can sign in using assigned
+  roles plus backend-resolved workforce/clinical memberships
+  (`/api/v1/workforce/access/me`, allowing drivers, technicians, Fresh delivery
+  staff and verified doctors without needing a resident account or `VENDOR` role).
+  Partner keeps `allowedRoles: null` while sub-routes guard by vendor/staff
+  capability (`VENDOR_OWNER`, `VENDOR_MANAGER`, `VENDOR_ACCOUNTANT` for finance;
+  operational staff for Fresh workflows).
 - **Partner:** procurement supplier screens stay in Community because they are
   limited to admins.
-- **Sign-up:** Partner, Field, Sports and Education reuse resident registration.
-- **Navigation:** Field, Sports, Education and Health Pro open on a simple menu,
-  not the tab bars proposed in the strategy.
+- **Sign-up:** Partner, Sports and Education reuse resident registration. Gate,
+  Field and Health Pro disable public self-registration.
+- **Navigation:** Partner (non-Fresh tabs), Field, Sports, Education and Health
+  Pro top-level shells open on a menu, not the custom tab bars proposed in the
+  strategy.
 
 ## Fixed
 
@@ -70,3 +76,6 @@ reading the code; not reproduced on a device.
 - **Lab & home-care sections hidden until partner signs:** Health Hub, Care Journey, and Video Room hide Lab Packages and Home Care entry points when no partner/package is active (`app/health/index.tsx`, `app/health/labs/index.tsx`, `app/health/homecare/index.tsx`).
 - **Kitchen Production uses Fresh vendor identity:** removed hardcoded `v-kitchen-01`; Kitchen Production loads and creates batches under the signed-in Fresh vendor's real `vmsVendorId` (`app/vendor/fresh/production.tsx`, backend `VendorProductionController` + migration `V728`).
 - **Brought level with the live app (22 Dec):** its privacy service, Privacy screen, consent prompt and health record screens as merged on GitHub (#147, #149), including caregivers viewing records they were given access to, and its Expo package update (#148) across all app and shared packages.
+- **Internal & Web-first routes excluded:** diagnostic/test routes (`forensics`, `recovery`, `intercom-matrix`) and the 28 `Web first` admin/accounting/bulk-ops routes are excluded from public Consumer/Gate app builds (`apps.json`), and links in shared hubs are hidden via `currentAppOwns(...)`.
+- **Partner sub-role payout isolation & Settlements vendorId fix:** `evaluateVendorAccess` (`hooks/useVendorAccess.ts`) and `/api/v1/workforce/access/me` restrict `vendor/tabs/payments`, `vendor/settlements`, `vendor/analytics`, `vendor-finance/*`, and dashboard revenue KPIs to owners, managers, and accountants (`PACKING_STAFF` and `DELIVERY_STAFF` can access Fresh operations without seeing payouts). Removed the `'v1'` fallback in settlements and commerce analytics.
+- **Offline queue context eviction:** `requestQueue.evictStaleForContext` and `pruneNonGatePendingForUser` (`services/requestQueue.ts`, `hooks/useAuth.ts`, `services/backgroundSync.ts`) invalidate stale non-gate mutations on sign-out and fail/evict queued items if workspace, community, or role authorization changes mid-session.

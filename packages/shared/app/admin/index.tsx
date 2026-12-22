@@ -10,6 +10,7 @@ import { StatCard } from '@/components/admin/StatCard';
 import { useAuth } from '@/hooks/useAuth';
 import { COLORS } from '@/constants/config';
 import { useAdminGuard } from '@/security/useAdminGuard';
+import { currentAppOwns } from '@/platform/currentApp';
 
 interface QuickAction {
   emoji:  string;
@@ -151,7 +152,7 @@ export default function AdminDashboard() {
         {/* ── Quick Actions ── */}
         <Text style={[s.sectionTitle, { marginTop: 8 }]}>Management Tools</Text>
         <View style={s.actionsGrid}>
-          {quickActions.map((a) => (
+          {quickActions.filter((a) => currentAppOwns(a.route)).map((a) => (
             <TouchableOpacity
               key={a.label}
               style={s.actionCard}
@@ -172,54 +173,64 @@ export default function AdminDashboard() {
           ))}
         </View>
 
-        {/* ── SuperAdmin & Security Compliance Hub ── */}
-        <Text style={[s.sectionTitle, { marginTop: 12 }]}>🛡️ SuperAdmin & Security Hub</Text>
-        <View style={s.superAdminGrid}>
-          <TouchableOpacity
-            style={[s.superCard, { backgroundColor: '#0F172A', borderColor: '#334155' }]}
-            onPress={() => router.push('/admin/audit-logs' as any)}
-            activeOpacity={0.8}
-          >
-            <View style={s.superCardTop}>
-              <Text style={s.superEmoji}>🛡️</Text>
-              <View style={[s.superBadge, { backgroundColor: '#065F46' }]}>
-                <Text style={[s.superBadgeText, { color: '#6EE7B7' }]}>SHA-256 Chain</Text>
-              </View>
-            </View>
-            <Text style={[s.superTitle, { color: '#FFFFFF' }]}>Audit Trail Logs</Text>
-            <Text style={[s.superSub, { color: '#94A3B8' }]}>Immutable cryptographic access & change records</Text>
-          </TouchableOpacity>
+        {currentAppOwns('/admin/audit-logs') || currentAppOwns('/admin/bulk-upload') || currentAppOwns('/admin/privacy') ? (
+          <>
+            {/* ── SuperAdmin & Security Compliance Hub ── */}
+            <Text style={[s.sectionTitle, { marginTop: 12 }]}>🛡️ SuperAdmin & Security Hub</Text>
+            <View style={s.superAdminGrid}>
+              {currentAppOwns('/admin/audit-logs') && (
+                <TouchableOpacity
+                  style={[s.superCard, { backgroundColor: '#0F172A', borderColor: '#334155' }]}
+                  onPress={() => router.push('/admin/audit-logs' as any)}
+                  activeOpacity={0.8}
+                >
+                  <View style={s.superCardTop}>
+                    <Text style={s.superEmoji}>🛡️</Text>
+                    <View style={[s.superBadge, { backgroundColor: '#065F46' }]}>
+                      <Text style={[s.superBadgeText, { color: '#6EE7B7' }]}>SHA-256 Chain</Text>
+                    </View>
+                  </View>
+                  <Text style={[s.superTitle, { color: '#FFFFFF' }]}>Audit Trail Logs</Text>
+                  <Text style={[s.superSub, { color: '#94A3B8' }]}>Immutable cryptographic access & change records</Text>
+                </TouchableOpacity>
+              )}
 
-          <TouchableOpacity
-            style={[s.superCard, { backgroundColor: '#064E3B', borderColor: '#047857' }]}
-            onPress={() => router.push('/admin/bulk-upload' as any)}
-            activeOpacity={0.8}
-          >
-            <View style={s.superCardTop}>
-              <Text style={s.superEmoji}>👥</Text>
-              <View style={[s.superBadge, { backgroundColor: '#022C22' }]}>
-                <Text style={[s.superBadgeText, { color: '#A7F3D0' }]}>CSV Engine</Text>
-              </View>
-            </View>
-            <Text style={[s.superTitle, { color: '#FFFFFF' }]}>Bulk Resident Onboard</Text>
-            <Text style={[s.superSub, { color: '#D1FAE5' }]}>Batch import flats, validate rows & dispatch invites</Text>
-          </TouchableOpacity>
+              {currentAppOwns('/admin/bulk-upload') && (
+                <TouchableOpacity
+                  style={[s.superCard, { backgroundColor: '#064E3B', borderColor: '#047857' }]}
+                  onPress={() => router.push('/admin/bulk-upload' as any)}
+                  activeOpacity={0.8}
+                >
+                  <View style={s.superCardTop}>
+                    <Text style={s.superEmoji}>👥</Text>
+                    <View style={[s.superBadge, { backgroundColor: '#022C22' }]}>
+                      <Text style={[s.superBadgeText, { color: '#A7F3D0' }]}>CSV Engine</Text>
+                    </View>
+                  </View>
+                  <Text style={[s.superTitle, { color: '#FFFFFF' }]}>Bulk Resident Onboard</Text>
+                  <Text style={[s.superSub, { color: '#D1FAE5' }]}>Batch import flats, validate rows & dispatch invites</Text>
+                </TouchableOpacity>
+              )}
 
-          <TouchableOpacity
-            style={[s.superCard, { backgroundColor: '#312E81', borderColor: '#4338CA' }]}
-            onPress={() => router.push('/admin/privacy' as any)}
-            activeOpacity={0.8}
-          >
-            <View style={s.superCardTop}>
-              <Text style={s.superEmoji}>⚖️</Text>
-              <View style={[s.superBadge, { backgroundColor: '#1E1B4B' }]}>
-                <Text style={[s.superBadgeText, { color: '#C7D2FE' }]}>DPDP & GDPR</Text>
-              </View>
+              {currentAppOwns('/admin/privacy') && (
+                <TouchableOpacity
+                  style={[s.superCard, { backgroundColor: '#312E81', borderColor: '#4338CA' }]}
+                  onPress={() => router.push('/admin/privacy' as any)}
+                  activeOpacity={0.8}
+                >
+                  <View style={s.superCardTop}>
+                    <Text style={s.superEmoji}>⚖️</Text>
+                    <View style={[s.superBadge, { backgroundColor: '#1E1B4B' }]}>
+                      <Text style={[s.superBadgeText, { color: '#C7D2FE' }]}>DPDP & GDPR</Text>
+                    </View>
+                  </View>
+                  <Text style={[s.superTitle, { color: '#FFFFFF' }]}>Privacy & Data Rights</Text>
+                  <Text style={[s.superSub, { color: '#C7D2FE' }]}>Data portability archives & dual-signoff erasure</Text>
+                </TouchableOpacity>
+              )}
             </View>
-            <Text style={[s.superTitle, { color: '#FFFFFF' }]}>Privacy & Data Rights</Text>
-            <Text style={[s.superSub, { color: '#C7D2FE' }]}>Data portability archives & dual-signoff erasure</Text>
-          </TouchableOpacity>
-        </View>
+          </>
+        ) : null}
 
         {/* ── Role info ── */}
         <View style={s.infoCard}>

@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient';
+import type { VendorStaffMembership } from '@/utils/vendorAccess';
 import type {
   VendorCapabilityDto,
   VendorDocumentDto,
@@ -68,6 +69,11 @@ export interface VendorDelivery {
 }
 
 export const freshVendorService = {
+  getMyMemberships: async (): Promise<VendorStaffMembership[]> => {
+    const res = await apiClient.get<VendorStaffMembership[]>('/v1/fresh/vendor/my-memberships');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
   getVendorCapabilities: async (vendorId: number): Promise<VendorCapabilityDto[]> => {
     const res = await apiClient.get<VendorCapabilityDto[]>(`/v1/fresh/vendor/capabilities?vendorId=${vendorId}`);
     return res.data;

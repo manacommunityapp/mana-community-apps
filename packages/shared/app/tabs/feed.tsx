@@ -13,6 +13,7 @@ import { FONTS, RADIUS, SHADOWS, getInitials } from '@/constants/config';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useTenantContext } from '@/context/TenantContext';
 import { useAuth } from '@/hooks/useAuth';
+import { currentAppOwns } from '@/platform/currentApp';
 import { useRoleSwitcher } from '@/hooks/useRoleSwitcher';
 import { feedService } from '@/services/feedService';
 import { eventService } from '@/services/eventService';
@@ -1197,6 +1198,7 @@ const QuickActionsGrid = React.memo(function QuickActionsGrid({ onOpenSos }: { o
 
   const filteredActions = useMemo(() => {
     return HOME_ACTIONS.filter((a) => {
+      if (a.route && !currentAppOwns(a.route.split('?')[0])) return false;
       // module gate enforced before role bypass
       if (isSuperAdmin) return true;
       if (a.roles && a.roles.length > 0 && !hasRole(...a.roles)) return false;

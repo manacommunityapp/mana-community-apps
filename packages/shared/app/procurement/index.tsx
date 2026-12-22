@@ -8,6 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
+import { currentAppOwns } from '@/platform/currentApp';
 import procurementHubService from '@/services/procurementHubService';
 import type { ProcurementRFQ, PurchaseOrder } from '@/types/procurement';
 
@@ -135,7 +136,7 @@ export default function ProcurementHub() {
       {/* ── Quick Actions ── */}
       <View style={s.section}>
         <View style={s.quickGrid}>
-          {QUICK_ACTIONS.map(a => (
+          {QUICK_ACTIONS.filter(a => currentAppOwns(a.route)).map(a => (
             <TouchableOpacity key={a.route} style={s.quickItem} onPress={() => router.push(a.route as any)} activeOpacity={0.8}>
               <View style={[s.quickIcon, { backgroundColor: a.bg }]}>
                 <Text style={s.quickEmoji}>{a.emoji}</Text>
