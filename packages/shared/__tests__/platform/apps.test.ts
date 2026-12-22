@@ -36,11 +36,18 @@ describe('app registry', () => {
       'finance/tally-export',
       'admin/bulk-upload',
       'automation',
+      'ops/watchlist-check',
     ]) {
       expect(ownsRoute(registry.community, route)).toBe(false);
     }
+    expect(ownsRoute(registry.gate, 'ops/watchlist-check')).toBe(true);
     expect(ownsRoute(registry.gate, 'intercom-matrix')).toBe(false);
     expect(ownsRoute(registry.community, 'mobility/book')).toBe(true);
+    for (const hrmRoute of ['hrm/attendance', 'hrm/leaves', 'hrm/apply-leave', 'hrm/payslips', 'hrm/shifts', 'hrm/profile']) {
+      expect(ownsRoute(registry.field, hrmRoute)).toBe(true);
+    }
+    expect(ownsRoute(registry.field, 'hrm/approvals')).toBe(false);
+    expect(ownsRoute(registry.field, 'hrm/analytics')).toBe(false);
   });
 
   it('matches whole path segments only', () => {

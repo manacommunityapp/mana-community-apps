@@ -16,7 +16,7 @@
       "finance/finops", "finance/pg-settlements", "finance/society-reports", "finance/statutory-tax",
       "finance/tally-export", "finance/tally-sync", "finance/tds-challan",
       "hrm/analytics", "hrm/compliance", "hrm/forecasting", "hrm/integrations",
-      "mobility/ops",
+      "mobility/ops", "ops/watchlist-check",
       "procurement/analytics", "procurement/finance", "procurement/manage-suppliers"
     ],
     "hub": []
@@ -65,14 +65,19 @@
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
-    "include": ["mobility/driver", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance"],
+    "include": ["mobility/driver", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/shifts", "hrm/profile"],
     "exclude": [],
     "hub": [
       { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
       { "title": "Delivery run", "subtitle": "Fresh delivery stops and handover", "icon": "bicycle-outline", "route": "/vendor/fresh/delivery-run", "roles": ["VENDOR", "SPORTS_VENDOR", "DELIVERY_STAFF", "DELIVERY_PARTNER", "FIELD_DELIVERY", "VENDOR_OWNER", "VENDOR_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
       { "title": "Service jobs", "subtitle": "Home service visits and completion", "icon": "construct-outline", "route": "/home-services/provider-deck" },
       { "title": "Doorstep scan", "subtitle": "Verify daily basket drops", "icon": "qr-code-outline", "route": "/daily-basket/scanner" },
-      { "title": "Attendance", "subtitle": "Clock in and out of your shift", "icon": "time-outline", "route": "/ops/attendance", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] }
+      { "title": "Attendance", "subtitle": "Clock in and out of your shift", "icon": "time-outline", "route": "/ops/attendance", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "My attendance", "subtitle": "Monthly calendar and check-in history", "icon": "calendar-outline", "route": "/hrm/attendance", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "Leaves", "subtitle": "Leave balances and requests", "icon": "briefcase-outline", "route": "/hrm/leaves", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "My shifts", "subtitle": "Weekly schedule and shift swaps", "icon": "repeat-outline", "route": "/hrm/shifts", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "My payslips", "subtitle": "Salary slips and deductions", "icon": "document-text-outline", "route": "/hrm/payslips", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] }
     ]
   },
   "sports": {
