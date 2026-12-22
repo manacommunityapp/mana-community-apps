@@ -41,4 +41,21 @@ describe('packageRoomService', () => {
     expect(get).toHaveBeenCalledWith('/parcels');
     expect(mine[0].status).toBe('COLLECTED');
   });
+
+  it("reads the resident's pickup code from the parcel the server returns", async () => {
+    jest.spyOn(api, 'post').mockResolvedValue({ data: { ...gateParcel, collectionOtp: '482913', otpExpiresAt: '2026-12-23T10:00:00' } } as never);
+    expect(await packageRoomService.generateCollectionOtp(9)).toEqual({ otp: '482913', expiresAt: '2026-12-23T10:00:00' });
+  });
+
+  it('shows staff a parcel with an issued code as notified, without the code', async () => {
+    jest.spyOn(api, 'get').mockResolvedValue({ data: [{ ...gateParcel, otpIssued: true, collectionOtp: null }] } as never);
+    const [p] = await packageRoomService.getAllPackages();
+    expect(p.status).toBe('NOTIFIED');
+    expect(p.collectionOtp).toBeNull();
+  });
+
+  it('treats a collected parcel reply as success', async () => {
+    jest.spyOn(api, 'post').mockResolvedValue({ data: { ...gateParcel, status: 'COLLECTED' } } as never);
+    expect(await packageRoomService.collectPackage({ packageId: 9, otp: '482913' })).toEqual({ success: true, message: 'Parcel collected' });
+  });
 });

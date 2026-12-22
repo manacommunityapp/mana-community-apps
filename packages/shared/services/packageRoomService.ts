@@ -16,6 +16,8 @@ export interface PackageEntry {
   collectedAt?: string;
   collectedByName?: string;
   collectionOtp?: string;
+  /** Staff see only that a pickup code exists; the code itself goes to the resident. */
+  otpIssued?: boolean;
   otpExpiresAt?: string;
   description?: string;
   packageCount: number;
@@ -48,7 +50,8 @@ export function toPackageEntry(raw: any): PackageEntry {
     flatNumber: raw?.flatNumber ?? raw?.flatNo ?? '',
     courierPartner: raw?.courierPartner ?? raw?.courierName ?? 'OTHER',
     receivedAt: raw?.receivedAt ?? raw?.createdAt ?? '',
-    status: SERVER_STATUS[status] ?? (status as PackageStatus),
+    // A parcel whose pickup code has been issued waits under "Notified".
+    status: status === 'AWAITING_PICKUP' && (raw?.otpIssued || raw?.collectionOtp) ? 'NOTIFIED' : SERVER_STATUS[status] ?? (status as PackageStatus),
     packageCount: raw?.packageCount ?? 1,
   };
 }
@@ -86,8 +89,9 @@ export const packageRoomService = {
 
   async generateCollectionOtp(packageId: number): Promise<{ otp: string; expiresAt: string }> {
     try {
-      const res = await api.post<{ otp: string; expiresAt: string }>(`/parcels/${packageId}/generate-otp`);
-      return res.data;
+      const res = await api.post<any>(`/parcels/${packageId}/generate-otp`);
+      // The server returns the parcel; only the resident's copy carries the code.
+      return { otp: res.data?.otp ?? res.data?.collectionOtp ?? '', expiresAt: res.data?.expiresAt ?? res.data?.otpExpiresAt ?? '' };
     } catch (err: any) {
       throw new Error(err?.response?.data?.message || 'Failed to generate pickup OTP');
     }
@@ -95,8 +99,10 @@ export const packageRoomService = {
 
   async collectPackage(req: CollectPackageRequest): Promise<{ success: boolean; message: string }> {
     try {
-      const res = await api.post<{ success: boolean; message: string }>(`/parcels/${req.packageId}/collect`, { otp: req.otp });
-      return res.data;
+      const res = await api.post<any>(`/parcels/${req.packageId}/collect`, { otp: req.otp });
+      // The server answers with the collected parcel, or an error for a wrong or expired code.
+      if (res.data?.success === false) return { success: false, message: res.data?.message ?? 'Incorrect OTP' };
+      return { success: true, message: 'Parcel collected' };
     } catch (err: any) {
       throw new Error(err?.response?.data?.message || 'Failed to collect parcel');
     }

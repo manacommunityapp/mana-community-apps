@@ -152,7 +152,7 @@ function PackageCard({ pkg, expanded, onToggle, onGenerateOtp, onVerifyOtp, gene
 
           {/* Action buttons */}
           <View style={ps.pkgActions}>
-            {(pkg.status === 'RECEIVED' || pkg.status === 'NOTIFIED') && !pkg.collectionOtp && (
+            {(pkg.status === 'RECEIVED' || pkg.status === 'NOTIFIED') && !pkg.collectionOtp && !pkg.otpIssued && (
               <TouchableOpacity
                 style={[ps.pkgActionBtn, ps.pkgActionBtnBlue, generatingOtp && { opacity: 0.7 }]}
                 onPress={() => onGenerateOtp(pkg.id)}
@@ -168,7 +168,7 @@ function PackageCard({ pkg, expanded, onToggle, onGenerateOtp, onVerifyOtp, gene
                 )}
               </TouchableOpacity>
             )}
-            {(pkg.status === 'NOTIFIED' || (pkg.status === 'RECEIVED' && pkg.collectionOtp)) && (
+            {(pkg.status === 'NOTIFIED' || (pkg.status === 'RECEIVED' && (pkg.collectionOtp || pkg.otpIssued))) && (
               <TouchableOpacity
                 style={[ps.pkgActionBtn, ps.pkgActionBtnGreen]}
                 onPress={() => onVerifyOtp(pkg)}
@@ -453,11 +453,11 @@ export default function GuardParcelsScreen() {
       const result = await packageRoomService.generateCollectionOtp(pkgId);
       setPackages(prev => prev.map(p =>
         p.id === pkgId
-          ? { ...p, collectionOtp: result.otp, otpExpiresAt: result.expiresAt, status: 'NOTIFIED' }
+          ? { ...p, collectionOtp: result.otp || undefined, otpIssued: true, otpExpiresAt: result.expiresAt, status: 'NOTIFIED' }
           : p,
       ));
     } catch {
-      // silently ignore — mock returns otp anyway
+      // The card keeps its Generate button; the guard can try again.
     } finally {
       setGeneratingOtpId(null);
     }
