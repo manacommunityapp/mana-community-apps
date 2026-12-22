@@ -10,9 +10,14 @@ import {
   STAFF_SELF_SERVICE_ROLES,
 } from '@/constants/permissions';
 import { secureLog } from '@/security/secureLogger';
+import { currentApp } from '@/platform/currentApp';
+
+/** Workforce capabilities from HRM records (see /api/v1/workforce/access/me). The HRM API still checks the organisation's roles. */
+const HR_MANAGEMENT_CAPABILITIES = ['HR_ADMIN', 'HR_MANAGER', 'HR_LINE_MANAGER'];
+const HR_SELF_SERVICE_CAPABILITIES = ['HR_EMPLOYEE', ...HR_MANAGEMENT_CAPABILITIES];
 
 export default function HrmLayout() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, workforceCapabilities } = useAuth();
   const { hasAnyRole } = usePermissions();
   const router = useRouter();
   const pathname = usePathname();
@@ -22,8 +27,8 @@ export default function HrmLayout() {
   const authorized = !user
     ? false
     : requiresAdmin
-      ? hasAnyRole([...ADMIN_PORTAL_ROLES])
-      : hasAnyRole([...STAFF_SELF_SERVICE_ROLES]);
+      ? hasAnyRole([...ADMIN_PORTAL_ROLES]) || workforceCapabilities.some((c) => HR_MANAGEMENT_CAPABILITIES.includes(c))
+      : hasAnyRole([...STAFF_SELF_SERVICE_ROLES]) || workforceCapabilities.some((c) => HR_SELF_SERVICE_CAPABILITIES.includes(c));
 
   useEffect(() => {
     if (isLoading) return;
@@ -34,7 +39,7 @@ export default function HrmLayout() {
     if (!authorized) {
       secureLog.security('UNAUTHORIZED_HRM_ACCESS', { userId: user.id, role: user.role, leaf });
       Alert.alert('Access Denied', 'You do not have permission to access this HR section.');
-      router.replace('/tabs/feed');
+      router.replace(currentApp.home as never);
     }
   }, [isLoading, user, authorized, leaf, router]);
 

@@ -28,6 +28,11 @@ export interface AppDefinition {
   selfRegister: boolean;
   /** Roles allowed to use the app at all; null means any signed-in user. */
   allowedRoles: string[] | null;
+  /**
+   * Wait for the server's workforce capabilities (driver, technician, doctor, HR employee records)
+   * before deciding the account has no role for this app.
+   */
+  workforceGate?: boolean;
   include: string[];
   exclude: string[];
   hub: HubItem[];

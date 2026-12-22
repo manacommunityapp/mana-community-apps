@@ -114,8 +114,8 @@ function AuthGuard() {
       return;
     }
 
-    // Wait for workforce capability resolution on apps that gate by linked driver/worker/doctor records.
-    if ((currentAppId === 'field' || currentAppId === 'healthpro') && !workforceLoaded && !roleAllowed(effectiveRoles)) {
+    // Wait for workforce capability resolution on apps that gate by linked driver/worker/doctor/HR records.
+    if (currentApp.workforceGate && !workforceLoaded && !roleAllowed(effectiveRoles)) {
       return;
     }
 
@@ -149,8 +149,7 @@ function ThemedStatusBar() {
 function WrongAppOverlay() {
   const { isAuthenticated, isPending, roles, workforceCapabilities, workforceLoaded, logout } = useAuth();
   const effectiveRoles = [...roles, ...workforceCapabilities];
-  const waitingForWorkforce =
-    (currentAppId === 'field' || currentAppId === 'healthpro') && !workforceLoaded;
+  const waitingForWorkforce = Boolean(currentApp.workforceGate) && !workforceLoaded;
   if (!isAuthenticated || isPending || waitingForWorkforce || roleAllowed(effectiveRoles)) return null;
   return <WrongAppScreen onSignOut={logout} />;
 }
