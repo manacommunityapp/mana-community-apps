@@ -68,7 +68,7 @@ on **Set up this tablet** (`/device-mode`), and guards reach it from Profile > T
 
 | Mode | Who sets it up | What it does | How it signs in |
 |---|---|---|---|
-| Clubhouse counter (`device-mode/counter`) | Admins, facility managers, bookings admins, managers, staff, guards | Today's clubhouse bookings, check-in and check-out by booking code or QR, and guest-pass scans | Whoever is on duty signs in with their own account, as at the gate. What they can do still depends on their role: checking bookings in needs Manage Resources or Manage Gate (admins, facility and bookings admins, guards); staff can scan guest passes. |
+| Clubhouse counter (`device-mode/counter`) | Admins, facility managers, bookings admins, managers, staff, guards | Today's clubhouse bookings, check-in and check-out by booking code or QR, guest-pass scans, and charging a flat's tab | Whoever is on duty signs in with their own account, as at the gate. What they can do still depends on their role: checking bookings in needs Manage Resources or Manage Gate (admins, facility and bookings admins, guards); staff can scan guest passes. |
 | Lobby display (`lobby-display`) | Admins, estate and facility managers, secretary, president, managers | Society-wide notices (published, for everyone, not one tower or group) and upcoming events, with a clock. Keeps the screen on, pages through notices every 12 seconds and refreshes every minute | Signed out. It proves itself with a secret it got at registration (`X-Device-Id`, `X-Device-Secret`), so an unattended tablet never holds a staff session |
 
 **Setting one up**
@@ -88,10 +88,14 @@ The server side is `CommunityDeviceController` (`/api/v1/devices`, migration V73
 mana-community-service. The counter uses the existing booking-gate and clubhouse
 turnstile endpoints.
 
-**Not done:** charging a flat's clubhouse tab from the counter. The POS endpoint takes a
-flat id that nothing else in the app provides (the server never sets a user's `flatId`), so
-the counter and residents would disagree about which flat is which. Pin the tablet to the
-app with Android screen pinning or a kiosk launcher; the app doesn't lock the device itself.
+**Charging a flat's tab.** The counter finds the flat by tower and number, then either
+sends the charge to the resident's phone (they approve it in Community > Clubhouse) or
+takes the flat's 4-digit tab PIN. Residents set that PIN themselves in Community >
+Clubhouse; until they do, PIN charges are refused. Only the flat's own residents can
+approve a charge, set the PIN, or see and bill its tab and guest passes.
+
+Pin the tablet to the app with Android screen pinning or a kiosk launcher; the app
+doesn't lock the device itself.
 
 ## Shared features
 
