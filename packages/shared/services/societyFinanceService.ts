@@ -319,16 +319,42 @@ const FALLBACK_CHART_OF_ACCOUNTS: ChartOfAccountDto[] = [];
 const FALLBACK_LEDGER_ENTRIES: GeneralLedgerEntryDto[] = [];
 const FALLBACK_VENDOR_BILLS: SocietyVendorBillFullDto[] = [];
 
+const statusOf = (err: unknown) => (err as { response?: { status?: number } })?.response?.status;
+const serverMessage = (err: unknown) => (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+
+/**
+ * Reads from the first path that exists. Only a 404 moves on to the next path; any other
+ * failure (no permission, server error, offline) is reported instead of looking like an
+ * empty list. The fallback is used only when no path exists on this server.
+ */
 async function tryPaths<T>(paths: string[], fallback: () => T): Promise<T> {
   for (const p of paths) {
     try {
       const { data } = await api.get<T>(p);
       return data;
-    } catch {
-      // try next
+    } catch (err) {
+      if (statusOf(err) !== 404) throw err;
     }
   }
   return fallback();
+}
+
+/**
+ * Sends a change to the first path that exists. Only a 404 tries the next path, so a refused
+ * or failed request is never sent twice, and the server's own reason reaches the user.
+ */
+async function postFirst<T>(paths: string[], body: unknown, failMessage: string): Promise<T> {
+  let lastErr: unknown;
+  for (const p of paths) {
+    try {
+      const { data } = await api.post<T>(p, body);
+      return data;
+    } catch (err) {
+      lastErr = err;
+      if (statusOf(err) !== 404) break;
+    }
+  }
+  throw new Error(serverMessage(lastErr) ?? failMessage);
 }
 
 async function tryPathsStrict<T>(paths: string[], errorMessage: string): Promise<T> {
@@ -368,15 +394,7 @@ export const societyFinanceService = {
   },
 
   createInvoice: async (dto: CreateSocietyInvoiceDto): Promise<SocietyInvoiceDto> => {
-    for (const path of ['/api/finance/invoices', '/api/v1/finance/invoices']) {
-      try {
-        const { data } = await api.post<SocietyInvoiceDto>(path, dto);
-        return data;
-      } catch {
-        // try next
-      }
-    }
-    throw new Error('Invoice creation failed: backend unavailable. The invoice was not recorded.');
+    return postFirst<SocietyInvoiceDto>(['/api/finance/invoices', '/api/v1/finance/invoices'], dto, 'Invoice creation failed: backend unavailable. The invoice was not recorded.');
   },
 
   // Vendors & TDS
@@ -388,15 +406,7 @@ export const societyFinanceService = {
   },
 
   createVendor: async (dto: CreateSocietyVendorDto): Promise<SocietyVendorDto> => {
-    for (const path of ['/api/finance/vendors', '/api/v1/finance/vendors']) {
-      try {
-        const { data } = await api.post<SocietyVendorDto>(path, dto);
-        return data;
-      } catch {
-        // try next
-      }
-    }
-    throw new Error('Vendor creation failed: backend unavailable. The vendor was not saved.');
+    return postFirst<SocietyVendorDto>(['/api/finance/vendors', '/api/v1/finance/vendors'], dto, 'Vendor creation failed: backend unavailable. The vendor was not saved.');
   },
 
   // Expenses & 3-Tier Approvals
@@ -412,51 +422,19 @@ export const societyFinanceService = {
   },
 
   createExpenseVoucher: async (dto: CreateSocietyExpenseDto, _userName: string): Promise<SocietyExpenseDto> => {
-    for (const path of ['/api/finance/expenses', '/api/v1/finance/expenses']) {
-      try {
-        const { data } = await api.post<SocietyExpenseDto>(path, dto);
-        return data;
-      } catch {
-        // try next
-      }
-    }
-    throw new Error('Expense voucher creation failed: backend unavailable. The voucher was not recorded.');
+    return postFirst<SocietyExpenseDto>(['/api/finance/expenses', '/api/v1/finance/expenses'], dto, 'Expense voucher creation failed: backend unavailable. The voucher was not recorded.');
   },
 
   checkerVerifyExpense: async (expenseId: string, _checkerName: string, notes: string): Promise<SocietyExpenseDto> => {
-    for (const path of [`/api/finance/expenses/${expenseId}/verify`, `/api/v1/finance/expenses/${expenseId}/verify`]) {
-      try {
-        const { data } = await api.post<SocietyExpenseDto>(path, { notes });
-        return data;
-      } catch {
-        // try next
-      }
-    }
-    throw new Error('Expense verification failed: backend unavailable. The approval was not recorded.');
+    return postFirst<SocietyExpenseDto>([`/api/finance/expenses/${expenseId}/verify`, `/api/v1/finance/expenses/${expenseId}/verify`], { notes }, 'Expense verification failed: backend unavailable. The approval was not recorded.');
   },
 
   approverSignOffExpense: async (expenseId: string, _approverName: string, notes: string): Promise<SocietyExpenseDto> => {
-    for (const path of [`/api/finance/expenses/${expenseId}/approve`, `/api/v1/finance/expenses/${expenseId}/approve`]) {
-      try {
-        const { data } = await api.post<SocietyExpenseDto>(path, { notes });
-        return data;
-      } catch {
-        // try next
-      }
-    }
-    throw new Error('Expense sign-off failed: backend unavailable. The approval was not recorded.');
+    return postFirst<SocietyExpenseDto>([`/api/finance/expenses/${expenseId}/approve`, `/api/v1/finance/expenses/${expenseId}/approve`], { notes }, 'Expense sign-off failed: backend unavailable. The approval was not recorded.');
   },
 
   disburseExpense: async (expenseId: string, utr: string, method: string): Promise<SocietyExpenseDto> => {
-    for (const path of [`/api/finance/expenses/${expenseId}/disburse`, `/api/v1/finance/expenses/${expenseId}/disburse`]) {
-      try {
-        const { data } = await api.post<SocietyExpenseDto>(path, { utrReference: utr, paymentMethod: method });
-        return data;
-      } catch {
-        // try next
-      }
-    }
-    throw new Error('Expense disbursement failed: backend unavailable. The payment was not recorded.');
+    return postFirst<SocietyExpenseDto>([`/api/finance/expenses/${expenseId}/disburse`, `/api/v1/finance/expenses/${expenseId}/disburse`], { utrReference: utr, paymentMethod: method }, 'Expense disbursement failed: backend unavailable. The payment was not recorded.');
   },
 
   // Chart of Accounts & General Ledger
@@ -498,15 +476,7 @@ export const societyFinanceService = {
 
   // ── Record Payment on Invoice (Vyapar-style: auto-posts GL Dr Bank / Cr Receivables) ──
   recordInvoicePayment: async (dto: RecordPaymentDto): Promise<RecordPaymentResponseDto> => {
-    for (const path of ['/api/finance/invoices/record-payment', '/api/v1/finance/invoices/record-payment']) {
-      try {
-        const { data } = await api.post<RecordPaymentResponseDto>(path, dto);
-        return data;
-      } catch {
-        // try next
-      }
-    }
-    throw new Error('Payment recording failed: backend unavailable. The payment was not posted to the ledger.');
+    return postFirst<RecordPaymentResponseDto>(['/api/finance/invoices/record-payment', '/api/v1/finance/invoices/record-payment'], dto, 'Payment recording failed: backend unavailable. The payment was not posted to the ledger.');
   },
 
   // ── Vendor Bills (Payables lifecycle — Vyapar Bills module) ──
@@ -522,34 +492,14 @@ export const societyFinanceService = {
   },
 
   createVendorBill: async (dto: CreateVendorBillFullDto): Promise<SocietyVendorBillFullDto> => {
-    for (const path of ['/api/finance/vendor-bills', '/api/v1/finance/vendor-bills']) {
-      try {
-        const { data } = await api.post<SocietyVendorBillFullDto>(path, dto);
-        return data;
-      } catch {
-        // try next
-      }
-    }
-    throw new Error('Vendor bill creation failed: backend unavailable. The bill was not recorded.');
+    return postFirst<SocietyVendorBillFullDto>(['/api/finance/vendor-bills', '/api/v1/finance/vendor-bills'], dto, 'Vendor bill creation failed: backend unavailable. The bill was not recorded.');
   },
 
   approveVendorBill: async (billId: string, approverName: string): Promise<SocietyVendorBillFullDto> => {
-    for (const path of [`/api/finance/vendor-bills/${billId}/approve`, `/api/v1/finance/vendor-bills/${billId}/approve`]) {
-      try {
-        const { data } = await api.post<SocietyVendorBillFullDto>(path, { approverName });
-        return data;
-      } catch {}
-    }
-    throw new Error('Vendor bill approval failed: backend unavailable. The approval was not recorded.');
+    return postFirst<SocietyVendorBillFullDto>([`/api/finance/vendor-bills/${billId}/approve`, `/api/v1/finance/vendor-bills/${billId}/approve`], { approverName }, 'Vendor bill approval failed: backend unavailable. The approval was not recorded.');
   },
 
   payVendorBill: async (dto: PayVendorBillDto): Promise<SocietyVendorBillFullDto> => {
-    for (const path of [`/api/finance/vendor-bills/${dto.billId}/pay`, `/api/v1/finance/vendor-bills/${dto.billId}/pay`]) {
-      try {
-        const { data } = await api.post<SocietyVendorBillFullDto>(path, dto);
-        return data;
-      } catch {}
-    }
-    throw new Error('Vendor bill payment failed: backend unavailable. The payment was not posted to the ledger.');
+    return postFirst<SocietyVendorBillFullDto>([`/api/finance/vendor-bills/${dto.billId}/pay`, `/api/v1/finance/vendor-bills/${dto.billId}/pay`], dto, 'Vendor bill payment failed: backend unavailable. The payment was not posted to the ledger.');
   },
 };
