@@ -47,7 +47,7 @@
       "DELIVERY_STAFF": "/vendor/fresh/delivery-run"
     },
     "loginRole": "Vendor", "selfRegister": true, "allowedRoles": null,
-    "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor", "experiences/organizer", "experiences/create"],
+    "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor", "experiences/organizer", "experiences/create", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "Vendor portal", "subtitle": "Orders, products, inventory and settlements", "icon": "storefront-outline", "route": "/vendor/tabs/dashboard", "roles": ["VENDOR", "SPORTS_VENDOR", "VENDOR_OWNER", "VENDOR_MANAGER", "VENDOR_ACCOUNTANT", "PACKING_STAFF", "PRODUCTION_MANAGER", "QUALITY_MANAGER"] },
@@ -55,7 +55,10 @@
       { "title": "Jewellery store", "subtitle": "Catalogue and appointments", "icon": "diamond-outline", "route": "/jewellery/merchant" },
       { "title": "Vehicle care", "subtitle": "Wash and service bookings", "icon": "car-sport-outline", "route": "/vehicle-care/vendor" },
       { "title": "Experiences and events", "subtitle": "Host workshops and events, see bookings", "icon": "ticket-outline", "route": "/experiences/organizer" },
-      { "title": "Society procurement", "subtitle": "Requests for quotes and purchase orders", "icon": "document-text-outline", "route": "/vendor/procurement" }
+      { "title": "Society procurement", "subtitle": "Requests for quotes and purchase orders", "icon": "document-text-outline", "route": "/vendor/procurement" },
+      { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
+      { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
     ]
   },
   "field": {
@@ -66,7 +69,7 @@
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
-    "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/shifts", "hrm/profile"],
+    "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/shifts", "hrm/profile", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
@@ -80,7 +83,10 @@
       { "title": "Leaves", "subtitle": "Leave balances and requests", "icon": "briefcase-outline", "route": "/hrm/leaves", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
       { "title": "My shifts", "subtitle": "Weekly schedule and shift swaps", "icon": "repeat-outline", "route": "/hrm/shifts", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
       { "title": "My payslips", "subtitle": "Salary slips and deductions", "icon": "document-text-outline", "route": "/hrm/payslips", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
-      { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] }
+      { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
+      { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
     ]
   },
   "sports": {
@@ -88,13 +94,16 @@
     "identifier": "com.manacommunity.sports",
     "tagline": "Play, score and organise", "phase": "P2",
     "entry": "/auth/login", "home": "/home", "loginRole": "Resident", "selfRegister": true, "allowedRoles": null,
-    "include": ["sports", "sports-ops", "sports-admin", "payments", "payment-result"],
+    "include": ["sports", "sports-ops", "sports-admin", "payments", "payment-result", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "Play", "subtitle": "Matches, teams, courts and rankings", "icon": "football-outline", "route": "/sports" },
       { "title": "Tournaments", "subtitle": "Register, fixtures and standings", "icon": "trophy-outline", "route": "/sports/tournaments" },
       { "title": "Sports operations", "subtitle": "Coaching, open play and referees", "icon": "clipboard-outline", "route": "/sports-ops" },
-      { "title": "Organiser", "subtitle": "Run tournaments and matches", "icon": "settings-outline", "route": "/sports-admin/tabs/dashboard", "roles": ["SPORTS_ADMIN", "SPORTS_REFEREE", "SPORTS_TRAINER", "ADMIN", "SUPER_ADMIN", "COMMUNITY_ADMIN"] }
+      { "title": "Organiser", "subtitle": "Run tournaments and matches", "icon": "settings-outline", "route": "/sports-admin/tabs/dashboard", "roles": ["SPORTS_ADMIN", "SPORTS_REFEREE", "SPORTS_TRAINER", "ADMIN", "SUPER_ADMIN", "COMMUNITY_ADMIN"] },
+      { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
+      { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
     ]
   },
   "education": {
@@ -102,12 +111,15 @@
     "identifier": "com.manacommunity.education",
     "tagline": "School life for families and teachers", "phase": "P2",
     "entry": "/auth/login", "home": "/home", "loginRole": "Resident", "selfRegister": true, "allowedRoles": null,
-    "include": ["education", "academy", "school-bus"],
+    "include": ["education", "academy", "school-bus", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "School", "subtitle": "Student, parent and teacher portals", "icon": "school-outline", "route": "/education" },
       { "title": "School bus", "subtitle": "Routes and tracking", "icon": "bus-outline", "route": "/school-bus" },
-      { "title": "Academy", "subtitle": "Courses and coaching", "icon": "book-outline", "route": "/academy" }
+      { "title": "Academy", "subtitle": "Courses and coaching", "icon": "book-outline", "route": "/academy" },
+      { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
+      { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
     ]
   },
   "healthpro": {
