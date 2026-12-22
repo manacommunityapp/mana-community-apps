@@ -13,6 +13,8 @@ Seven installable apps built from one shared codebase.
 | Mana Health Pro | `apps/healthpro` | `com.manacommunity.healthpro` | Doctors, care teams | P2 |
 
 Admin, event-admin and sports-admin workspaces stay inside Community for now.
+[docs/APPS_ROADMAP.md](docs/APPS_ROADMAP.md) covers the apps we may add later
+(Mana Manage, Mana Workforce) and what should stay inside an existing app.
 
 ## Run an app
 
