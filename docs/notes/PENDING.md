@@ -9,7 +9,7 @@ what to know before release.
 
 | # | Item | Notes |
 |---|---|---|
-| 1 | Deploy service `develop` to dev | Runs migrations **V722–V731**. Deploy the **service before releasing the apps**: the new Package Room reads `/parcels`, which only becomes resident-scoped with the new server. |
+| 1 | Deploy service `develop` to dev | Runs migrations **V722–V732**. Deploy the **service before releasing the apps**: the new Package Room reads `/parcels`, which only becomes resident-scoped with the new server. |
 | 2 | Expo builds of the 7 apps | Preview builds use `dev.manacommunityhub.com`. |
 | 3 | Gate pilot | New gate tablets wait for admin approval: approve each tablet once in Community > Security > Gate tablets after the guard first signs in. See [`../GATE_PILOT.md`](../GATE_PILOT.md). |
 | 4 | Cashfree sandbox keys | Needed to test payments and refunds end to end. Refunds are now really sent to Cashfree, so test them in sandbox first, and set the Cashfree refund webhook (REFUND_STATUS_WEBHOOK) to the server's webhook address. |
@@ -23,7 +23,7 @@ what to know before release.
 | 1 | Video consultations | 100ms recommended (Indian data centres, React Native SDK); Jitsi link as a stopgap. Needs an account and keys. |
 | 2 | Production API address | Builds use `manacommunityhub.com`. Recommended: `api.manacommunityhub.com`, keeping the main domain for the website. Confirm domain ownership and TLS. |
 | 3 | About 35 made-up health endpoints | Kept for later (your call, 13 Dec). No app calls them; they invent data. Remove or build properly. |
-| 4 | Two parcel systems | Gate parcels (`parcel_record`, Gate app) and office parcels (`parcel_log`, web admin) are separate tables under `/api/parcels`. Recommended: make `parcel_record` the one system and move the web admin to it. |
+| 4 | ~~Two parcel systems~~ | Decided 22 Dec: merged into `parcel_record`. |
 
 Decided (no action): committee admins do **not** see every property CRM lead (only ADMIN and MANAGER do); recurring home-service plans stay retired; a kitchen is a Fresh vendor; idle gate tablets lock with a PIN instead of signing out.
 
@@ -34,7 +34,7 @@ Decided (no action): committee admins do **not** see every property CRM lead (on
 | 1 | ~~Awarding a reverse-auction bid creates no purchase order~~ | service `ProcurementHubController.awardAuctionBid` | Done: one order line at the bid total, items listed in its notes |
 | 2 | ~~Guards' parcel list includes each parcel's pickup OTP~~ | service `parcel/`, `app/guard/tabs/parcels.tsx` | Done: only the resident sees the code; guards see "code issued" and type the code shown. Also fixed: the resident's code showed blank, the resident's Confirm Collection always failed, and a correct guard verify showed as an error |
 | 3 | ~~Web school-bus page errors for residents~~ | web `SchoolBusView.tsx` | Done: shows who can see the list instead |
-| 4 | Merge the two parcel systems | see decision 4 | Waiting on decision |
+| 4 | ~~Merge the two parcel systems~~ | service `communityops/parcel`, migration V732 | Done: the office desk (web admin, Ops screens) now reads and writes the gate's parcels, so Package Room, My parcels, the guard list and the control-room counts all show every parcel. V732 copies existing office parcels across once; `parcel_log` is kept, unused. Old office parcel numbers change (links in old notifications open the Package Room) |
 | 5 | ~~Refunds stopped at "pending"~~ (appointments, room bookings, admin refunds) | service `RefundDispatcher` | Done: after the cancellation is saved, a Cashfree refund is sent (the Cashfree refund webhook completes it) or Mana Pay is credited; unsent ones retry every 15 minutes, up to 10 tries. Migration V731. Manual/UPI-direct payments stay for the office. When the money is back, the appointment or room booking shows refunded (or partly refunded) |
 | 6 | ~~School-bus location shared only while the screen is open~~ | `services/busLocationTask.ts` | Done: with "Allow all the time" location, Field keeps sharing during a trip (screen off, other apps) with a "School bus trip running" notification, until the trip is finished; otherwise it shares while the screen is open. App Store / Play review needs a note that background location is used only during school-bus trips |
 | 7 | ~~Suppliers get no push for new RFQs or purchase orders~~ | service `ProcurementHubController` | Done: pushed to Partner when a request opens (invited suppliers, else the society's linked suppliers) and when a quote or auction bid wins |
