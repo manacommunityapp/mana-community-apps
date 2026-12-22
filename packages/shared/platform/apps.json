@@ -54,7 +54,8 @@
       { "title": "Interior design", "subtitle": "Leads, quotations and projects", "icon": "color-palette-outline", "route": "/interiors/designer" },
       { "title": "Jewellery store", "subtitle": "Catalogue and appointments", "icon": "diamond-outline", "route": "/jewellery/merchant" },
       { "title": "Vehicle care", "subtitle": "Wash and service bookings", "icon": "car-sport-outline", "route": "/vehicle-care/vendor" },
-      { "title": "Experiences and events", "subtitle": "Host workshops and events, see bookings", "icon": "ticket-outline", "route": "/experiences/organizer" }
+      { "title": "Experiences and events", "subtitle": "Host workshops and events, see bookings", "icon": "ticket-outline", "route": "/experiences/organizer" },
+      { "title": "Society procurement", "subtitle": "Requests for quotes and purchase orders", "icon": "document-text-outline", "route": "/vendor/procurement" }
     ]
   },
   "field": {
