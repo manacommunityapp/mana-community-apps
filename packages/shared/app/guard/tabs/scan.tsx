@@ -162,6 +162,10 @@ export default function GuardScanScreen() {
   const handleWalkInSubmit = async () => {
     if (!walkInName.trim()) { setWalkInError(t('guardScan.errName')); return; }
     if (!walkInFlat.trim()) { setWalkInError(t('guardScan.errFlatNotify')); return; }
+    if (!offlineSyncService.isOnline) {
+      setWalkInError('Sending a walk-in request to a resident requires an internet connection.');
+      return;
+    }
     setWalkInError('');
     setWalkInSubmitting(true);
     try {

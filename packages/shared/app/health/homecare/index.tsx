@@ -231,9 +231,14 @@ export default function HomecareScreen() {
                   <Text style={styles.equipDeposit}>Deposit: ₹{eq.deposit}</Text>
                   <TouchableOpacity
                     style={styles.equipBtn}
-                    onPress={() => Alert.alert("Rental Request", `Request for ${eq.name} submitted. Our team will confirm within 2 hours.`)}
+                    onPress={() => {
+                      const target = filteredProviders[0] ?? providers[0];
+                      if (!target) return;
+                      setNotes(`${eq.name} (₹${eq.daily}/day, deposit ₹${eq.deposit})`);
+                      setShowBooking(target);
+                    }}
                   >
-                    <Text style={styles.equipBtnText}>Rent Now</Text>
+                    <Text style={styles.equipBtnText}>Request Rental</Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -259,9 +264,14 @@ export default function HomecareScreen() {
                 </View>
                 <TouchableOpacity
                   style={[styles.planBtn, { backgroundColor: plan.color }]}
-                  onPress={() => Alert.alert("Plan Selected", `${plan.name} will be applied to your caregiver booking.`)}
+                  onPress={() => {
+                    const target = filteredProviders[0] ?? providers[0];
+                    if (!target) return;
+                    setNotes(`${plan.name}: ${plan.desc}`);
+                    setShowBooking(target);
+                  }}
                 >
-                  <Text style={styles.planBtnText}>Select {plan.name}</Text>
+                  <Text style={styles.planBtnText}>Book {plan.name}</Text>
                 </TouchableOpacity>
               </View>
             ))}

@@ -194,8 +194,10 @@ export default function HealthRecordsScreen() {
                   style={[styles.sourceCard, uploadSource === src.id && { borderColor: src.color, borderWidth: 2 }, { backgroundColor: src.bg }]}
                   onPress={() => {
                     setUploadSource(src.id);
-                    if (src.id !== "abha") Alert.alert(`${src.label}`, `${src.label} picker would open here. Using in-app simulation.`);
-                    else Alert.alert("ABHA Fetch", "Fetching records from your ABHA account...");
+                    Alert.alert(
+                      "Not available yet",
+                      "Uploading your own files or fetching ABHA records is not available yet. Records shared by your doctor appear in the Records tab.",
+                    );
                   }}
                 >
                   <Ionicons name={src.icon as any} size={26} color={src.color} />

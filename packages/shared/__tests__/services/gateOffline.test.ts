@@ -340,6 +340,14 @@ it('passes a scanned group invite through without treating it as a visitor', asy
   expect(await findGatePass('GRP-1', 1, true)).toMatchObject({ groupInvite: true, passCode: 'GRP-1' });
 });
 
+it('finds today’s cached visitors by phone number while offline', async () => {
+  mockGet.mockResolvedValueOnce({
+    data: [{ ...ravi, visitorName: 'Ravi', visitorPhone: '+91 98765-43210', purpose: 'Guest', passType: 'GUEST', status: 'APPROVED' }],
+  });
+  await loadGateVisitors(1, true);
+  expect(await findGatePass('9876543210', 1, false)).toMatchObject({ id: 7, passCode: 'VP-7', visitorName: 'Ravi' });
+});
+
 describe('offline visitor photos', () => {
   const answer = (status: string) => (_url: string, body: unknown) => {
     const { mutations } = body as { mutations?: { clientMutationId: string }[] };

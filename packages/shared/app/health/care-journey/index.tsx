@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
-  Linking,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -150,17 +149,6 @@ function JourneyCard({ journey, onAction }: { journey: CareJourneyDto; onAction:
           </TouchableOpacity>
         )}
 
-        {/* Video call link */}
-        {journey.mode === "VIDEO" && journey.currentStage === "APPOINTMENT_BOOKED" && (
-          <TouchableOpacity
-            style={[styles.jActionBtn, styles.jActionBtnPurple]}
-            onPress={() => onAction(journey, "JOIN_VIDEO")}
-          >
-            <Ionicons name="videocam" size={14} color="#6366F1" />
-            <Text style={[styles.jActionText, { color: "#6366F1" }]}>Join video call</Text>
-          </TouchableOpacity>
-        )}
-
         {/* Follow-up pending */}
         {journey.clinicianRecommendedFollowUp?.status === "PENDING" && (
           <TouchableOpacity
@@ -236,15 +224,8 @@ export default function CareJourneyScreen() {
         break;
       case "JOIN_VIDEO":
         Alert.alert(
-          "Join Video Consultation",
-          "Your secure video call link is ready. Tap Join to open.",
-          [
-            {
-              text: "Join",
-              onPress: () => Linking.openURL("https://meet.manacommunity.in/health/" + journey.appointmentId)
-            },
-            { text: "Cancel" }
-          ]
+          "Video Calls Unavailable",
+          "Video consultations are not enabled yet. Please contact your clinic or book an in-person / phone consultation.",
         );
         break;
       case "BOOK_FOLLOWUP":
