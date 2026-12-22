@@ -5,7 +5,7 @@ Nine installable apps built from one shared codebase.
 | App | Folder | Identifier | For | Phase |
 |---|---|---|---|---|
 | Mana Community | `apps/community` | `com.manacommunity.mobile` (existing) | Residents, families, committee | P0 |
-| Mana Gate | `apps/gate` | `com.manacommunity.gate` | Guards | P0 |
+| Mana Gate | `apps/gate` | `com.manacommunity.gate` | Guards, clubhouse counter, lobby displays | P0 |
 | Mana Partner | `apps/partner` | `com.manacommunity.partner` | Vendors, designers, merchants | P0 |
 | Mana Field | `apps/field` | `com.manacommunity.field` | Drivers, delivery, technicians | P1 |
 | Mana Sports | `apps/sports` | `com.manacommunity.sports` | Players, scorers, organisers | P2 |

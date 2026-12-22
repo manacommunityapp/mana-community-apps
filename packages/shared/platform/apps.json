@@ -6,6 +6,7 @@
     "entry": "/onboarding", "home": "/tabs/feed", "loginRole": null, "selfRegister": true, "allowedRoles": null,
     "include": ["*"],
     "exclude": [
+      "device-mode", "lobby-display",
       "guard", "vendor", "vendor-finance", "mobility/driver", "home-services/provider-deck",
       "health/provider", "interiors/designer", "jewellery/merchant", "vehicle-care/vendor", "access/kiosk",
       "forensics", "recovery", "intercom-matrix",
@@ -25,8 +26,10 @@
     "name": "Mana Gate", "slug": "mana-gate", "scheme": "mana-gate",
     "identifier": "com.manacommunity.gate",
     "tagline": "Gate and security operations", "phase": "P0",
-    "entry": "/auth/login", "home": "/guard/tabs/dashboard", "loginRole": "Guard", "selfRegister": false, "allowedRoles": ["GUARD", "SECURITY"],
-    "include": ["guard", "access", "visitors", "ops", "parking/anpr", "parking/violations", "child-security"],
+    "entry": "/auth/login", "home": "/guard/tabs/dashboard", "loginRole": "Guard", "selfRegister": false,
+    "allowedRoles": ["GUARD", "SECURITY", "SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "ESTATE_MANAGER", "SECRETARY", "PRESIDENT", "FACILITY_MANAGER", "FACILITY_ADMIN", "MANAGER", "STAFF"],
+    "roleHomes": { "SUPER_ADMIN": "/device-mode", "ADMIN": "/device-mode", "COMMUNITY_ADMIN": "/device-mode", "ESTATE_MANAGER": "/device-mode", "SECRETARY": "/device-mode", "PRESIDENT": "/device-mode", "FACILITY_MANAGER": "/device-mode", "FACILITY_ADMIN": "/device-mode", "MANAGER": "/device-mode", "STAFF": "/device-mode" },
+    "include": ["guard", "access", "visitors", "ops", "parking/anpr", "parking/violations", "child-security", "device-mode", "lobby-display"],
     "exclude": [],
     "hub": []
   },
