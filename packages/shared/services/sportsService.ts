@@ -1522,55 +1522,33 @@ export const sportsService = {
   // ── Community Open Challenges ────────────────────────────────
   async getChallenges(sport?: SportType): Promise<SportsChallengeDto[]> {
     try {
-      const res = await api.get<SportsChallengeDto[]>('/sports/challenges', {
-        params: { sport },
-      });
-      if (Array.isArray(res.data)) {
-        return sport ? res.data.filter((c) => c.sport === sport) : res.data;
-      }
+      const res = await api.get<SportsChallengeDto[]>('/sports/challenges', { params: { sport } });
+      return Array.isArray(res.data) ? res.data : [];
     } catch (err: any) {
-      if (err?.response?.status !== 404) {
-        secureLog.warn('[sportsService] Challenges API unavailable', err?.message);
-      }
+      secureLog.warn('[sportsService] Challenges unavailable', err?.message);
+      return [];
     }
-    return sport
-      ? sessionChallenges.filter((c) => c.sport === sport)
-      : [...sessionChallenges];
   },
 
   async createChallenge(req: CreateSportsChallengeRequest): Promise<SportsChallengeDto> {
     try {
-      const res = await api.post<SportsChallengeDto>('/sports/challenges', req);
-      if (res.data) {
-        sessionChallenges.unshift(res.data);
-        return res.data;
-      }
+      const res = await api.post<SportsChallengeDto>('/sports/challenges', {
+        title: req.title, sport: req.sport, format: req.format, venue: req.venue, scheduledTime: req.scheduledTime, notes: req.notes,
+      });
+      return res.data;
     } catch (err: any) {
-      secureLog.warn('[sportsService] Create challenge API failed', err?.message);
-      throw new Error('Could not create challenge. Please try again later.');
+      throw new Error(err?.response?.data?.message || 'Could not post the challenge. Please try again.');
     }
-    throw new Error('Challenge creation returned no data.');
   },
 
-  async acceptChallenge(challengeId: number, challengerName = 'You', challengerFlat = 'Resident'): Promise<SportsChallengeDto> {
+  /** The server records who accepted; nothing is faked on the phone. */
+  async acceptChallenge(challengeId: number): Promise<SportsChallengeDto> {
     try {
       const res = await api.post<SportsChallengeDto>(`/sports/challenges/${challengeId}/accept`);
-      if (res.data) return res.data;
+      return res.data;
     } catch (err: any) {
-      secureLog.warn(`[sportsService] Accept challenge API failed for ${challengeId}`, err?.message);
+      throw new Error(err?.response?.data?.message || 'Could not accept the challenge. Please try again.');
     }
-    const idx = sessionChallenges.findIndex((c) => c.id === challengeId);
-    if (idx !== -1) {
-      const updated = {
-        ...sessionChallenges[idx],
-        status: 'ACCEPTED' as const,
-        challengerName,
-        challengerFlat,
-      };
-      sessionChallenges.splice(idx, 1, updated);
-      return updated;
-    }
-    throw new Error('Challenge not found');
   },
 
   // ── Live Streaming ─────────────────────────────────────────────
@@ -1638,7 +1616,7 @@ export const sportsService = {
     return res.data;
   },
   async getRaceHeat(matchId: number, heatNumber: number): Promise<SportsRaceResultResponse[]> {
-    const res = await api.get<SportsRaceResultResponse[]>(`/api/tournament/match/race/${matchId}/results/heat/${heatNumber}`);
+    const res = await api.get<SportsRaceResultResponse[]>(`/api/tournament/match/race/${matchId}/heat/${heatNumber}`);
     return res.data;
   },
   async recordRaceResult(req: RaceResultRequest): Promise<SportsRaceResultResponse> {
@@ -1720,5 +1698,4 @@ export const sportsService = {
   },
 };
 
-const sessionChallenges: SportsChallengeDto[] = [];
 

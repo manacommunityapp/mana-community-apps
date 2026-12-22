@@ -53,21 +53,34 @@ export const vendorService = {
     return this.getVendorDashboardStats();
   },
 
+  /** The vendor's own bookings (Partner). The server answers with its booking records; map to the screen's shape. */
   async getBookings(): Promise<VendorBooking[]> {
-    const res = await api.get<VendorBooking[]>('/vendor/bookings');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any[]>('/vendor/bookings/assigned');
+    if (!Array.isArray(res.data)) return [];
+    return res.data.map((b: any) => ({
+      id: String(b.id),
+      residentName: b.user?.fullName ?? undefined,
+      phone: b.user?.phone ?? undefined,
+      serviceName: b.bookingType ? String(b.bookingType).replace(/_/g, ' ').toLowerCase() : undefined,
+      date: b.scheduledDate ?? undefined,
+      time: b.scheduledTime ?? undefined,
+      status: (b.status === 'NO_SHOW' ? 'CANCELLED' : b.status) as VendorBooking['status'],
+      notes: b.notes ?? b.address ?? undefined,
+      amount: b.totalAmount != null ? Number(b.totalAmount) : undefined,
+    }));
   },
+  // One status endpoint on the server; it checks the vendor owns the booking and the step is allowed.
   async acceptBooking(id: string): Promise<void> {
-    await api.post(`/vendor/bookings/${id}/accept`);
+    await api.put(`/vendor/bookings/${id}/status`, null, { params: { status: 'CONFIRMED' } });
   },
   async startBooking(id: string): Promise<void> {
-    await api.post(`/vendor/bookings/${id}/start`);
+    await api.put(`/vendor/bookings/${id}/status`, null, { params: { status: 'IN_PROGRESS' } });
   },
   async completeBooking(id: string): Promise<void> {
-    await api.post(`/vendor/bookings/${id}/complete`);
+    await api.put(`/vendor/bookings/${id}/status`, null, { params: { status: 'COMPLETED' } });
   },
   async cancelBooking(id: string): Promise<void> {
-    await api.post(`/vendor/bookings/${id}/cancel`);
+    await api.put(`/vendor/bookings/${id}/status`, null, { params: { status: 'CANCELLED' } });
   },
   async getWorkOrders(): Promise<VendorWorkOrder[]> {
     const res = await api.get<VendorWorkOrder[]>('/vendor/work-orders');
