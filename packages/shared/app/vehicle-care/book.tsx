@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 import { ScreenLoadError } from '@/components/common/ScreenLoadError';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  Alert, ActivityIndicator, StatusBar, Dimensions,
+  Alert, ActivityIndicator, StatusBar, Dimensions, TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -72,10 +72,12 @@ export default function BookingFlowScreen() {
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date>(nextDate(0));
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
-  const [location, setLocation] = useState('Community Parking — Mana Verdant');
+  const [location, setLocation] = useState('');
+  const [usePlanWash, setUsePlanWash] = useState(true);
 
   const { data: vehicles = [] } = useQuery({ queryKey: ['vc-vehicles'], queryFn: vehicleCareService.getMyVehicles });
   const { data: catalog = [] } = useQuery({ queryKey: ['vc-catalog'], queryFn: vehicleCareService.getServiceCatalog });
+  const { data: myPlans = [] } = useQuery({ queryKey: ['vc-my-plans'], queryFn: vehicleCareService.getMyPlans });
   const dateStr = format(selectedDate, 'yyyy-MM-dd');
   const { data: slots = [], isLoading: slotsLoading } = useQuery({
     queryKey: ['vc-slots', dateStr, selectedServiceId],
@@ -95,19 +97,35 @@ export default function BookingFlowScreen() {
     }, 0);
   }, [selectedAddonIds, selectedService]);
 
-  const totalPrice = (selectedService?.communityPrice || 0) + addonTotal;
+  // An active plan for this vehicle with washes left covers a plan-eligible service.
+  const planForBooking = useMemo(() => {
+    if (!selectedService?.planEligible || !selectedVehicleId) return undefined;
+    return myPlans.find(p => p.status === 'ACTIVE' && p.vehicleId === selectedVehicleId && p.creditsUsed < p.creditsTotal);
+  }, [myPlans, selectedService, selectedVehicleId]);
+  const coveredByPlan = !!planForBooking && usePlanWash;
+
+  const totalPrice = (coveredByPlan ? 0 : (selectedService?.communityPrice || 0)) + addonTotal;
 
   const bookMutation = useMutation({
     mutationFn: (req: CreateBookingRequest) => vehicleCareService.createBooking(req),
     onSuccess: (booking) => {
       qc.invalidateQueries({ queryKey: ['vc-my-bookings'] });
-      Alert.alert(
-        '✅ Booking Confirmed!',
-        `Booking #${booking.bookingNumber}\n${booking.serviceName} on ${booking.date} at ${booking.startTime}\nYou will receive a confirmation once the technician is assigned.`,
-        [{ text: 'View My Bookings', onPress: () => router.replace('/vehicle-care/my-bookings') }],
-      );
+      qc.invalidateQueries({ queryKey: ['vc-my-plans'] });
+      if (booking.status === 'CONFIRMED') {
+        Alert.alert(
+          'Booking confirmed',
+          `Booking #${booking.bookingNumber}\n${booking.serviceName} on ${booking.date} at ${booking.startTime}\nYour plan covered it. A Washcaro technician will take the job.`,
+          [{ text: 'My bookings', onPress: () => router.replace('/vehicle-care/my-bookings') }],
+        );
+        return;
+      }
+      // Held for 30 minutes while the resident pays.
+      router.replace({
+        pathname: '/vehicle-care/pay',
+        params: { kind: 'booking', id: booking.id, title: `${booking.serviceName} · ${booking.date} ${booking.startTime}`, amount: String(booking.amountDue) },
+      } as never);
     },
-    onError: () => Alert.alert('Error', 'Could not create booking. Please try again.'),
+    onError: (err: any) => Alert.alert('Not booked', err?.response?.data?.message ?? 'Could not create the booking. Please try again.'),
   });
 
   function toggleAddon(id: string) {
@@ -128,7 +146,7 @@ export default function BookingFlowScreen() {
     if (step === 'vehicle') return !!selectedVehicleId;
     if (step === 'service') return !!selectedServiceId;
     if (step === 'addons') return true;
-    if (step === 'slot') return !!selectedSlotId;
+    if (step === 'slot') return !!selectedSlotId && !!location.trim();
     return true;
   }
 
@@ -139,8 +157,8 @@ export default function BookingFlowScreen() {
       serviceId: selectedServiceId,
       addonIds: selectedAddonIds,
       slotId: selectedSlotId,
-      location,
-      paymentMethod: 'UPI',
+      location: location.trim(),
+      planId: coveredByPlan ? planForBooking?.id : undefined,
     });
   }
 
@@ -312,7 +330,15 @@ export default function BookingFlowScreen() {
             <Text style={styles.sectionTitle}>Service Location</Text>
             <View style={styles.locationCard}>
               <Ionicons name="location" size={18} color={COLORS.primary} />
-              <Text style={styles.locationText}>{location}</Text>
+              <TextInput
+                accessibilityLabel="Where the vehicle will be"
+                style={styles.locationText}
+                value={location}
+                onChangeText={setLocation}
+                placeholder="Parking spot, for example B2-114"
+                placeholderTextColor={COLORS.textMuted}
+                maxLength={200}
+              />
             </View>
           </>
         )}
@@ -334,15 +360,33 @@ export default function BookingFlowScreen() {
               <SummaryRow label="Time" value={`${selectedSlot.startTime} – ${selectedSlot.endTime}`} />
               <SummaryRow label="Location" value={location} />
               <View style={styles.divider} />
-              <SummaryRow label="Service Price" value={`₹${selectedService.communityPrice}`} />
+              <SummaryRow label="Service Price" value={coveredByPlan ? 'Plan wash' : `₹${selectedService.communityPrice}`} />
               {addonTotal > 0 && <SummaryRow label="Add-ons" value={`₹${addonTotal}`} />}
               <View style={styles.divider} />
               <SummaryRow label="Total" value={`₹${totalPrice}`} highlight />
             </View>
 
+            {planForBooking && (
+              <TouchableOpacity
+                accessibilityRole="switch"
+                accessibilityState={{ checked: usePlanWash }}
+                style={styles.policyCard}
+                onPress={() => setUsePlanWash(v => !v)}
+              >
+                <Text style={styles.policyTitle}>
+                  {usePlanWash ? '☑' : '☐'} Use a wash from {planForBooking.name}
+                </Text>
+                <Text style={styles.policyText}>
+                  {planForBooking.creditsTotal - planForBooking.creditsUsed} washes left this month. Add-ons are paid separately.
+                </Text>
+              </TouchableOpacity>
+            )}
+
             <View style={styles.policyCard}>
-              <Text style={styles.policyTitle}>Cancellation Policy</Text>
-              <Text style={styles.policyText}>Free cancellation up to 2 hours before the appointment. After that, a 20% fee applies.</Text>
+              <Text style={styles.policyTitle}>Cancellation</Text>
+              <Text style={styles.policyText}>
+                Cancel any time before the technician sets off and get the full amount back (and your plan wash). Unpaid bookings are released after 30 minutes.
+              </Text>
             </View>
 
             <TouchableOpacity
@@ -355,7 +399,7 @@ export default function BookingFlowScreen() {
                 : (
                   <>
                     <Ionicons name="checkmark-circle" size={20} color="#fff" />
-                    <Text style={styles.bookBtnText}>Confirm & Pay ₹{totalPrice}</Text>
+                    <Text style={styles.bookBtnText}>{totalPrice > 0 ? `Book and pay ₹${totalPrice}` : 'Book with plan wash'}</Text>
                   </>
                 )}
             </TouchableOpacity>

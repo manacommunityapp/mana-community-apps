@@ -10,7 +10,8 @@ export type BookingStatus =
   | 'CANCELLED' | 'PAYMENT_FAILED' | 'NO_SHOW' | 'DISPUTED'
   | 'REFUND_PENDING' | 'REFUNDED';
 export type PlanFrequency = 'WEEKLY' | 'MONTHLY';
-export type PlanStatus = 'ACTIVE' | 'PAUSED' | 'CANCELLED' | 'EXPIRED';
+/** PENDING_PAYMENT: subscribed but not paid yet; the plan starts when payment goes through. */
+export type PlanStatus = 'PENDING_PAYMENT' | 'ACTIVE' | 'PAUSED' | 'CANCELLED' | 'EXPIRED';
 
 export interface VehicleProfile {
   id: string;
@@ -45,6 +46,8 @@ export interface ServiceCatalogItem {
   addons: ServiceAddon[];
   popular: boolean;
   gradientColors: [string, string];
+  /** A wash plan covers this service's price. */
+  planEligible: boolean;
 }
 
 export interface TimeSlot {
@@ -73,6 +76,10 @@ export interface VehicleCareBooking {
   status: BookingStatus;
   quotedPrice: number;
   paidAmount: number;
+  /** Still to pay; 0 once paid or when a plan wash covered it. */
+  amountDue: number;
+  /** The plan whose wash covered the service. */
+  planId?: string;
   technicianName?: string;
   technicianPhone?: string;
   eta?: string;
@@ -133,27 +140,14 @@ export interface CreateBookingRequest {
   addonIds: string[];
   slotId: string;
   location: string;
-  paymentMethod?: 'UPI' | 'CARD' | 'CASH';
+  /** Use a wash from this plan for the service; add-ons are still paid for. */
+  planId?: string;
 }
 
 export interface SubscribePlanRequest {
   planCatalogId: string;
   vehicleId: string;
-  paymentMethod: 'UPI' | 'CARD';
 }
-
-// ── Mock Data ─────────────────────────────────────────────────────────────────
-
-const EXTERIOR_ADDONS: ServiceAddon[] = [
-  { id: 'a1', name: 'Tyre Shine', description: 'Polish and protect all 4 tyres', price: 50, durationMins: 10 },
-  { id: 'a2', name: 'Wax Coat', description: 'Protective wax layer after wash', price: 150, durationMins: 20 },
-  { id: 'a3', name: 'Dashboard Wipe', description: 'Quick interior dashboard dust removal', price: 80, durationMins: 10 },
-];
-
-const INTERIOR_ADDONS: ServiceAddon[] = [
-  { id: 'a4', name: 'Seat Vacuuming', description: 'Deep vacuum all seat covers', price: 120, durationMins: 15 },
-  { id: 'a5', name: 'Air Freshener', description: 'Long-lasting cabin fragrance', price: 60, durationMins: 5 },
-];
 
 // ── Response mappers ─────────────────────────────────────────────────────────
 
@@ -196,6 +190,7 @@ function mapCatalogItem(raw: any): ServiceCatalogItem {
     addons: (raw.addons ?? []).map(mapAddon),
     popular: Boolean(raw.isPopular ?? raw.popular ?? false),
     gradientColors: [raw.gradientStart ?? '#4F46E5', raw.gradientEnd ?? '#6366F1'],
+    planEligible: Boolean(raw.planEligible),
   };
 }
 
@@ -246,7 +241,9 @@ function mapBooking(b: any): VehicleCareBooking {
     location: b.location || b.locationNotes || '',
     status: (b.status || 'CONFIRMED') as BookingStatus,
     quotedPrice: Number(b.quotedPrice ?? b.totalAmount ?? 0),
-    paidAmount: Number(b.paidAmount ?? b.totalAmount ?? 0),
+    paidAmount: Number(b.paidAmount ?? 0),
+    amountDue: Number(b.amountDue ?? (b.status === 'PENDING_PAYMENT' ? b.totalAmount : 0) ?? 0),
+    planId: b.planId != null ? String(b.planId) : undefined,
     technicianName: b.technicianName,
     technicianPhone: b.technicianPhone,
     eta: b.etaMinutes ? `${b.etaMinutes} mins` : b.eta,
@@ -378,7 +375,7 @@ export const vehicleCareService = {
       slotId: isNaN(Number(req.slotId)) ? req.slotId : Number(req.slotId),
       addonIds: (req.addonIds || []).map(id => isNaN(Number(id)) ? id : Number(id)),
       locationNotes: req.location,
-      paymentReference: req.paymentMethod || 'COD',
+      planId: req.planId ? Number(req.planId) : undefined,
     };
     const res = await apiClient.post('/vehicle-care/bookings', payload);
     const b = (res.data as any)?.data || res.data;
@@ -413,7 +410,6 @@ export const vehicleCareService = {
     const payload = {
       planCatalogId: isNaN(Number(req.planCatalogId)) ? req.planCatalogId : Number(req.planCatalogId),
       vehicleId: isNaN(Number(req.vehicleId)) ? req.vehicleId : Number(req.vehicleId),
-      paymentReference: req.paymentMethod,
     };
     const res = await apiClient.post('/vehicle-care/plans/subscribe', payload);
     const p = (res.data as any)?.data || res.data;
@@ -433,9 +429,20 @@ export const vehicleCareService = {
   },
 
   // Vendor / Technician
-  getVendorJobs: async (): Promise<VendorJob[]> => {
-    const res = await apiClient.get('/vehicle-care/vendor/jobs');
+  /** open: paid jobs nobody has taken in the societies you serve; active: yours; history: finished. */
+  getVendorJobs: async (filter: 'open' | 'active' | 'history' = 'active'): Promise<VendorJob[]> => {
+    const res = await apiClient.get('/vehicle-care/vendor/jobs', { params: { filter } });
     return extractList(res).map(mapVendorJob);
+  },
+
+  /** Take an open job. Fails if another technician took it first. */
+  acceptJob: async (id: string): Promise<void> => {
+    await apiClient.post(`/vehicle-care/vendor/jobs/${id}/accept`);
+  },
+
+  /** Give a job back to the open queue before starting it. */
+  releaseJob: async (id: string): Promise<void> => {
+    await apiClient.patch(`/vehicle-care/vendor/jobs/${id}/status`, null, { params: { status: 'CONFIRMED' } });
   },
 
   updateJobStatus: async (id: string, status: BookingStatus): Promise<void> => {

@@ -91,7 +91,8 @@ export default function MyBookingsScreen() {
   }
 
   function confirmCancel(b: VehicleCareBooking) {
-    Alert.alert('Cancel Booking', `Cancel ${b.serviceName} on ${b.date}?`, [
+    const refundNote = b.paidAmount > 0 ? ` ₹${b.paidAmount} will be refunded.` : '';
+    Alert.alert('Cancel Booking', `Cancel ${b.serviceName} on ${b.date}?${refundNote}`, [
       { text: 'Keep', style: 'cancel' },
       { text: 'Cancel Booking', style: 'destructive', onPress: () => cancelMutation.mutate(b.id) },
     ]);
@@ -168,7 +169,10 @@ export default function MyBookingsScreen() {
                 {booking.technicianName && (
                   <MetaRow icon="person-outline" text={`Technician: ${booking.technicianName}`} />
                 )}
-                <MetaRow icon="cash-outline" text={`₹${booking.paidAmount}`} />
+                <MetaRow
+                  icon="cash-outline"
+                  text={booking.amountDue > 0 ? `₹${booking.amountDue} to pay` : booking.planId && booking.paidAmount === 0 ? 'Plan wash' : `₹${booking.paidAmount} paid`}
+                />
               </View>
 
               {/* Active status bar */}
@@ -182,6 +186,18 @@ export default function MyBookingsScreen() {
 
               {/* Actions */}
               <View style={styles.bookingActions}>
+                {booking.status === 'PENDING_PAYMENT' && booking.amountDue > 0 && (
+                  <TouchableOpacity
+                    onPress={() => router.push({
+                      pathname: '/vehicle-care/pay',
+                      params: { kind: 'booking', id: booking.id, title: `${booking.serviceName} · ${booking.date} ${booking.startTime}`, amount: String(booking.amountDue) },
+                    } as never)}
+                    style={styles.rateBtn}
+                  >
+                    <Ionicons name="card-outline" size={14} color="#D97706" />
+                    <Text style={styles.rateBtnText}>Pay ₹{booking.amountDue}</Text>
+                  </TouchableOpacity>
+                )}
                 {booking.canCancel && (
                   <TouchableOpacity onPress={() => confirmCancel(booking)} style={styles.cancelBtn}>
                     <Text style={styles.cancelBtnText}>Cancel</Text>
