@@ -14,24 +14,29 @@ import { vehicleCareService, VendorJob, BookingStatus } from '@/services/vehicle
 
 const SCREEN_W = Dimensions.get('window').width;
 
-type JobTab = 'TODAY' | 'UPCOMING' | 'HISTORY';
+type JobTab = 'NEW' | 'MINE' | 'HISTORY';
 
 const STATUS_ORDER: BookingStatus[] = ['CONFIRMED', 'ASSIGNED', 'EN_ROUTE', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED'];
 
 const STATUS_CFG: Record<string, { label: string; color: string; bg: string; emoji: string; nextAction?: string; nextStatus?: BookingStatus }> = {
-  CONFIRMED:   { label: 'Confirmed',   color: '#2563EB', bg: '#DBEAFE', emoji: '📅', nextAction: 'Accept Job',   nextStatus: 'ASSIGNED' },
+  CONFIRMED:   { label: 'Paid, open',  color: '#2563EB', bg: '#DBEAFE', emoji: '📅' },
   ASSIGNED:    { label: 'Accepted',    color: '#7C3AED', bg: '#EDE9FE', emoji: '👷', nextAction: 'Start Route',   nextStatus: 'EN_ROUTE' },
   EN_ROUTE:    { label: 'En Route',    color: '#0284C7', bg: '#E0F2FE', emoji: '🚗', nextAction: 'Mark Arrived',  nextStatus: 'ARRIVED' },
   ARRIVED:     { label: 'Arrived',     color: '#0891B2', bg: '#CFFAFE', emoji: '📍', nextAction: 'Start Service', nextStatus: 'IN_PROGRESS' },
   IN_PROGRESS: { label: 'In Progress', color: '#4F46E5', bg: '#EEF2FF', emoji: '🧽', nextAction: 'Complete Job',  nextStatus: 'COMPLETED' },
   COMPLETED:   { label: 'Completed',   color: '#059669', bg: '#DCFCE7', emoji: '✅' },
   CANCELLED:   { label: 'Cancelled',   color: '#DC2626', bg: '#FEE2E2', emoji: '❌' },
+  NO_SHOW:     { label: 'No-show',     color: '#6B7280', bg: '#F1F5F9', emoji: '🚫' },
 };
 
-const TODAY_STATUSES: BookingStatus[] = ['CONFIRMED', 'ASSIGNED', 'EN_ROUTE', 'ARRIVED', 'IN_PROGRESS'];
-const COMPLETED_STATUSES: BookingStatus[] = ['COMPLETED', 'CANCELLED', 'NO_SHOW'];
 
-function JobCard({ job, onStatusChange }: { job: VendorJob; onStatusChange: (id: string, status: BookingStatus) => void }) {
+function JobCard({ job, onStatusChange, onAccept, busy }: {
+  job: VendorJob;
+  onStatusChange: (id: string, status: BookingStatus) => void;
+  /** Set on the New tab: take this open job. */
+  onAccept?: (id: string) => void;
+  busy?: boolean;
+}) {
   const cfg = STATUS_CFG[job.status] ?? STATUS_CFG.CONFIRMED;
   const [checklistDone, setChecklistDone] = useState(job.checklistCompleted ?? false);
 
@@ -123,8 +128,42 @@ function JobCard({ job, onStatusChange }: { job: VendorJob; onStatusChange: (id:
         </View>
       )}
 
+      {/* Open job: take it */}
+      {onAccept && (
+        <TouchableOpacity onPress={() => onAccept(job.id)} disabled={busy} style={[styles.actionBtn, busy && { opacity: 0.6 }]}>
+          <LinearGradient colors={['#059669', '#10B981']} style={styles.actionBtnGrad}>
+            <Text style={styles.actionBtnText}>Accept job</Text>
+            <Ionicons name="hand-right-outline" size={16} color="#fff" />
+          </LinearGradient>
+        </TouchableOpacity>
+      )}
+
+      {/* Secondary: give the job back before starting, or record a no-show on arrival */}
+      {!onAccept && (job.status === 'ASSIGNED' || job.status === 'EN_ROUTE') && (
+        <TouchableOpacity
+          onPress={() => Alert.alert('Give this job back?', 'Another technician can then take it.', [
+            { text: 'Keep it', style: 'cancel' },
+            { text: 'Give back', style: 'destructive', onPress: () => onStatusChange(job.id, 'CONFIRMED') },
+          ])}
+          style={styles.secondaryAction}
+        >
+          <Text style={styles.secondaryActionText}>Give job back</Text>
+        </TouchableOpacity>
+      )}
+      {!onAccept && job.status === 'ARRIVED' && (
+        <TouchableOpacity
+          onPress={() => Alert.alert('Resident not there?', 'This marks the booking as a no-show.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'No-show', style: 'destructive', onPress: () => onStatusChange(job.id, 'NO_SHOW') },
+          ])}
+          style={styles.secondaryAction}
+        >
+          <Text style={styles.secondaryActionText}>Resident not there</Text>
+        </TouchableOpacity>
+      )}
+
       {/* Action button */}
-      {cfg.nextAction && cfg.nextStatus && (
+      {!onAccept && cfg.nextAction && cfg.nextStatus && (
         <TouchableOpacity
           onPress={() => {
             if (cfg.nextStatus === 'COMPLETED') { handleComplete(); return; }
@@ -154,35 +193,37 @@ function InfoRow({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: s
 export default function VendorPortalScreen() {
   const router = useRouter();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<JobTab>('TODAY');
-
-  const { data: jobs = [], isLoading, refetch } = useQuery({
-    queryKey: ['vc-vendor-jobs'],
-    queryFn: vehicleCareService.getVendorJobs,
-  });
-
+  const [tab, setTab] = useState<JobTab>('NEW');
+  // New: paid jobs nobody has taken in the societies you serve. Mine: yours. History: finished.
+  const openQuery = useQuery({ queryKey: ['vc-vendor-jobs', 'open'], queryFn: () => vehicleCareService.getVendorJobs('open'), refetchInterval: 60_000 });
+  const mineQuery = useQuery({ queryKey: ['vc-vendor-jobs', 'active'], queryFn: () => vehicleCareService.getVendorJobs('active') });
+  const historyQuery = useQuery({ queryKey: ['vc-vendor-jobs', 'history'], queryFn: () => vehicleCareService.getVendorJobs('history'), enabled: tab === 'HISTORY' });
+  const openJobs = openQuery.data ?? [];
+  const myJobs = mineQuery.data ?? [];
+  const historyJobs = historyQuery.data ?? [];
+  const refresh = () => qc.invalidateQueries({ queryKey: ['vc-vendor-jobs'] });
+  const errorText = (err: any, fallback: string) => err?.response?.data?.message ?? fallback;
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: BookingStatus }) =>
       vehicleCareService.updateJobStatus(id, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['vc-vendor-jobs'] }),
-    onError: () => Alert.alert('Error', 'Could not update job status. Please try again.'),
+    onSuccess: refresh,
+    onError: (err) => Alert.alert('Not updated', errorText(err, 'Could not update the job. Please try again.')),
   });
-
+  const acceptMutation = useMutation({
+    mutationFn: (id: string) => vehicleCareService.acceptJob(id),
+    onSuccess: () => { refresh(); setTab('MINE'); },
+    onError: (err) => { refresh(); Alert.alert('Not taken', errorText(err, 'Someone else may have taken this job.')); },
+  });
   function handleStatusChange(id: string, status: BookingStatus) {
     statusMutation.mutate({ id, status });
   }
-
-  const todayJobs = jobs.filter(j => TODAY_STATUSES.includes(j.status));
-  const completedJobs = jobs.filter(j => COMPLETED_STATUSES.includes(j.status));
-  const upcomingJobs = jobs.filter(j => j.status === 'CONFIRMED' || j.status === 'ASSIGNED');
-
   function visibleJobs(): VendorJob[] {
-    if (tab === 'TODAY') return todayJobs;
-    if (tab === 'UPCOMING') return upcomingJobs;
-    return completedJobs;
+    if (tab === 'NEW') return openJobs;
+    if (tab === 'MINE') return myJobs;
+    return historyJobs;
   }
-
-  const todayEarnings = completedJobs.reduce((s, j) => s + j.amount, 0);
+  const isLoading = tab === 'NEW' ? openQuery.isLoading : tab === 'MINE' ? mineQuery.isLoading : historyQuery.isLoading;
+  const completedValue = historyJobs.filter(j => j.status === 'COMPLETED').reduce((sum, j) => sum + j.amount, 0);
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -201,25 +242,25 @@ export default function VendorPortalScreen() {
       {/* Stats row */}
       <View style={styles.statsRow}>
         <View style={styles.statCard}>
-          <Text style={styles.statNum}>{todayJobs.length}</Text>
-          <Text style={styles.statLabel}>Today's Jobs</Text>
+          <Text style={styles.statNum}>{openJobs.length}</Text>
+          <Text style={styles.statLabel}>New jobs</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statNum}>{completedJobs.length}</Text>
-          <Text style={styles.statLabel}>Completed</Text>
+          <Text style={styles.statNum}>{myJobs.length}</Text>
+          <Text style={styles.statLabel}>My jobs</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={[styles.statNum, { color: COLORS.success }]}>₹{todayEarnings}</Text>
-          <Text style={styles.statLabel}>Today's Revenue</Text>
+          <Text style={[styles.statNum, { color: COLORS.success }]}>{tab === 'HISTORY' ? `₹${completedValue}` : '—'}</Text>
+          <Text style={styles.statLabel}>Completed value</Text>
         </View>
       </View>
 
       {/* Tabs */}
       <View style={styles.tabsRow}>
-        {(['TODAY', 'UPCOMING', 'HISTORY'] as JobTab[]).map(t => (
+        {(['NEW', 'MINE', 'HISTORY'] as JobTab[]).map(t => (
           <TouchableOpacity key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabActive]}>
             <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === 'TODAY' ? `Today (${todayJobs.length})` : t === 'UPCOMING' ? 'Upcoming' : 'History'}
+              {t === 'NEW' ? `New (${openJobs.length})` : t === 'MINE' ? `Mine (${myJobs.length})` : 'History'}
             </Text>
           </TouchableOpacity>
         ))}
@@ -233,11 +274,19 @@ export default function VendorPortalScreen() {
         {!isLoading && visibleJobs().length === 0 && (
           <View style={styles.emptyBox}>
             <Text style={{ fontSize: 40, marginBottom: 10 }}>📋</Text>
-            <Text style={styles.emptyText}>No {tab.toLowerCase()} jobs</Text>
+            <Text style={styles.emptyText}>
+              {tab === 'NEW' ? 'No new jobs in the societies you serve' : tab === 'MINE' ? 'No jobs taken yet' : 'Nothing finished yet'}
+            </Text>
           </View>
         )}
         {visibleJobs().map(job => (
-          <JobCard key={job.id} job={job} onStatusChange={handleStatusChange} />
+          <JobCard
+            key={job.id}
+            job={job}
+            onStatusChange={handleStatusChange}
+            onAccept={tab === 'NEW' ? (id) => acceptMutation.mutate(id) : undefined}
+            busy={acceptMutation.isPending}
+          />
         ))}
         <View style={{ height: 32 }} />
       </ScrollView>
@@ -286,6 +335,8 @@ const styles = StyleSheet.create({
   progressLine: { flex: 1, height: 2, backgroundColor: '#CBD5E1', marginHorizontal: 2 },
   progressLineActive: { backgroundColor: COLORS.primary },
 
+  secondaryAction: { marginHorizontal: 14, marginBottom: 10, alignItems: 'center', paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0' },
+  secondaryActionText: { fontFamily: FONTS.semiBold, fontSize: 13, color: '#64748B' },
   checklist: { marginHorizontal: 14, marginBottom: 12, backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12 },
   checklistTitle: { fontFamily: FONTS.semiBold, fontSize: 13, color: COLORS.text, marginBottom: 10 },
   checklistRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
