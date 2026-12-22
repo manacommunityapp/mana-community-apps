@@ -8,7 +8,6 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { sportsService } from '@/services/sportsService';
-import { useAuth } from '@/hooks/useAuth';
 import { useModuleGuard } from '@/hooks/useRoleGuard';
 import { COLORS, FONTS, RADIUS, SHADOWS } from '@/constants/config';
 import { THEME as BASE_THEME } from '@/constants/theme';
@@ -46,7 +45,6 @@ const SPORTS_FILTERS: { label: string; value: SportType | 'ALL'; emoji: string }
 export default function SportsChallengesScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
   useModuleGuard('SPORTS');
   const [selectedSport, setSelectedSport] = useState<SportType | 'ALL'>('ALL');
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -78,17 +76,12 @@ export default function SportsChallengesScreen() {
   });
 
   const acceptMutation = useMutation({
-    mutationFn: (id: number) =>
-      sportsService.acceptChallenge(
-        id,
-        user?.name || user?.fullName || 'Resident',
-        user?.flatNo || user?.flatNumber || 'Community Resident'
-      ),
+    mutationFn: (id: number) => sportsService.acceptChallenge(id),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['sports-challenges'] });
       Alert.alert(
         'Match Confirmed! 🤝',
-        `You accepted ${updated.title} against ${updated.creatorName}. See you at ${updated.venue}!`
+        `You accepted ${updated.title} against ${updated.creatorName}.${updated.venue ? ` See you at ${updated.venue}!` : ''}`
       );
     },
     onError: (err: any) => {

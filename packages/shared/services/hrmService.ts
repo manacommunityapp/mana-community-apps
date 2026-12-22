@@ -162,7 +162,7 @@ export const hrmService = {
 
   // Self-service
   updateMyProfile: (orgId: number, data: SelfServiceUpdateRequest) =>
-    api.patch<HrEmployee>(`${BASE}/employees/me`, data, { params: { orgId } }).then(r => r.data),
+    api.patch<HrEmployee>(`${BASE}/organizations/${orgId}/employees/me`, data).then(r => r.data),
 
   // Employment history
   getEmploymentHistory: (orgId: number, employeeId: number) =>
@@ -327,23 +327,23 @@ export const hrmService = {
 
   // ── Compliance ──
   getComplianceAlerts: (orgId: number) =>
-    api.get<HrComplianceAlert[]>(`${BASE}/compliance/${orgId}/alerts`).then(r => r.data),
+    api.get<HrComplianceAlert[]>(`${BASE}/compliance/organizations/${orgId}/alerts`).then(r => r.data),
   generateComplianceAlerts: (orgId: number) =>
-    api.post<{ generated: number }>(`${BASE}/compliance/${orgId}/alerts/generate`).then(r => r.data),
+    api.post<{ generated: number }>(`${BASE}/compliance/organizations/${orgId}/alerts/generate`).then(r => r.data),
   acknowledgeAlert: (orgId: number, alertId: number) =>
-    api.put<HrComplianceAlert>(`${BASE}/compliance/${orgId}/alerts/${alertId}/acknowledge`).then(r => r.data),
+    api.put<HrComplianceAlert>(`${BASE}/compliance/organizations/${orgId}/alerts/${alertId}/acknowledge`).then(r => r.data),
   dismissAlert: (orgId: number, alertId: number) =>
-    api.put<HrComplianceAlert>(`${BASE}/compliance/${orgId}/alerts/${alertId}/dismiss`).then(r => r.data),
+    api.put<HrComplianceAlert>(`${BASE}/compliance/organizations/${orgId}/alerts/${alertId}/dismiss`).then(r => r.data),
 
   // ── Analytics ──
   getHrAnalyticsDashboard: (orgId: number) =>
-    api.get<HrAnalyticsDashboard>(`${BASE}/analytics/${orgId}/dashboard`).then(r => r.data),
+    api.get<HrAnalyticsDashboard>(`${BASE}/analytics/organizations/${orgId}/dashboard`).then(r => r.data),
   getDepartmentBreakdown: (orgId: number) =>
-    api.get<{ departmentId: number; departmentName: string; employeeCount: number }[]>(`${BASE}/analytics/${orgId}/department-breakdown`).then(r => r.data),
+    api.get<{ departmentId: number; departmentName: string; employeeCount: number }[]>(`${BASE}/analytics/organizations/${orgId}/department-breakdown`).then(r => r.data),
   getWorkforceMetrics: (orgId: number) =>
-    api.get<{ totalActive: number; tenureBands: Record<string, number> }>(`${BASE}/analytics/${orgId}/workforce-metrics`).then(r => r.data),
+    api.get<{ totalActive: number; tenureBands: Record<string, number> }>(`${BASE}/analytics/organizations/${orgId}/workforce-metrics`).then(r => r.data),
   resolveComplianceAlert: (orgId: number, alertId: number) =>
-    api.put<HrComplianceAlert>(`${BASE}/compliance/${orgId}/alerts/${alertId}/resolve`).then(r => r.data),
+    api.put<HrComplianceAlert>(`${BASE}/compliance/organizations/${orgId}/alerts/${alertId}/resolve`).then(r => r.data),
 
   // ── Workforce 360 — Skill Passport ──
   getMyPassport: () =>
