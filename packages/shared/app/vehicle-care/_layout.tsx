@@ -9,6 +9,7 @@ export default function VehicleCareLayout() {
       <Stack.Screen name="my-bookings" />
       <Stack.Screen name="plans" />
       <Stack.Screen name="vendor" />
+      <Stack.Screen name="pay" options={{ headerShown: true }} />
     </Stack>
   );
 }

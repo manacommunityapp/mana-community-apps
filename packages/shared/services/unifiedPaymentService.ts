@@ -18,6 +18,8 @@ export type PaymentReferenceType =
   | 'AMENITY_BOOKING'
   | 'TRIP_SETTLEMENT'
   | 'BBPS_BILL'
+  | 'VEHICLE_CARE_BOOKING'
+  | 'VEHICLE_CARE_PLAN'
   | 'MANUAL';
 
 export type PaymentOrderStatus =
