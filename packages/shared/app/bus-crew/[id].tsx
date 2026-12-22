@@ -13,6 +13,7 @@ import {
   type CrewChild,
   type CrewMark,
 } from '@/services/busCrewService';
+import { startBusLocationSharing, stopBusLocationSharing } from '@/services/busLocationTask';
 
 const CHILD_STATUS: Record<string, { label: string; color: string; bg: string }> = {
   EXPECTED: { label: 'Waiting', color: '#D97706', bg: '#FEF3C7' },
@@ -29,7 +30,7 @@ export default function BusCrewTrip() {
   const busId = Number(id);
   const queryClient = useQueryClient();
   const busQuery = useQuery({ queryKey: ['bus-crew', busId], queryFn: () => busCrewService.bus(busId), enabled: Number.isFinite(busId) });
-  const [locationState, setLocationState] = useState<'off' | 'sharing' | 'denied'>('off');
+  const [locationState, setLocationState] = useState<'off' | 'sharing' | 'background' | 'denied'>('off');
   const [lastShared, setLastShared] = useState<string | null>(null);
 
   const bus = busQuery.data;
@@ -57,9 +58,12 @@ export default function BusCrewTrip() {
   });
 
   // Share the bus position while a trip runs, so parents can follow it.
+  const loaded = Boolean(bus);
   useEffect(() => {
-    if (!running || !Number.isFinite(busId)) {
+    if (!loaded || !Number.isFinite(busId)) return;
+    if (!running) {
       setLocationState('off');
+      void stopBusLocationSharing();
       return;
     }
     let disposed = false;
@@ -71,7 +75,10 @@ export default function BusCrewTrip() {
         setLocationState('denied');
         return;
       }
-      setLocationState('sharing');
+      // Keeps sharing with the screen off or another app open, until the trip is finished.
+      const background = await startBusLocationSharing(busId);
+      if (disposed) return;
+      setLocationState(background ? 'background' : 'sharing');
       const send = (c: Location.LocationObjectCoords) =>
         busCrewService
           .shareLocation(busId, {
@@ -87,7 +94,7 @@ export default function BusCrewTrip() {
       } catch {
         // The watch below keeps trying.
       }
-      if (disposed) return;
+      if (disposed || background) return;
       sub = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.High, timeInterval: 15_000, distanceInterval: 50 },
         ({ coords }) => { void send(coords); },
@@ -98,7 +105,7 @@ export default function BusCrewTrip() {
       disposed = true;
       sub?.remove();
     };
-  }, [running, busId]);
+  }, [loaded, running, busId]);
 
   if (busQuery.isLoading) {
     return <View style={s.center}><ActivityIndicator size="large" color={COLORS.primary} /></View>;
@@ -155,8 +162,10 @@ export default function BusCrewTrip() {
                 {progress.onBoard} on bus · {progress.dropped} dropped · {progress.waiting} waiting · {progress.absent} absent
               </Text>
               <Text style={[s.meta, locationState === 'denied' && { color: COLORS.error }]}>
-                {locationState === 'sharing'
-                  ? `Sharing location with parents${lastShared ? ` · last ${lastShared}` : ''}`
+                {locationState === 'background'
+                  ? `Sharing location with parents, also with the screen off${lastShared ? ` · last ${lastShared}` : ''}`
+                  : locationState === 'sharing'
+                  ? `Sharing location with parents while this screen is open${lastShared ? ` · last ${lastShared}` : ''}`
                   : locationState === 'denied'
                     ? 'Location is off. Allow location so parents can follow the bus.'
                     : 'Starting location…'}
