@@ -31,8 +31,9 @@ Screen counts are files under `packages/shared/app/<folder>/`, not counting `_la
 - **For now:** field workers get attendance and payslips through Field. Office
   staff use an employee workspace in Community.
 - **Today:**
-  - Field ships `hrm/attendance`, `hrm/leaves`, `hrm/apply-leave`, `hrm/payslips`,
-    `hrm/shifts` and `hrm/profile`, plus `ops/attendance`.
+  - Field ships `hrm/punch` (selfie and location check-in), `hrm/attendance`,
+    `hrm/leaves`, `hrm/apply-leave`, `hrm/payslips`, `hrm/shifts` and `hrm/profile`,
+    plus `ops/attendance` (the society staff shift clock).
   - Community ships the rest of `hrm` except `analytics`, `compliance`,
     `forecasting` and `integrations`. The `STAFF` role opens the Staff Portal at
     `/hrm/attendance`.
@@ -55,10 +56,11 @@ tablets (see [GATE_PILOT.md](GATE_PILOT.md)).
 
 ## Gaps against this plan
 
-1. **Field has no attendance punch.** `hrm/punch` (field attendance punch) ships only
-   in Community. Add it to Field's `include` in `apps.json` and run `npm run routes`.
-2. **Shared features are Community-only.** Field, Gate, Partner, Education and
+1. **Shared features are Community-only.** Field, Gate, Partner, Education and
    Health Pro don't ship Mana Buddy, Emergency or Wallet. Decide which apps get
    which before calling them shared.
-3. **No clubhouse-counter or lobby-display mode yet.** Both would follow the gate
+2. **No clubhouse-counter or lobby-display mode yet.** Both would follow the gate
    tablet pattern: a locked-down device approved by an admin.
+
+Closed: Field now ships the HR check-in (`hrm/punch`) with its own home tile and
+`expo-camera`.
