@@ -84,6 +84,7 @@ const DATES = Array.from({ length: 7 }, (_, i) => {
 
 export default function HomecareScreen() {
   const [providers, setProviders] = useState<HomecareProviderDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [serviceType, setServiceType] = useState<ServiceType>("nursing");
   const [shift, setShift] = useState<ShiftType>("8hr");
   const [selectedDate, setSelectedDate] = useState(DATES[0].key);
@@ -95,7 +96,10 @@ export default function HomecareScreen() {
   const [tab, setTab] = useState<"providers" | "plans" | "equipment">("providers");
 
   useEffect(() => {
-    healthService.getHomecareProviders().then(setProviders);
+    healthService.getHomecareProviders()
+      .then(setProviders)
+      .catch(() => setProviders([]))
+      .finally(() => setLoading(false));
   }, []);
 
   const activeService = SERVICE_TABS.find(s => s.id === serviceType)!;
@@ -188,6 +192,15 @@ export default function HomecareScreen() {
       )}
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        {!loading && providers.length === 0 ? (
+          <View style={{ padding: 28, alignItems: "center", gap: 8 }}>
+            <Ionicons name="home-outline" size={36} color="#9CA3AF" />
+            <Text style={{ fontSize: 14, fontWeight: "600", color: "#4B5563", textAlign: "center" }}>
+              No home-care partner is connected in your society yet.
+            </Text>
+          </View>
+        ) : (
+        <>
         {/* Equipment rental */}
         {(serviceType === "equipment" || tab === "equipment") && serviceType === "equipment" && (
           <>
@@ -300,6 +313,8 @@ export default function HomecareScreen() {
             </View>
           ))}
         </View>
+        </>
+        )}
       </ScrollView>
 
       {/* Booking Modal */}

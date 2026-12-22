@@ -197,11 +197,18 @@ function JourneyCard({ journey, onAction }: { journey: CareJourneyDto; onAction:
 export default function CareJourneyScreen() {
   const router = useRouter();
   const [journeys, setJourneys] = useState<CareJourneyDto[]>([]);
+  const [hasLabPartners, setHasLabPartners] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    healthService.getCareJourneys()
-      .then(setJourneys)
+    Promise.all([
+      healthService.getCareJourneys(),
+      healthService.getLabPackages().catch(() => []),
+    ])
+      .then(([j, labs]) => {
+        setJourneys(j);
+        setHasLabPartners(labs.length > 0);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -343,13 +350,15 @@ export default function CareJourneyScreen() {
             <Ionicons name="shield-checkmark-outline" size={20} color="#4F46E5" />
             <Text style={styles.quickBtnText}>Health vault</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.quickBtn}
-            onPress={() => router.push("/health/labs")}
-          >
-            <Ionicons name="flask-outline" size={20} color="#4F46E5" />
-            <Text style={styles.quickBtnText}>Lab tests</Text>
-          </TouchableOpacity>
+          {hasLabPartners && (
+            <TouchableOpacity
+              style={styles.quickBtn}
+              onPress={() => router.push("/health/labs")}
+            >
+              <Ionicons name="flask-outline" size={20} color="#4F46E5" />
+              <Text style={styles.quickBtnText}>Lab tests</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </View>

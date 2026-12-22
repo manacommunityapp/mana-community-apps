@@ -7,13 +7,12 @@ reading the code; not reproduced on a device.
 | App | Issue | Where |
 |---|---|---|
 | Gate | Approving a walk-in needs a connection (it asks the resident), and finding a visitor by phone needs one too | `app/guard/tabs/scan.tsx` |
-| Health | No lab or home-care partner is connected, so lab packages, home sample collection and home care show nothing; residents cannot upload their own records (the server cannot store them) | `services/healthService.ts`, backend `HealthDomainService` |
+| Health | Residents cannot upload their own records (the server cannot store them); lab and home-care sections stay hidden until a partner signs | `app/health/records/index.tsx`, `app/health/index.tsx` |
 | Health | About 35 health addresses on the server make their data up: hospitals, radiology, blood bank, bed availability, ABHA, insurance claims, surgery, mental health, dental, OPD queue, prescriptions, refills and Mana Gold. Several pretend to succeed (an invented claim number, Gold shown active without payment, a named care buddy with a phone number). No app calls them | backend `HealthDomainService` |
 | Health | The video room pretends to connect and to save a prescription. Nothing links to it now; replace it when a video service is chosen | `app/health/appointments/video-room.tsx` |
 | Community | Video consultations open meet.manacommunity.in, which does not exist | `app/health/care-journey/index.tsx` |
 | Health | A started appointment refund waits as pending, as room bookings do; nothing yet sends it to the payment provider | backend `UnifiedPaymentOrderService.initiateRefund` |
-| Community | Recurring plans can only be listed, paused and cancelled: nothing creates new ones, and the bookings the daily job makes from active plans have no screen or endpoint | backend `HsRecurringPlanService` |
-| Partner | Kitchen Production asks for a made-up vendor, `v-kitchen-01`; kitchen production records name their vendor in free text, so they cannot be tied to a Fresh vendor yet | `app/vendor/fresh/production.tsx`, backend `VendorProductionController` |
+| Community | Recurring plans can only be listed, paused and cancelled: nothing creates new ones, and the background job making invisible bookings has been retired | `app/home-services/plans.tsx`, backend `HsRecurringPlanService` |
 | All | Notifications only reach phones whose app has been updated to say which app it is, or older installs, which get them all | `services/profileService.ts` |
 
 ## Not yet built for the new apps
@@ -69,4 +68,6 @@ reading the code; not reproduced on a device.
 - **Health consent:** the health screens asked for HEALTHCARE_DATA, which the server's consent list does not accept, so they could never open; they now ask for HEALTH_RECORDS, which the server added to its list.
 - **Offline visitor photos:** photos captured while offline are stored on the tablet and uploaded once the check-in syncs (`services/gateCheckIn.ts`, `services/backgroundSync.ts`).
 - **Guard idle lock:** after 30 minutes in the background, Mana Gate locks locally (`BiometricLockModal`) instead of signing out, so guards unlock offline with their 4-digit PIN or device lock for up to 24 hours since last online sign-in (`hooks/useIdleTimeout.ts`, `components/gate/GuardPinSetupModal.tsx`).
+- **Lab & home-care sections hidden until partner signs:** Health Hub, Care Journey, and Video Room hide Lab Packages and Home Care entry points when no partner/package is active (`app/health/index.tsx`, `app/health/labs/index.tsx`, `app/health/homecare/index.tsx`).
+- **Kitchen Production uses Fresh vendor identity:** removed hardcoded `v-kitchen-01`; Kitchen Production loads and creates batches under the signed-in Fresh vendor's real `vmsVendorId` (`app/vendor/fresh/production.tsx`, backend `VendorProductionController` + migration `V728`).
 - **Brought level with the live app (22 Dec):** its privacy service, Privacy screen, consent prompt and health record screens as merged on GitHub (#147, #149), including caregivers viewing records they were given access to, and its Expo package update (#148) across all app and shared packages.

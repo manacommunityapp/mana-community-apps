@@ -16,6 +16,8 @@ export default function HealthHubScreen() {
   const router = useRouter();
   const [doctors, setDoctors] = useState<DoctorDto[]>([]);
   const [appointments, setAppointments] = useState<HealthAppointmentDto[]>([]);
+  const [hasLabPartners, setHasLabPartners] = useState(false);
+  const [hasHomecarePartners, setHasHomecarePartners] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
@@ -27,12 +29,16 @@ export default function HealthHubScreen() {
     setLoading(true);
     setFailed(false);
     try {
-      const [d, a] = await Promise.all([
+      const [d, a, labs, homecare] = await Promise.all([
         healthService.getDoctors(),
-        healthService.getAppointments()
+        healthService.getAppointments(),
+        healthService.getLabPackages().catch(() => []),
+        healthService.getHomecareProviders().catch(() => []),
       ]);
       setDoctors(d);
       setAppointments(a.filter(isUpcoming).reverse());
+      setHasLabPartners(labs.length > 0);
+      setHasHomecarePartners(homecare.length > 0);
     } catch {
       setFailed(true);
     } finally {
@@ -110,8 +116,8 @@ export default function HealthHubScreen() {
             { title: "Health Wallet", desc: "Allowance & Claims", icon: "card", route: "/health/benefits", color: "#2563EB", bg: "#DBEAFE" },
             { title: "For Doctors", desc: "Your appointments", icon: "business", route: "/health/provider", color: "#4F46E5", bg: "#EEF2FF" },
             { title: "Health Vault", desc: "Prescriptions & Reports", icon: "shield-checkmark", route: "/health/records", color: "#0D9488", bg: "#DCFCE7" },
-            { title: "Lab Packages", desc: "Home Collection", icon: "flask", route: "/health/labs", color: "#D97706", bg: "#FEF3C7" },
-            { title: "Home Care", desc: "Nurses & Physio", icon: "home", route: "/health/homecare", color: "#DB2777", bg: "#FCE7F3" },
+            ...(hasLabPartners ? [{ title: "Lab Packages", desc: "Home Collection", icon: "flask", route: "/health/labs", color: "#D97706", bg: "#FEF3C7" }] : []),
+            ...(hasHomecarePartners ? [{ title: "Home Care", desc: "Nurses & Physio", icon: "home", route: "/health/homecare", color: "#DB2777", bg: "#FCE7F3" }] : []),
             { title: "Pharmacy", desc: "Medicine Delivery", icon: "medkit", route: "/health/pharmacy", color: "#7C3AED", bg: "#EDE9FE" },
             { title: "Emergency SOS", desc: "Ambulance & 24x7", icon: "warning", route: "/health/emergency", color: "#DC2626", bg: "#FEE2E2" },
           { title: "Ambulance", desc: "Basic / ALS / ICU", icon: "car", route: "/health/ambulance", color: "#DC2626", bg: "#FEE2E2" },

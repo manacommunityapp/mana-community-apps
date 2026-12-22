@@ -9,12 +9,36 @@ import type {
 } from '@/types/freshVendor';
 
 export interface ProductionBatchRequest {
-  recipeName: string;
-  batchCode: string;
-  inputQty: string;
-  outputQty: string;
+  productId?: string;
+  productName?: string;
+  batchNumber?: string;
+  batchQuantity?: number;
+  storageTempCelsius?: number;
+  notes?: string;
+  // Legacy UI fields kept optional until all callers migrate
+  recipeName?: string;
+  batchCode?: string;
+  inputQty?: string;
+  outputQty?: string;
   yieldPct?: string;
   temp?: string;
+}
+
+export interface FreshProductionBatchDto {
+  id: number;
+  batchNumber: string;
+  productId: string;
+  productName: string;
+  vendorId: string;
+  vmsVendorId?: number | null;
+  productionDate: string;
+  batchQuantity: number;
+  storageTempCelsius?: number | null;
+  batchStatus: 'PLANNED' | 'IN_PRODUCTION' | 'QC_PENDING' | 'RELEASED' | 'REJECTED' | 'EXPIRED' | string;
+  expiryDateTime?: string;
+  releasedAt?: string | null;
+  releasedBy?: string | null;
+  notes?: string | null;
 }
 
 export interface BatchReleasePayload {
@@ -83,20 +107,33 @@ export const freshVendorService = {
     return res.data;
   },
 
-  getDailyManifest: async (vendorId: string | number, date?: string): Promise<any> => {
-    const dateParam = date ? `&date=${date}` : '';
-    const res = await apiClient.get(`/v1/vendor/production-manifest?vendorId=${vendorId}${dateParam}`);
+  getDailyManifest: async (vendorId?: string | number, date?: string): Promise<any> => {
+    const params = new URLSearchParams();
+    if (vendorId != null && String(vendorId).trim() !== '') params.set('vendorId', String(vendorId));
+    if (date) params.set('date', date);
+    const qs = params.toString();
+    const res = await apiClient.get(`/v1/vendor/production-manifest${qs ? `?${qs}` : ''}`);
     return res.data;
   },
 
   getProductionCapacity: async (vendorId?: string | number, date?: string): Promise<any> => {
-    const query = vendorId ? `?vendorId=${vendorId}` : '';
-    const res = await apiClient.get(`/v1/vendor/production-capacity${query}`);
+    const params = new URLSearchParams();
+    if (vendorId != null && String(vendorId).trim() !== '') params.set('vendorId', String(vendorId));
+    if (date) params.set('date', date);
+    const qs = params.toString();
+    const res = await apiClient.get(`/v1/vendor/production-capacity${qs ? `?${qs}` : ''}`);
     return res.data;
   },
 
-  createProductionBatch: async (data: ProductionBatchRequest): Promise<any> => {
-    const res = await apiClient.post('/v1/vendor/batches', data);
+  /** Today's production batches for the Fresh vendor(s) the signed-in user works for. */
+  getMyProductionBatches: async (date?: string): Promise<FreshProductionBatchDto[]> => {
+    const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+    const res = await apiClient.get<FreshProductionBatchDto[]>(`/v1/vendor/batches${qs}`);
+    return res.data ?? [];
+  },
+
+  createProductionBatch: async (data: ProductionBatchRequest): Promise<FreshProductionBatchDto> => {
+    const res = await apiClient.post<FreshProductionBatchDto>('/v1/vendor/batches', data);
     return res.data;
   },
 

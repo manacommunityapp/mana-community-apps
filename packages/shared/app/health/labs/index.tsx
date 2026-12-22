@@ -76,18 +76,20 @@ export default function LabsScreen() {
       </View>
 
       {/* Category Tabs */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
-        {LAB_CATEGORIES.map(cat => (
-          <TouchableOpacity
-            key={cat.id}
-            style={[styles.catChip, activeCategory === cat.id && styles.catChipActive]}
-            onPress={() => setActiveCategory(cat.id)}
-          >
-            <Ionicons name={cat.icon as any} size={13} color={activeCategory === cat.id ? "#FFFFFF" : "#6B7280"} />
-            <Text style={[styles.catChipText, activeCategory === cat.id && styles.catChipTextActive]}>{cat.label}</Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      {packages.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
+          {LAB_CATEGORIES.map(cat => (
+            <TouchableOpacity
+              key={cat.id}
+              style={[styles.catChip, activeCategory === cat.id && styles.catChipActive]}
+              onPress={() => setActiveCategory(cat.id)}
+            >
+              <Ionicons name={cat.icon as any} size={13} color={activeCategory === cat.id ? "#FFFFFF" : "#6B7280"} />
+              <Text style={[styles.catChipText, activeCategory === cat.id && styles.catChipTextActive]}>{cat.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         {loading ? (
@@ -96,6 +98,13 @@ export default function LabsScreen() {
           </View>
         ) : failed ? (
           <LoadFailed onRetry={loadPackages} message="Could not load lab packages." />
+        ) : packages.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="flask-outline" size={36} color="#9CA3AF" />
+            <Text style={[styles.emptyText, { marginTop: 10, fontWeight: "600", color: "#4B5563" }]}>
+              No lab partner is connected in your society yet.
+            </Text>
+          </View>
         ) : (
           <>
             <Text style={styles.sectionHeader}>

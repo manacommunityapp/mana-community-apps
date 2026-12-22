@@ -23,6 +23,7 @@ export default function VideoRoomScreen() {
   const [elapsed, setElapsed] = useState(0);
   const [rxId] = useState(generateRxId());
   const [rxGenerated, setRxGenerated] = useState(false);
+  const [hasLabPartners, setHasLabPartners] = useState(false);
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -31,6 +32,7 @@ export default function VideoRoomScreen() {
       const found = appts.find(a => a.id === appointmentId);
       if (found) setAppointment(found);
     });
+    healthService.getLabPackages().then(labs => setHasLabPartners(labs.length > 0)).catch(() => {});
 
     // Simulate connection
     const connectTimer = setTimeout(() => {
@@ -152,19 +154,21 @@ export default function VideoRoomScreen() {
               <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.postActionBtn}
-              onPress={() => router.push("/health/labs")}
-            >
-              <View style={styles.postActionIcon}>
-                <Ionicons name="flask" size={20} color="#D97706" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.postActionTitle}>Book Lab Tests</Text>
-                <Text style={styles.postActionSub}>If lab tests were recommended</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-            </TouchableOpacity>
+            {hasLabPartners && (
+              <TouchableOpacity
+                style={styles.postActionBtn}
+                onPress={() => router.push("/health/labs")}
+              >
+                <View style={styles.postActionIcon}>
+                  <Ionicons name="flask" size={20} color="#D97706" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.postActionTitle}>Book Lab Tests</Text>
+                  <Text style={styles.postActionSub}>If lab tests were recommended</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               style={styles.postActionBtn}
