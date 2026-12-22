@@ -42,3 +42,5 @@ jobs:
         run: npm run expo:check -w @mana/${{ matrix.app }}
       - if: ${{ always() && steps.install.outcome == 'success' }}
         run: npm run build:check -w @mana/${{ matrix.app }}
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run build:check:ios -w @mana/${{ matrix.app }}

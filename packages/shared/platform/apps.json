@@ -61,14 +61,6 @@
     "identifier": "com.manacommunity.field",
     "tagline": "Deliveries, rides and service jobs", "phase": "P1",
     "entry": "/auth/login", "home": "/home",
-    "roleHomes": {
-      "FIELD_DRIVER": "/mobility/driver",
-      "DRIVER": "/mobility/driver",
-      "FIELD_TECHNICIAN": "/home-services/provider-deck",
-      "TECHNICIAN": "/home-services/provider-deck",
-      "FIELD_DELIVERY": "/vendor/fresh/delivery-run",
-      "DELIVERY_STAFF": "/vendor/fresh/delivery-run"
-    },
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,

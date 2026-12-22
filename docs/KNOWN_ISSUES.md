@@ -25,11 +25,14 @@ reading the code; not reproduced on a device.
   operational staff for Fresh workflows).
 - **Partner:** procurement supplier screens stay in Community because they are
   limited to admins.
-- **Sign-up:** Partner, Sports and Education reuse resident registration. Gate,
-  Field and Health Pro disable public self-registration.
-- **Navigation:** Partner (non-Fresh tabs), Field, Sports, Education and Health
-  Pro top-level shells open on a menu, not the custom tab bars proposed in the
-  strategy.
+- **Sign-up:** Sports and Education share the app-aware registration screen
+  without flat/tower fields; Partner registers business accounts (`userType: VENDOR`);
+  Gate, Field and Health Pro disable public self-registration and show invite-only
+  guidance (`app/auth/register.tsx`, `app/auth/login.tsx`).
+- **Navigation:** Sports, Education and Health Pro top-level shells open on a menu
+  (`HubScreen`); Partner (`/home`: `Today · Orders · Catalog · Earnings · Team`,
+  plus `/vendor/tabs`) and Field (`/home`: `Duty · Jobs · Route · Proof · Earnings`)
+  now use custom 5-tab navigation shells (`apps/partner/app/home`, `apps/field/app/home`).
 
 ## Fixed
 
@@ -79,3 +82,4 @@ reading the code; not reproduced on a device.
 - **Internal & Web-first routes excluded:** diagnostic/test routes (`forensics`, `recovery`, `intercom-matrix`) and the 28 `Web first` admin/accounting/bulk-ops routes are excluded from public Consumer/Gate app builds (`apps.json`), and links in shared hubs are hidden via `currentAppOwns(...)`.
 - **Partner sub-role payout isolation & Settlements vendorId fix:** `evaluateVendorAccess` (`hooks/useVendorAccess.ts`) and `/api/v1/workforce/access/me` restrict `vendor/tabs/payments`, `vendor/settlements`, `vendor/analytics`, `vendor-finance/*`, and dashboard revenue KPIs to owners, managers, and accountants (`PACKING_STAFF` and `DELIVERY_STAFF` can access Fresh operations without seeing payouts). Removed the `'v1'` fallback in settlements and commerce analytics.
 - **Offline queue context eviction:** `requestQueue.evictStaleForContext` and `pruneNonGatePendingForUser` (`services/requestQueue.ts`, `hooks/useAuth.ts`, `services/backgroundSync.ts`) invalidate stale non-gate mutations on sign-out and fail/evict queued items if workspace, community, or role authorization changes mid-session.
+- **Partner & Field tab shells, app-aware sign-up, and iOS CI export:** Replaced `HubScreen` placeholders on `apps/partner/app/home` (`Today · Orders · Catalog · Earnings · Team`) and `apps/field/app/home` (`Duty · Jobs · Route · Proof · Earnings`), removed apartment/flat prompts for non-Community sign-up in `app/auth/register.tsx`, and added `build:check:ios` across all 7 app packages in `.github/workflows/validation.yml`.

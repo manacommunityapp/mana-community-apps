@@ -12,7 +12,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "expo:check": "expo install --check",
-    "build:check": "expo export --platform android --output-dir dist-ci"
+    "build:check": "expo export --platform android --output-dir dist-ci",
+    "build:check:ios": "expo export --platform ios --output-dir dist-ci-ios"
   },
   "dependencies": {
     "@mana/shared": "*",
