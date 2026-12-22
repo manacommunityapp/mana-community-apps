@@ -47,20 +47,38 @@ Screen counts are files under `packages/shared/app/<folder>/`, not counting `_la
 | Clubhouse counter | A device mode in Gate or Partner | Not built. `clubhouse` (1 screen) is resident-facing and ships only in Community. |
 | Lobby displays | A device mode in Gate or Partner | Not built. |
 | Super Admin (tenant set-up, permissions, accounting close, GST and Tally, platform monitoring) | The web app, `mana-community-app` | Community excludes `admin/roles`, `admin/assign-role`, `admin/audit-logs`, `admin/bulk-upload`, `admin/community-settings`, `admin/privacy`, `automation` and the `finance/accounting*`, `tally-*`, `statutory-tax` and `tds-challan` screens. |
-| Mana Buddy (AI), Emergency, Pay/Wallet | Shared features used across the apps | `ai-chat`, `emergency`, `healthguard` and `wallet` ship only in Community; `payments` ships in Community and Sports. |
+| Mana Buddy (AI), Emergency, Pay/Wallet | Shared features used across the apps | See [Shared features](#shared-features). |
 | Personal tools: `mkit` calculators, personal finance, trips, commute | Community | Community only. |
 
 Each device mode needs a locked-down tablet, not its own app. Gate tablets already
 work this way: an admin approves each tablet once in Community > Security > Gate
 tablets (see [GATE_PILOT.md](GATE_PILOT.md)).
 
+## Shared features
+
+| Feature | Ships in | Why |
+|---|---|---|
+| Personal SOS: `healthguard/sos`, `contacts`, `profile` | Community, Field, Partner, Sports, Education | It belongs to the person, not the flat: a countdown, then their own emergency contacts and nearby responders in their society, plus quick-call numbers. Each app has Emergency SOS, Emergency contacts and Medical profile tiles. |
+| Society SOS: `emergency` | Community | Alerts security for the resident's flat. |
+| HealthGuard hub, ambulance, wearables: `healthguard` | Community | Resident health services. Health Pro ships the responder side (`healthguard/responder`, `incidents`). |
+| Mana Buddy: `ai-chat` | Community | Its tools and suggestions are about the society: dues, amenities, visitor passes, bylaws. |
+| Wallet: `wallet` | Community | It is the society balance and links to Community's pay screens. |
+| Payments: `payments` | Community, Sports | Sports registration fees. |
+
+Gate doesn't get personal SOS: its tablets are shared devices, and guards are the
+ones responding.
+
+SOS alerts go only to responders in the caller's own society; someone with no
+society (a vendor, say) alerts their emergency contacts only. That needs
+mana-community-service#487 deployed.
+
 ## Gaps against this plan
 
-1. **Shared features are Community-only.** Field, Gate, Partner, Education and
-   Health Pro don't ship Mana Buddy, Emergency or Wallet. Decide which apps get
-   which before calling them shared.
-2. **No clubhouse-counter or lobby-display mode yet.** Both would follow the gate
+1. **No clubhouse-counter or lobby-display mode yet.** Both would follow the gate
    tablet pattern: a locked-down device approved by an admin.
 
-Closed: Field now ships the HR check-in (`hrm/punch`) with its own home tile and
-`expo-camera`.
+Closed:
+
+- Field now ships the HR check-in (`hrm/punch`) with its own home tile and
+  `expo-camera`.
+- Personal SOS now ships in Field, Partner, Sports and Education (see [Shared features](#shared-features)).
