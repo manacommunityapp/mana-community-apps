@@ -138,6 +138,7 @@ export default function AdminProfileScreen() {
           <MenuItem icon="people-outline" label="Member Management" onPress={() => router.push('/admin/members')} iconColor="#4F46E5" iconBg="#EEF2FF" />
           <MenuItem icon="construct-outline" label="Home service technicians" onPress={() => router.push('/admin-role/technicians')} iconColor="#EA580C" iconBg="#FFEDD5" />
           <MenuItem icon="medkit-outline" label="Doctors" onPress={() => router.push('/admin-role/doctors')} iconColor="#0D9488" iconBg="#CCFBF1" />
+          <MenuItem icon="bus-outline" label="School buses" onPress={() => router.push('/admin-role/school-buses' as any)} iconColor="#CA8A04" iconBg="#FEF9C3" />
           <MenuItem icon="flask-outline" label="Lab & Home-Care Partners" onPress={() => router.push('/admin-role/health-partners' as any)} iconColor="#0284C7" iconBg="#E0F2FE" />
           <MenuItem icon="megaphone-outline" label="Announcements" onPress={() => router.push('/admin/announcements')} iconColor="#D97706" iconBg="#FEF3C7" />
           <MenuItem icon="document-text-outline" label="Governance & Policies" onPress={() => router.push('/admin/privacy')} iconColor="#7C3AED" iconBg="#EDE9FE" />
