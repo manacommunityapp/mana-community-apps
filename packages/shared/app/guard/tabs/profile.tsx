@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { currentAppOwns } from '@/platform/currentApp';
 import { t } from '@/utils/i18n';
 import {
   View, Text, StyleSheet, TouchableOpacity,
@@ -393,6 +394,16 @@ export default function GuardProfileScreen() {
             iconColor={GUARD_COLORS.accent}
             iconBg={GUARD_COLORS.accentLight}
           />
+          {currentAppOwns('/device-mode') && (
+            <MenuItem
+              icon="tablet-landscape-outline"
+              label="Tablet mode"
+              sublabel="Use this tablet as the clubhouse counter"
+              onPress={() => router.push('/device-mode' as never)}
+              iconColor={GUARD_COLORS.accent}
+              iconBg={GUARD_COLORS.accentLight}
+            />
+          )}
           <MenuItem icon="lock-closed-outline"   label={t('guardProfile.changePassword')}   onPress={() => router.push('/settings/password')} />
           <MenuItem icon="settings-outline"      label={t('guardProfile.appSettings')}      onPress={() => router.push('/settings')} />
         </View>

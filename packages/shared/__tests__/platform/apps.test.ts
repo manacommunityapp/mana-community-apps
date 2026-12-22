@@ -120,6 +120,25 @@ describe('current app', () => {
     expect(gated).toEqual(['field', 'healthpro', 'workforce']);
   });
 
+  it('hosts the clubhouse counter and lobby display in Gate only', () => {
+    for (const route of ['device-mode', 'device-mode/counter', 'lobby-display']) {
+      expect([route, ownsRoute(registry.gate, route)]).toEqual([route, true]);
+      expect([route, ownsRoute(registry.community, route)]).toEqual([route, false]);
+      expect([route, ownsRoute(registry.manage, route)]).toEqual([route, false]);
+    }
+    expect(ownsRoute(registry.community, 'admin-role/devices')).toBe(true);
+    expect(ownsRoute(registry.manage, 'admin-role/devices')).toBe(true);
+  });
+
+  it('lets counter and display staff into Gate and sends them to tablet setup', () => {
+    expect(roleAllowed(['STAFF'], registry.gate)).toBe(true);
+    expect(roleAllowed(['FACILITY_MANAGER'], registry.gate)).toBe(true);
+    expect(roleAllowed(['RESIDENT'], registry.gate)).toBe(false);
+    expect(homeForRoles(['STAFF'], registry.gate)).toBe('/device-mode');
+    expect(homeForRoles(['ADMIN'], registry.gate)).toBe('/device-mode');
+    expect(homeForRoles(['GUARD'], registry.gate)).toBe('/guard/tabs/dashboard');
+  });
+
   it('sends vendors to the vendor portal and other partners to the hub', () => {
     expect(homeForRoles(['VENDOR'], registry.partner)).toBe('/vendor/tabs/dashboard');
     expect(homeForRoles(['RESIDENT'], registry.partner)).toBe('/home');

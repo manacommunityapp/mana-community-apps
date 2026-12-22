@@ -50,8 +50,8 @@ Screen counts are files under `packages/shared/app/<folder>/`, not counting `_la
 | Thing | Where it lives | Today |
 |---|---|---|
 | Gate kiosk | A device mode in Gate | `access/kiosk` ships in Gate and is excluded from Community. |
-| Clubhouse counter | A device mode in Gate or Partner | Not built. `clubhouse` (1 screen) is resident-facing and ships only in Community. |
-| Lobby displays | A device mode in Gate or Partner | Not built. |
+| Clubhouse counter | A device mode in Gate | `device-mode/counter`. See [Device modes](#device-modes). |
+| Lobby displays | A device mode in Gate | `lobby-display`. See [Device modes](#device-modes). |
 | Super Admin (tenant set-up, permissions, accounting close, GST and Tally, platform monitoring) | The web app, `mana-community-app` | Community excludes `admin/roles`, `admin/assign-role`, `admin/audit-logs`, `admin/bulk-upload`, `admin/community-settings`, `admin/privacy`, `automation` and the `finance/accounting*`, `tally-*`, `statutory-tax` and `tds-challan` screens. |
 | Mana Buddy (AI), Emergency, Pay/Wallet | Shared features used across the apps | See [Shared features](#shared-features). |
 | Personal tools: `mkit` calculators, personal finance, trips, commute | Community | Community only. |
@@ -59,6 +59,39 @@ Screen counts are files under `packages/shared/app/<folder>/`, not counting `_la
 Each device mode needs a locked-down tablet, not its own app. Gate tablets already
 work this way: an admin approves each tablet once in Community > Security > Gate
 tablets (see [GATE_PILOT.md](GATE_PILOT.md)).
+
+## Device modes
+
+Mana Gate can also run as the clubhouse counter or a lobby display. Guards still land on
+the gate dashboard; society admins, facility managers and staff who sign in to Gate land
+on **Set up this tablet** (`/device-mode`), and guards reach it from Profile > Tablet mode.
+
+| Mode | Who sets it up | What it does | How it signs in |
+|---|---|---|---|
+| Clubhouse counter (`device-mode/counter`) | Admins, facility managers, bookings admins, managers, staff, guards | Today's clubhouse bookings, check-in and check-out by booking code or QR, and guest-pass scans | Whoever is on duty signs in with their own account, as at the gate. What they can do still depends on their role: checking bookings in needs Manage Resources or Manage Gate (admins, facility and bookings admins, guards); staff can scan guest passes. |
+| Lobby display (`lobby-display`) | Admins, estate and facility managers, secretary, president, managers | Society-wide notices (published, for everyone, not one tower or group) and upcoming events, with a clock. Keeps the screen on, pages through notices every 12 seconds and refreshes every minute | Signed out. It proves itself with a secret it got at registration (`X-Device-Id`, `X-Device-Secret`), so an unattended tablet never holds a staff session |
+
+**Setting one up**
+
+1. Sign in to Mana Gate on the tablet, open Set up this tablet, choose the mode and name it
+   (for example, "Tower A lobby"). The tablet shows a six-character code.
+2. An admin opens Community or Manage > Security > Clubhouse and lobby tablets, checks the
+   code and taps Approve.
+3. A lobby display: tap **Sign out and start the display**. It shows content as soon as it
+   is approved. To stop it, hold the top bar for three seconds.
+
+Re-registering a tablet gives it a new secret and needs approval again, so knowing a
+device id is not enough to take over an approved display. Blocking a tablet takes effect
+at its next check: within a minute for a display, a few minutes for a counter.
+
+The server side is `CommunityDeviceController` (`/api/v1/devices`, migration V734) in
+mana-community-service. The counter uses the existing booking-gate and clubhouse
+turnstile endpoints.
+
+**Not done:** charging a flat's clubhouse tab from the counter. The POS endpoint takes a
+flat id that nothing else in the app provides (the server never sets a user's `flatId`), so
+the counter and residents would disagree about which flat is which. Pin the tablet to the
+app with Android screen pinning or a kiosk launcher; the app doesn't lock the device itself.
 
 ## Shared features
 
@@ -80,11 +113,11 @@ mana-community-service#487 deployed.
 
 ## Gaps against this plan
 
-1. **No clubhouse-counter or lobby-display mode yet.** Both would follow the gate
-   tablet pattern: a locked-down device approved by an admin.
+None open.
 
 Closed:
 
 - Field now ships the HR check-in (`hrm/punch`) with its own home tile and
   `expo-camera`.
 - Personal SOS now ships in Field, Partner, Sports and Education (see [Shared features](#shared-features)).
+- Clubhouse counter and lobby display device modes in Gate (see [Device modes](#device-modes)).
