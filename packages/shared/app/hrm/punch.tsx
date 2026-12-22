@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -26,6 +27,7 @@ export default function FieldSelfiePunchScreen() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [locationStatus, setLocationStatus] = useState<'CHECKING' | 'READY' | 'UNAVAILABLE'>('CHECKING');
   const [coords, setCoords] = useState<{ lat: number; lng: number; accuracy: number | null } | null>(null);
+  const faceCheck = useQuery({ queryKey: ['hrm', 'face-check'], queryFn: hrmService.getFaceCheckStatus });
   const [punchType, setPunchType] = useState<'CLOCK_IN' | 'CLOCK_OUT'>('CLOCK_IN');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [punchSuccess, setPunchSuccess] = useState<{ type: string; time: string } | null>(null);
@@ -115,6 +117,12 @@ export default function FieldSelfiePunchScreen() {
       />
 
       <ScrollView contentContainerStyle={s.content}>
+        {faceCheck.data?.faceCheckOn && !faceCheck.data.faceRegistered && (
+          <TouchableOpacity style={s.faceBanner} onPress={() => router.push('/hrm/face-setup' as any)}>
+            <Ionicons name="person-circle-outline" size={22} color="#B45309" />
+            <Text style={s.faceBannerText}>Register your face so your check-in selfie can be confirmed. Tap to set up.</Text>
+          </TouchableOpacity>
+        )}
         {/* Location Status Card */}
         <TouchableOpacity style={s.geofenceCard} onPress={initPermissionsAndLocation}>
           <View style={s.geofenceIconGroup}>
@@ -214,6 +222,8 @@ export default function FieldSelfiePunchScreen() {
 }
 
 const s = StyleSheet.create({
+  faceBanner: { flexDirection: 'row', gap: 8, alignItems: 'center', padding: 12, borderRadius: 12, backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#FCD34D' },
+  faceBannerText: { flex: 1, color: '#78350F', fontSize: 13 },
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   content: { padding: 16 },
   geofenceCard: {

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  FlatList, RefreshControl,
+  FlatList, RefreshControl, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import { COLORS, SHADOWS, RADIUS } from '@/constants/config';
 import { EVENT_ADMIN_COLORS } from '@/constants/eventAdminTheme';
 import { eventAdminService, type EventSummary } from '@/services/eventAdminService';
 import { LoadFailed } from '@/components/common/LoadFailed';
+import { sharePdf } from '@/utils/sharePdf';
 
 type IoniconsName = keyof typeof Ionicons.glyphMap;
 
@@ -59,6 +60,25 @@ export default function EventsListScreen() {
     OTHER: 'ellipsis-horizontal',
   };
 
+  const [printing, setPrinting] = useState<number | null>(null);
+
+  const printBadges = async (item: EventSummary) => {
+    setPrinting(Number(item.id));
+    try {
+      const pdf = await eventAdminService.badgesPdf(Number(item.id));
+      await sharePdf(pdf, `badges-${item.id}.pdf`, `Badges: ${item.title}`);
+    } catch (err: any) {
+      let msg = err?.message || 'Please try again.';
+      const data = err?.response?.data;
+      if (data instanceof ArrayBuffer) {
+        try { msg = JSON.parse(new TextDecoder().decode(data))?.message || msg; } catch { /* keep generic */ }
+      }
+      Alert.alert('Badges not ready', msg);
+    } finally {
+      setPrinting(null);
+    }
+  };
+
   const renderItem = ({ item }: { item: EventSummary }) => {
     const meta = statusMeta[item.status] || statusMeta.DRAFT;
     const icon = typeIcons[item.type] || 'calendar-outline';
@@ -104,6 +124,16 @@ export default function EventsListScreen() {
             <Ionicons name={item.priceType === 'PAID' ? 'cash-outline' : 'gift-outline'} size={10} color={item.priceType === 'PAID' ? '#D97706' : '#059669'} />
             <Text style={[s.priceText, { color: item.priceType === 'PAID' ? '#D97706' : '#059669' }]}>{item.priceType}</Text>
           </View>
+          <TouchableOpacity
+            style={s.badgeBtn}
+            disabled={printing === Number(item.id)}
+            onPress={() => printBadges(item)}
+            accessibilityLabel={`Print name badges for ${item.title}`}
+          >
+            {printing === Number(item.id)
+              ? <ActivityIndicator size="small" color={EVENT_ADMIN_COLORS.accent} />
+              : <><Ionicons name="id-card-outline" size={14} color={EVENT_ADMIN_COLORS.accent} /><Text style={[s.priceText, { color: EVENT_ADMIN_COLORS.accent }]}>Badges</Text></>}
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -161,6 +191,7 @@ function formatDate(dateStr: string): string {
 }
 
 const s = StyleSheet.create({
+  badgeBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: EVENT_ADMIN_COLORS.accentLight },
   container: { flex: 1, backgroundColor: COLORS.background },
   header: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   headerTitle: { fontSize: 22, fontWeight: '800', color: COLORS.text, letterSpacing: -0.3 },
@@ -201,7 +232,7 @@ const s = StyleSheet.create({
   progressLabel: { fontSize: 11, fontWeight: '600', color: COLORS.textMuted, width: 110 },
   progressBar: { flex: 1, height: 6, backgroundColor: COLORS.surfaceAlt, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: 6, backgroundColor: EVENT_ADMIN_COLORS.accent, borderRadius: 3 },
-  cardFooter: { flexDirection: 'row' },
+  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   priceBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 3,
     borderRadius: RADIUS.xs, paddingHorizontal: 8, paddingVertical: 3,

@@ -49,6 +49,45 @@ function computeJunkFoodScore(items: MealItemDto[], text?: string): number {
   return maxScore;
 }
 
+/** Today's date on the phone (YYYY-MM-DD), so "today" matches the member's day, not the server's. */
+export function localDate(d: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const num = (v: unknown, fallback = 0): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+};
+
+export function toDailySummary(raw: any, goals?: Partial<NutritionGoalDto>): DailyNutritionSummary {
+  return {
+    date: String(raw.date ?? localDate()),
+    totalCalories: num(raw.totalCalories),
+    totalProtein: num(raw.totalProtein),
+    totalCarbs: num(raw.totalCarbs),
+    totalFat: num(raw.totalFat),
+    totalFiber: num(raw.totalFiber),
+    waterIntakeMl: num(raw.totalWaterMl ?? raw.waterIntakeMl),
+    mealsLogged: num(raw.mealCount ?? raw.mealsLogged),
+    calorieTarget: num(raw.calorieTarget, num(goals?.calorieTarget, 2000)) || 2000,
+    proteinTarget: num(goals?.proteinTarget, 60),
+    carbsTarget: num(goals?.carbsTarget, 250),
+    fatTarget: num(goals?.fatTarget, 65),
+    waterTarget: num(raw.waterTargetMl, num(goals?.waterTarget, 2500)) || 2500,
+  };
+}
+
+export function toWaterLog(raw: any): WaterLogDto {
+  const at = raw.loggedAt ?? (raw.logDate ? `${raw.logDate}T${String(raw.logTime ?? "00:00:00").slice(0, 8)}` : "");
+  return {
+    id: String(raw.id ?? ""),
+    memberId: String(raw.memberId ?? raw.userId ?? ""),
+    amountMl: num(raw.amountMl),
+    loggedAt: at,
+  };
+}
+
 export const wellnessService = {
   async getProfile(): Promise<WellnessProfileDto> {
     const res = await api.get<WellnessProfileDto>("/wellness/profile");
@@ -65,9 +104,13 @@ export const wellnessService = {
     return res.data;
   },
 
+  /** The server's daily summary uses its own field names; protein/carb/fat targets come from goals. */
   async getDailySummary(date?: string): Promise<DailyNutritionSummary> {
-    const res = await api.get<DailyNutritionSummary>("/wellness/summary/daily", { params: { date } });
-    return res.data;
+    const [res, goals] = await Promise.all([
+      api.get<any>("/wellness/summary", { params: { date } }),
+      api.get<NutritionGoalDto>("/wellness/goals").then((r) => r.data).catch(() => undefined),
+    ]);
+    return toDailySummary(res.data ?? {}, goals);
   },
 
   async getWeeklyTrend(): Promise<WeeklyTrend> {
@@ -101,13 +144,13 @@ export const wellnessService = {
   },
 
   async logWater(amountMl: number): Promise<WaterLogDto> {
-    const res = await api.post<WaterLogDto>("/nutrition/water", { amountMl });
-    return res.data;
+    const res = await api.post<any>("/wellness/water", { amountMl, logDate: localDate() });
+    return toWaterLog(res.data ?? {});
   },
 
   async getWaterLogs(date?: string): Promise<WaterLogDto[]> {
-    const res = await api.get<WaterLogDto[]>("/nutrition/water", { params: { date } });
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any[]>("/wellness/water", { params: { date: date ?? localDate() } });
+    return Array.isArray(res.data) ? res.data.map(toWaterLog) : [];
   },
 
   async getChallenges(): Promise<WellnessChallengeDto[]> {

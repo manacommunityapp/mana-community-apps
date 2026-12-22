@@ -73,7 +73,7 @@
     "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
     "workforceGate": true,
-    "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/shifts", "hrm/profile", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
+    "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/face-setup", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/shifts", "hrm/profile", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
@@ -187,6 +187,7 @@
       { "title": "Expenses", "subtitle": "Claims and reimbursements", "icon": "receipt-outline", "route": "/hrm/expenses" },
       { "title": "Tasks", "subtitle": "Work assigned to you", "icon": "list-outline", "route": "/hrm/tasks" },
       { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile" },
+      { "title": "Work zone", "subtitle": "Where staff can check in from", "icon": "locate-outline", "route": "/hrm/work-zone", "roles": ["ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
       { "title": "HR dashboard", "subtitle": "Headcount, attendance and alerts", "icon": "grid-outline", "route": "/hrm", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
       { "title": "Approvals", "subtitle": "Leave, expenses and timesheets to approve", "icon": "checkmark-done-outline", "route": "/hrm/approvals", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
       { "title": "Analytics", "subtitle": "Attrition, overtime and cost trends", "icon": "bar-chart-outline", "route": "/hrm/analytics", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },

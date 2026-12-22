@@ -75,6 +75,17 @@ interface HrOrganizationSummary {
 
 export const hrmService = {
   // Organizations - bootstrap to get orgId
+  /** Whether selfies are face-matched, whether my face is registered, and whether a work zone is set. */
+  getFaceCheckStatus: () =>
+    api.get<{ faceCheckOn: boolean; faceRegistered: boolean; workZoneSet: boolean }>(`${BASE}/attendance/face-check`).then(r => r.data),
+
+  /** The society's punch-in circle (centre and radius); empty when none is set. */
+  getWorkZone: () =>
+    api.get<{ latitude: number | null; longitude: number | null; radiusMeters: number | null }>(`${BASE}/attendance/zone`).then(r => r.data),
+
+  setWorkZone: (zone: { latitude: number; longitude: number; radiusMeters: number }) =>
+    api.put<{ latitude: number | null; longitude: number | null; radiusMeters: number | null }>(`${BASE}/attendance/zone`, zone).then(r => r.data),
+
   getMyOrganizations: () =>
     api.get<HrOrganizationSummary[]>(`${BASE}/organizations`).then(r => r.data),
 
