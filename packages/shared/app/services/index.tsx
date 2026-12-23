@@ -481,6 +481,35 @@ export default function ServicesScreen({ isTab = false }: { isTab?: boolean }) {
                 <Ionicons name="chevron-forward" size={16} color="#3B82F6" />
               </TouchableOpacity>
 
+              {/* Interiors marketplace quick-link */}
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 12,
+                  backgroundColor: '#F5F3FF', borderRadius: RADIUS.lg,
+                  padding: 12, marginBottom: 14,
+                  borderWidth: 1, borderColor: '#DDD6FE', ...SHADOWS.sm,
+                }}
+                onPress={() => router.push('/interiors')}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+              >
+                <View style={{
+                  width: 44, height: 44, borderRadius: 12,
+                  backgroundColor: '#EDE9FE', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <Text style={{ fontSize: 22 }}>🛋️</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#4C1D95', letterSpacing: -0.2 }}>
+                    Interiors & Renovation
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#7C3AED', marginTop: 2 }}>
+                    Verified designers · Quotes · Milestone payments
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color="#7C3AED" />
+              </TouchableOpacity>
+
               {/* Category Icon Grid */}
               <View style={s.catSection}>
                 <View style={s.sectionHeaderRow}>
