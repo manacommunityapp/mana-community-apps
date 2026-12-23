@@ -209,6 +209,30 @@ export function resolveRoute(data: Record<string, unknown>): string | null {
     case 'HEALTH_APPOINTMENT':
       return data.appointmentId ? `/health/appointments/${data.appointmentId}` : '/health';
 
+    // HR (Workforce and Field apps). Each type opens a fixed HR screen; the server sends no route.
+    case 'HR_LEAVE_REQUEST':
+      return '/hrm/approvals';
+    case 'HR_LEAVE_DECISION':
+      return '/hrm/leaves';
+    case 'HR_SHIFT_ASSIGNED':
+    case 'HR_SWAP_REQUEST':
+    case 'HR_SWAP_DECISION':
+      return '/hrm/shifts';
+    case 'HR_SWAP_APPROVAL':
+    case 'HR_EXPENSE_SUBMITTED':
+      return '/hrm';
+    case 'HR_PAYSLIP':
+      return '/hrm/payslips';
+    case 'HR_EXPENSE_DECISION':
+    case 'HR_TRAVEL_DECISION':
+      return '/hrm/expenses';
+    case 'HR_MISSED_CHECK_IN':
+      return '/hrm/punch';
+    case 'HR_DOCUMENT_EXPIRY':
+      return '/hrm/profile';
+    case 'HR_DOCUMENT_EXPIRY_REVIEW':
+      return '/hrm/compliance-alerts';
+
     // Helpdesk
     case 'TICKET_UPDATE':
     case 'TICKET_ASSIGNED':
