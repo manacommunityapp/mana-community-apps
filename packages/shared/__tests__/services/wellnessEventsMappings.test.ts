@@ -62,3 +62,12 @@ describe('wellness, attendance and event calls match the server', () => {
     expect(put).toHaveBeenCalledWith('/v1/hr/attendance/zone', { latitude: 17.4, longitude: 78.4, radiusMeters: 100 });
   });
 });
+
+describe('split bill', () => {
+  it('equal shares add up to the total exactly', () => {
+    const { equalShares } = require('@/services/splitBillService');
+    const shares: number[] = equalShares(100, 3);
+    expect(shares).toEqual([33.34, 33.33, 33.33]);
+    expect(Math.round(shares.reduce((a, b) => a + b, 0) * 100)).toBe(10000);
+  });
+});

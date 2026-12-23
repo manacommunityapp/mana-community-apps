@@ -8,6 +8,7 @@ import {
   TextInput,
   Alert,
   Linking,
+  Share,
   Modal,
   ActivityIndicator,
   RefreshControl,
@@ -19,7 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StitchBackground } from '@/components/common/StitchBackground';
 import { LoadFailed } from '@/components/common/LoadFailed';
 import { useAuth } from '@/hooks/useAuth';
-import { splitBillService, type SplitBill, type SplitType } from '@/services/splitBillService';
+import { splitBillService, equalShares, type SplitBill, type SplitType } from '@/services/splitBillService';
 
 const TOKENS = {
   bg: '#FAF8FF',
@@ -46,6 +47,7 @@ export default function SplitBillScreen() {
   const [totalAmount, setTotalAmount] = useState('');
   const [category, setCategory] = useState<SplitBill['category']>('UTILITY');
   const [participantNames, setParticipantNames] = useState('');
+  const [payeeVpa, setPayeeVpa] = useState('');
 
   const {
     data: splits = [],
@@ -83,8 +85,26 @@ export default function SplitBillScreen() {
       }
     },
     onError: (err: any) =>
-      Alert.alert('Settlement Failed', err?.message || 'Payment initiation failed. Please try again.'),
+      Alert.alert('Payment link not available', err?.response?.data?.message || err?.message || 'Please try again.'),
   });
+
+  const receivedMutation = useMutation({
+    mutationFn: ({ splitId, memberId }: { splitId: string; memberId: string }) =>
+      splitBillService.markReceived(splitId, memberId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['split-bills'] }),
+    onError: (err: any) => Alert.alert('Not updated', err?.response?.data?.message || err?.message || 'Please try again.'),
+  });
+
+  const shareLink = async (split: SplitBill, memberId: string, memberName: string) => {
+    try {
+      const link = await splitBillService.settle(split.id, memberId, 0, split.created_by_name);
+      await Share.share({
+        message: `${memberName}, your share for "${split.title}" is ₹${link.amount.toLocaleString('en-IN')}. Pay ${split.created_by_name} by UPI: ${link.upi_intent_url}`,
+      });
+    } catch (err: any) {
+      Alert.alert('Link not made', err?.response?.data?.message || err?.message || 'Please try again.');
+    }
+  };
 
   const createMutation = useMutation({
     mutationFn: (payload: Parameters<typeof splitBillService.createSplit>[0]) =>
@@ -96,10 +116,11 @@ export default function SplitBillScreen() {
       setDescription('');
       setTotalAmount('');
       setParticipantNames('');
-      Alert.alert('Split Created', 'Expense has been shared with all listed flatmates.');
+      setPayeeVpa('');
+      Alert.alert('Split created', 'Mark each share received as people pay you, or share their UPI payment link.');
     },
     onError: (err: any) =>
-      Alert.alert('Create Split Failed', err?.message || 'Unable to save expense split.'),
+      Alert.alert('Split not created', err?.response?.data?.message || err?.message || 'Unable to save expense split.'),
   });
 
   const summary = useMemo(() => {
@@ -136,7 +157,11 @@ export default function SplitBillScreen() {
       })),
     ];
 
-    const share = Math.round((amount / participants.length) * 100) / 100;
+    if (participants.length < 2) {
+      Alert.alert('Add people', 'Enter at least one other person to split with.');
+      return;
+    }
+    const shares = equalShares(amount, participants.length);
     const splitType: SplitType = 'EQUAL';
 
     createMutation.mutate({
@@ -145,10 +170,11 @@ export default function SplitBillScreen() {
       total_amount: amount,
       split_type: splitType,
       category,
-      members: participants.map((p) => ({
+      members: participants.map((p, i) => ({
         ...p,
-        share_amount: share,
+        share_amount: shares[i],
       })),
+      payee_vpa: payeeVpa.trim() || undefined,
     });
   };
 
@@ -252,7 +278,27 @@ export default function SplitBillScreen() {
                           Share: ₹{member.share_amount.toLocaleString('en-IN')} · {member.status}
                         </Text>
                       </View>
-                      {member.status === 'PENDING' && (
+                      {member.status === 'PENDING' && split.is_creator && (
+                        <View style={{ flexDirection: 'row', gap: 6 }}>
+                          {split.has_upi && (
+                            <TouchableOpacity
+                              style={styles.settleBtn}
+                              onPress={() => shareLink(split, member.user_id, member.name)}
+                              accessibilityLabel={`Share a UPI payment link with ${member.name}`}
+                            >
+                              <Ionicons name="share-outline" size={14} color={TOKENS.primary} />
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity
+                            style={styles.settleBtn}
+                            disabled={receivedMutation.isPending}
+                            onPress={() => receivedMutation.mutate({ splitId: split.id, memberId: member.user_id })}
+                          >
+                            <Text style={styles.settleBtnText}>Received</Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                      {member.status === 'PENDING' && !split.is_creator && member.is_you && split.has_upi && (
                         <TouchableOpacity
                           style={styles.settleBtn}
                           disabled={settleMutation.isPending}
@@ -265,7 +311,7 @@ export default function SplitBillScreen() {
                             })
                           }
                         >
-                          <Text style={styles.settleBtnText}>Settle UPI</Text>
+                          <Text style={styles.settleBtnText}>Pay by UPI</Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -328,6 +374,17 @@ export default function SplitBillScreen() {
                 value={participantNames}
                 onChangeText={setParticipantNames}
                 placeholder="e.g. Ananya, Vikram"
+                placeholderTextColor={TOKENS.textMuted}
+              />
+
+              <Text style={styles.inputLabel}>Your UPI ID (optional, for payment links)</Text>
+              <TextInput
+                style={styles.input}
+                value={payeeVpa}
+                onChangeText={setPayeeVpa}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder="e.g. name@okbank"
                 placeholderTextColor={TOKENS.textMuted}
               />
 
