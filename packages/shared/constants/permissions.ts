@@ -258,6 +258,7 @@ export const OPS_ATTENDANCE_ROLES = new Set<UserRole>([...ADMIN_PORTAL_ROLES, ..
 export const HRM_MANAGEMENT_ROUTES = new Set([
   'index', 'approvals', 'compliance', 'compliance-alerts',
   'analytics', 'pool', 'jobs', 'integrations', 'forecasting',
+  'contractors', 'contractor-agency',
 ]);
 
 export const SPORTS_ADMIN_PORTAL_ROLES = new Set<UserRole>([
