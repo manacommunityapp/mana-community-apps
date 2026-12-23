@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { subscriptionSkipText } from '@/utils/freshNotices';
 import { COLORS, SHADOWS } from '@/constants/config';
 import { freshVendorService } from '@/services/freshVendorService';
 
@@ -986,6 +987,14 @@ export default function ManaFreshScreen() {
                     <Text style={styles.orderItemsCount}>
                       ₹{Number(sub.dailyTotalAmount || 0).toFixed(2)} / delivery · {sub.items?.length || 0} item(s)
                     </Text>
+                    {sub.lastSkippedOn && sub.status === 'ACTIVE' && (
+                      <View style={styles.skipNotice}>
+                        <Ionicons name="alert-circle-outline" size={16} color="#B45309" />
+                        <Text style={styles.skipNoticeText}>
+                          {subscriptionSkipText(sub.lastSkippedOn, sub.lastSkipReason)}
+                        </Text>
+                      </View>
+                    )}
                     <View style={{ flexDirection: 'row', gap: 12, marginTop: 10 }}>
                       {sub.status === 'ACTIVE' && (
                         <TouchableOpacity
@@ -1030,6 +1039,17 @@ export default function ManaFreshScreen() {
 }
 
 const styles = StyleSheet.create({
+  skipNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 8,
+  },
+  skipNoticeText: { flex: 1, color: '#92400E', fontSize: 12, lineHeight: 17 },
+
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   header: {
     flexDirection: 'row',
