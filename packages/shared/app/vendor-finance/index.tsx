@@ -146,6 +146,13 @@ export default function VendorKhataHome() {
           <Text style={s.headerSub}>Vendor Ledger & Credit Accounts</Text>
         </View>
         <TouchableOpacity
+          style={[s.headerIconBtn, { marginRight: 8 }]}
+          onPress={() => router.push('/vendor-finance/gst' as any)}
+          accessibilityLabel="GST invoices"
+        >
+          <Ionicons name="receipt-outline" size={18} color={THEME.brandDark} />
+        </TouchableOpacity>
+        <TouchableOpacity
           style={s.headerIconBtn}
           onPress={() => router.push('/vendor-finance/reports' as any)}
         >

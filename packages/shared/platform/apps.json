@@ -58,6 +58,7 @@
       { "title": "Jewellery store", "subtitle": "Catalogue and appointments", "icon": "diamond-outline", "route": "/jewellery/merchant" },
       { "title": "Vehicle care", "subtitle": "Wash and service bookings", "icon": "car-sport-outline", "route": "/vehicle-care/vendor" },
       { "title": "Experiences and events", "subtitle": "Host workshops and events, see bookings", "icon": "ticket-outline", "route": "/experiences/organizer" },
+      { "title": "GST invoices", "subtitle": "Bill customers with GST, share the PDF, see what to file", "icon": "receipt-outline", "route": "/vendor-finance/gst" },
       { "title": "Society procurement", "subtitle": "Requests for quotes and purchase orders", "icon": "document-text-outline", "route": "/vendor/procurement" },
       { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
       { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
