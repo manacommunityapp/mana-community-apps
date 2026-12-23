@@ -489,6 +489,25 @@ export interface Payslip {
   totalDeductions: number;
   netSalary: number;
   isPublished: boolean;
+  reimbursementsPaid?: number;
+  taxRegime?: TaxRegime;
+  projectedAnnualTaxable?: number | null;
+  projectedAnnualTax?: number | null;
+  /** MANUAL (typed in the salary structure), COMPUTED (from tax slabs) or NONE. */
+  tdsBasis?: 'MANUAL' | 'COMPUTED' | 'NONE';
+}
+
+// ── Tax declaration ──
+export type TaxRegime = 'NEW' | 'OLD';
+
+export interface TaxDeclaration {
+  financialYear: string;
+  taxRegime: TaxRegime;
+  section80c?: number | null;
+  section80d?: number | null;
+  hraExemption?: number | null;
+  homeLoanInterest?: number | null;
+  otherDeductions?: number | null;
 }
 
 // ── Expenses ──
