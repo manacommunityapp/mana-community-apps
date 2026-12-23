@@ -184,6 +184,7 @@
       { "title": "My shifts", "subtitle": "Weekly schedule and shift swaps", "icon": "repeat-outline", "route": "/hrm/shifts" },
       { "title": "Timesheets", "subtitle": "Hours worked on each task", "icon": "time-outline", "route": "/hrm/timesheets" },
       { "title": "Payslips", "subtitle": "Salary slips and deductions", "icon": "document-text-outline", "route": "/hrm/payslips" },
+      { "title": "Tax declaration", "subtitle": "Tax regime and deductions for TDS", "icon": "calculator-outline", "route": "/hrm/tax-declaration" },
       { "title": "Expenses", "subtitle": "Claims and reimbursements", "icon": "receipt-outline", "route": "/hrm/expenses" },
       { "title": "Tasks", "subtitle": "Work assigned to you", "icon": "list-outline", "route": "/hrm/tasks" },
       { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile" },

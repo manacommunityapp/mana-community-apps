@@ -48,4 +48,19 @@ describe('HRM mobile service routes & selfie punch parity', () => {
       selfieMediaId: 'media-selfie-1',
     });
   });
+  it('routes payslip PDFs and tax declarations to the payroll endpoints', async () => {
+    const getMock = api.get as jest.Mock;
+    const putMock = api.put as jest.Mock;
+    getMock.mockResolvedValue({ data: new ArrayBuffer(4) });
+    putMock.mockResolvedValue({ data: {} });
+
+    await hrmService.downloadPayslipPdf(10, 900);
+    expect(getMock).toHaveBeenCalledWith('/v1/hr/payroll/payslips/900/pdf?orgId=10', { responseType: 'arraybuffer' });
+
+    await hrmService.getMyTaxDeclaration(10, '2026-27');
+    expect(getMock).toHaveBeenCalledWith('/v1/hr/payroll/my-tax-declaration?orgId=10&financialYear=2026-27');
+
+    await hrmService.saveMyTaxDeclaration(10, { taxRegime: 'OLD', section80c: 150000 });
+    expect(putMock).toHaveBeenCalledWith('/v1/hr/payroll/my-tax-declaration?orgId=10', { taxRegime: 'OLD', section80c: 150000 });
+  });
 });
