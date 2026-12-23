@@ -42,7 +42,7 @@ function BookingCard({
 
   const canCancel =
     (booking.status === 'PENDING' || booking.status === 'CONFIRMED') &&
-    new Date(booking.bazaarDate) > new Date();
+    endOfDay(booking.bazaarDate) > new Date();
 
   const displayDate = (() => {
     try {
@@ -121,6 +121,11 @@ function BookingCard({
 
 type Section = { title: string; data: BazaarBooking[] };
 
+/** A bazaar on a date counts as upcoming until the end of that day, on the phone's clock. */
+function endOfDay(date: string): Date {
+  return date ? new Date(`${date.slice(0, 10)}T23:59:59`) : new Date(NaN);
+}
+
 export default function MyBookingsScreen() {
   const router = useRouter();
   const qc     = useQueryClient();
@@ -134,13 +139,19 @@ export default function MyBookingsScreen() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: (bookingId: string) => bazaarService.cancelBooking(bookingId),
-    onMutate: (id) => setCancellingId(id),
+    // A confirmed booking with a fee was paid, so cancelling it starts a refund.
+    mutationFn: (b: BazaarBooking) => bazaarService.cancelBooking(b.id).then(() => b.status === 'CONFIRMED' && b.price > 0),
+    onMutate: (b) => setCancellingId(b.id),
     onSettled: () => setCancellingId(null),
-    onSuccess: () => {
+    onSuccess: (refunded) => {
       qc.invalidateQueries({ queryKey: ['bazaar-my-bookings'] });
       qc.invalidateQueries({ queryKey: ['bazaar-events'] });
-      Alert.alert('Booking Cancelled', 'Your stall booking has been cancelled. A refund will be processed if applicable.');
+      Alert.alert(
+        'Booking cancelled',
+        refunded
+          ? 'Your stall fee is being refunded to the way you paid. Banks usually take 5 to 7 working days.'
+          : 'Your stall booking has been cancelled.',
+      );
     },
     onError: (err: any) => {
       Alert.alert('Cancel Failed', err?.message || 'Could not cancel booking. Please try again.');
@@ -150,13 +161,13 @@ export default function MyBookingsScreen() {
   const handleCancel = (booking: BazaarBooking) => {
     Alert.alert(
       'Cancel Booking',
-      `Cancel stall ${booking.stallNumber} at ${booking.bazaarTitle}?`,
+      `Cancel stall ${booking.stallNumber} at ${booking.bazaarTitle}? A paid stall is refunded in full if you cancel at least 24 hours before the bazaar.`,
       [
         { text: 'Keep Booking', style: 'cancel' },
         {
           text: 'Cancel Booking',
           style: 'destructive',
-          onPress: () => cancelMutation.mutate(booking.id),
+          onPress: () => cancelMutation.mutate(booking),
         },
       ],
     );
@@ -171,10 +182,10 @@ export default function MyBookingsScreen() {
   const sections: Section[] = (() => {
     const now = new Date();
     const upcoming = bookings.filter(
-      b => new Date(b.bazaarDate) >= now && b.status !== 'CANCELLED',
+      b => endOfDay(b.bazaarDate) >= now && b.status !== 'CANCELLED',
     );
     const past = bookings.filter(
-      b => new Date(b.bazaarDate) < now || b.status === 'CANCELLED',
+      b => endOfDay(b.bazaarDate) < now || b.status === 'CANCELLED',
     );
     const result: Section[] = [];
     if (upcoming.length) result.push({ title: 'Upcoming', data: upcoming });

@@ -71,6 +71,9 @@ describe('app calls match the server', () => {
     }));
     expect(booking).toMatchObject({ status: 'PENDING', price: 1500 });
     expect(toBazaarStall({ id: 1, status: 'HELD', size: 'large' })).toMatchObject({ status: 'BOOKED', size: 'LARGE' });
-    await expect(bazaarService.cancelBooking('5')).rejects.toThrow('organiser');
+    const cancelPost = jest.spyOn(api, 'post').mockResolvedValueOnce({ data: { id: 5, status: 'CANCELLED' } } as never);
+    await bazaarService.cancelBooking('5', 'Not coming');
+    expect(cancelPost).toHaveBeenCalledWith('/market/applications/5/cancel', { reason: 'Not coming' });
+    expect(toBazaarStall).toBeDefined();
   });
 });

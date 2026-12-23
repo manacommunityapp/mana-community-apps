@@ -122,13 +122,14 @@ export function toBazaarBooking(raw: any): BazaarBooking {
     id: String(raw?.id ?? ''),
     bazaarId: String(raw?.eventId ?? ''),
     bazaarTitle: raw?.eventTitle ?? '',
-    bazaarDate: '',
+    bazaarDate: raw?.eventDate ?? '',
     stallId: String(raw?.stallId ?? ''),
     stallNumber: raw?.stallNumber ?? '',
     size: 'MEDIUM',
     price: Number(raw?.amountDue ?? 0),
     bookingDate: raw?.requestedAt ?? '',
-    status: st === 'CONFIRMED' ? 'CONFIRMED' : st === 'REJECTED' || st === 'EXPIRED' ? 'CANCELLED' : 'PENDING',
+    status: st === 'CONFIRMED' ? 'CONFIRMED'
+      : ['REJECTED', 'EXPIRED', 'CANCELLED', 'WITHDRAWN', 'REFUND_PENDING'].includes(st) ? 'CANCELLED' : 'PENDING',
     paymentStatus: st === 'CONFIRMED' ? 'PAID' : st === 'REFUND_PENDING' ? 'REFUNDED' : 'PENDING',
     stallCategory: raw?.category ?? undefined,
     notes: raw?.rejectionReason ?? raw?.products ?? undefined,
@@ -185,8 +186,15 @@ export const bazaarService = {
       return [];
     }
   },
-  /** The organiser handles cancellations; there is no self-service cancel on the server. */
-  async cancelBooking(_bookingId: string): Promise<void> {
-    throw new Error('To cancel a stall booking, please contact the bazaar organiser.');
+  /**
+   * Withdraw an application or give up a stall. A paid stall is refunded in full up to 24 hours before
+   * the bazaar; after that the server refuses and the organiser handles it.
+   */
+  async cancelBooking(bookingId: string, reason?: string): Promise<void> {
+    try {
+      await api.post(`/market/applications/${bookingId}/cancel`, { reason });
+    } catch (e: any) {
+      throw new Error(e?.response?.data?.message || 'Could not cancel the booking. Please try again.');
+    }
   },
 };
