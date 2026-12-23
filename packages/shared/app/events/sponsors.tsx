@@ -3,7 +3,8 @@ import {
   ActivityIndicator, Image, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useAuth } from '@/hooks/useAuth';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { eventSponsorService } from '@/services/eventSponsorService';
@@ -23,6 +24,9 @@ const TIER_COLORS: Record<string, { bg: string; text: string; badge: string }> =
 export default function EventSponsorsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const eventId = Number(id);
+  const router = useRouter();
+  const { hasRole } = useAuth();
+  const isOrganiser = hasRole('ADMIN', 'COMMUNITY_ADMIN', 'EVENT_ADMIN', 'EVENTS_ADMIN', 'SUPER_ADMIN');
 
   const { goBack } = useAppBack({
     fallbackRoute: id ? `/events/${id}` : '/events',
@@ -49,6 +53,11 @@ export default function EventSponsorsScreen() {
           <Text style={s.bannerTitle}>✨ Powered by Our Generous Sponsors</Text>
           <Text style={s.bannerSub}>Special thanks to all community partners supporting this event.</Text>
         </View>
+
+        <TouchableOpacity style={s.scanBtn} onPress={() => router.push('/events/scan-stall' as any)}>
+          <Ionicons name="qr-code-outline" size={18} color="#fff" />
+          <Text style={s.scanText}>Visit a stall: scan its QR code</Text>
+        </TouchableOpacity>
 
         {isLoading ? (
           <ActivityIndicator style={{ marginTop: 60 }} color={COLORS.primary} size="large" />
@@ -90,6 +99,16 @@ export default function EventSponsorsScreen() {
                     <Text style={s.contactText}>{sp.contactEmail}</Text>
                   </TouchableOpacity>
                 )}
+
+                {isOrganiser && (
+                  <TouchableOpacity
+                    style={s.contactRow}
+                    onPress={() => router.push({ pathname: '/events/sponsor-stall', params: { sponsorId: String(sp.id) } } as any)}
+                  >
+                    <Ionicons name="qr-code-outline" size={14} color={COLORS.primary} />
+                    <Text style={s.contactText}>Stall QR and visitors</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             );
           })
@@ -100,6 +119,8 @@ export default function EventSponsorsScreen() {
 }
 
 const s = StyleSheet.create({
+  scanBtn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.primary, borderRadius: RADIUS.md, paddingVertical: 12, marginBottom: 16 },
+  scanText: { color: '#fff', fontWeight: '600', fontSize: 15 },
   container: { flex: 1, backgroundColor: COLORS.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

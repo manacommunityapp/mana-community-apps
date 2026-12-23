@@ -12,13 +12,17 @@ import {
   TextInput,
   FlatList,
   BackHandler,
+  Linking,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
+import { ADMIN_PORTAL_ROLES } from '@/constants/permissions';
 import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { cposService } from '@/services/cposService';
 import type {
   PropertyUnitDto,
@@ -37,6 +41,8 @@ import type {
 } from '@/types/cpos';
 
 type TabKey = 'units' | 'directory' | 'tenants' | 'kyc' | 'noc' | 'vault' | 'crm' | 'commissions' | 'leases' | 'ai';
+
+const CPOS_ADMIN_TABS = new Set<TabKey>(['tenants', 'kyc', 'crm', 'commissions', 'leases']);
 
 const UNIT_STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
   OCCUPIED: { label: 'Occupied', color: '#059669', bg: '#D1FAE5' },
@@ -74,8 +80,11 @@ export default function CPOSScreen() {
   const router = useRouter();
   const qc = useQueryClient();
   const { user } = useAuth();
+  const { hasAnyRole } = usePermissions();
+  const isAdmin = hasAnyRole([...ADMIN_PORTAL_ROLES]);
 
   const [activeTab, setActiveTab] = useState<TabKey>('units');
+  const visibleTab: TabKey = !isAdmin && CPOS_ADMIN_TABS.has(activeTab) ? 'units' : activeTab;
   const [refreshing, setRefreshing] = useState(false);
   const [selectedTower, setSelectedTower] = useState<string | null>(null);
 
@@ -171,42 +180,48 @@ export default function CPOSScreen() {
     queryKey: ['cposKyc'],
     queryFn: cposService.getTenantKycDocuments,
     staleTime: 60_000,
+    enabled: isAdmin,
   });
 
   const { data: kycSummary, refetch: refetchKycSummary } = useQuery({
     queryKey: ['cposKycSummary'],
     queryFn: cposService.getTenantKycSummary,
     staleTime: 60_000,
+    enabled: isAdmin,
   });
 
   const { data: crmLeads = [], isLoading: crmLoading, refetch: refetchCrm } = useQuery({
     queryKey: ['cposCrm'],
     queryFn: cposService.getCrmLeads,
     staleTime: 30_000,
+    enabled: isAdmin,
   });
 
   const { data: pendingApprovals = [], refetch: refetchApprovals } = useQuery({
     queryKey: ['cposCrmApprovals'],
     queryFn: cposService.getLeadsAwaitingApproval,
-    enabled: showApprovalQueue,
+    enabled: isAdmin && showApprovalQueue,
   });
 
   const { data: crmSummary, refetch: refetchCrmSummary } = useQuery({
     queryKey: ['cposCrmSummary'],
     queryFn: cposService.getCrmPipelineSummary,
     staleTime: 30_000,
+    enabled: isAdmin,
   });
 
   const { data: brokerCommissions = [], isLoading: commsLoading, refetch: refetchCommissions } = useQuery({
     queryKey: ['cposCommissions'],
     queryFn: cposService.getBrokerCommissions,
     staleTime: 60_000,
+    enabled: isAdmin,
   });
 
   const { data: leaseAgreements = [], isLoading: leasesLoading, refetch: refetchLeases } = useQuery({
     queryKey: ['cposLeases'],
     queryFn: cposService.getLeaseAgreements,
     staleTime: 60_000,
+    enabled: isAdmin,
   });
 
   // ── Mutations ─────────────────────────────────────────────────
@@ -266,13 +281,19 @@ export default function CPOSScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.allSettled([
+    const refreshes: Promise<unknown>[] = [
       refetchProps(), refetchDir(), refetchTowers(), refetchNoc(),
-      refetchDocs(), refetchAI(), refetchKyc(), refetchKycSummary(),
-      refetchCrm(), refetchCrmSummary(), refetchCommissions(), refetchLeases(),
-    ]);
+      refetchDocs(), refetchAI(),
+    ];
+    if (isAdmin) {
+      refreshes.push(
+        refetchKyc(), refetchKycSummary(), refetchCrm(),
+        refetchCrmSummary(), refetchCommissions(), refetchLeases(),
+      );
+    }
+    await Promise.allSettled(refreshes);
     setRefreshing(false);
-  }, [refetchProps, refetchDir, refetchTowers, refetchNoc, refetchDocs, refetchAI, refetchKyc, refetchKycSummary, refetchCrm, refetchCrmSummary, refetchCommissions, refetchLeases]);
+  }, [isAdmin, refetchProps, refetchDir, refetchTowers, refetchNoc, refetchDocs, refetchAI, refetchKyc, refetchKycSummary, refetchCrm, refetchCrmSummary, refetchCommissions, refetchLeases]);
 
   // ── Derived Data ──────────────────────────────────────────────
 
@@ -316,26 +337,30 @@ export default function CPOSScreen() {
   }, [kycDocs]);
 
   const isLoading =
-    (activeTab === 'units' && propsLoading) ||
-    (activeTab === 'directory' && dirLoading) ||
-    (activeTab === 'noc' && nocLoading) ||
-    (activeTab === 'vault' && docsLoading) ||
-    (activeTab === 'ai' && aiLoading) ||
-    (activeTab === 'kyc' && kycLoading) ||
-    (activeTab === 'crm' && crmLoading) ||
-    (activeTab === 'commissions' && commsLoading) ||
-    (activeTab === 'leases' && leasesLoading);
+    (visibleTab === 'units' && propsLoading) ||
+    (visibleTab === 'directory' && dirLoading) ||
+    (visibleTab === 'noc' && nocLoading) ||
+    (visibleTab === 'vault' && docsLoading) ||
+    (visibleTab === 'ai' && aiLoading) ||
+    (isAdmin && visibleTab === 'kyc' && kycLoading) ||
+    (isAdmin && visibleTab === 'crm' && crmLoading) ||
+    (isAdmin && visibleTab === 'commissions' && commsLoading) ||
+    (isAdmin && visibleTab === 'leases' && leasesLoading);
 
   const TABS: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { key: 'units', label: 'My Units', icon: 'home-outline' },
     { key: 'directory', label: 'Floor Plan', icon: 'grid-outline' },
-    { key: 'tenants', label: 'Tenants', icon: 'people-outline' },
-    { key: 'kyc', label: 'KYC Vault', icon: 'shield-checkmark-outline' },
+    ...(isAdmin ? [
+      { key: 'tenants' as const, label: 'Tenants', icon: 'people-outline' as const },
+      { key: 'kyc' as const, label: 'KYC Vault', icon: 'shield-checkmark-outline' as const },
+    ] : []),
     { key: 'noc', label: 'NOC', icon: 'document-text-outline' },
     { key: 'vault', label: 'Documents', icon: 'folder-outline' },
-    { key: 'crm', label: 'CRM', icon: 'trending-up-outline' },
-    { key: 'commissions', label: 'Brokers', icon: 'briefcase-outline' },
-    { key: 'leases', label: 'Lease Mgr', icon: 'key-outline' },
+    ...(isAdmin ? [
+      { key: 'crm' as const, label: 'CRM', icon: 'trending-up-outline' as const },
+      { key: 'commissions' as const, label: 'Brokers', icon: 'briefcase-outline' as const },
+      { key: 'leases' as const, label: 'Lease Mgr', icon: 'key-outline' as const },
+    ] : []),
     { key: 'ai', label: 'AI Advisor', icon: 'sparkles-outline' },
   ];
 
@@ -348,11 +373,15 @@ export default function CPOSScreen() {
         </TouchableOpacity>
         <View style={s.headerCenter}>
           <Text style={s.headerTitle}>Property & Real Estate OS</Text>
-          <Text style={s.headerSub}>Portfolio, Tenancy, CRM & AI</Text>
+          <Text style={s.headerSub}>{isAdmin ? 'Portfolio, Tenancy, CRM & AI' : 'Units, NOC & Documents'}</Text>
         </View>
-        <TouchableOpacity style={s.headerBtn} onPress={() => setCrmModalVisible(true)}>
-          <Ionicons name="person-add-outline" size={18} color="#FFFFFF" />
-        </TouchableOpacity>
+        {isAdmin ? (
+          <TouchableOpacity style={s.headerBtn} onPress={() => setCrmModalVisible(true)}>
+            <Ionicons name="person-add-outline" size={18} color="#FFFFFF" />
+          </TouchableOpacity>
+        ) : (
+          <View style={{ width: 34 }} />
+        )}
       </View>
 
       {/* ── Portfolio Hero ── */}
@@ -372,7 +401,7 @@ export default function CPOSScreen() {
             <Text style={s.heroStatVal}>{portfolioStats.avgYield}%</Text>
             <Text style={s.heroStatLbl}>Avg Yield</Text>
           </View>
-          {kycSummary && (
+          {isAdmin && kycSummary && (
             <>
               <View style={s.heroStatDivider} />
               <View style={s.heroStatItem}>
@@ -391,12 +420,12 @@ export default function CPOSScreen() {
         {TABS.map((tab) => (
           <TouchableOpacity
             key={tab.key}
-            style={[s.tabItem, activeTab === tab.key && s.tabItemActive]}
+            style={[s.tabItem, visibleTab === tab.key && s.tabItemActive]}
             onPress={() => setActiveTab(tab.key)}
             activeOpacity={0.7}
           >
-            <Ionicons name={tab.icon} size={14} color={activeTab === tab.key ? '#FFFFFF' : COLORS.textMuted} />
-            <Text style={[s.tabText, activeTab === tab.key && s.tabTextActive]}>{tab.label}</Text>
+            <Ionicons name={tab.icon} size={14} color={visibleTab === tab.key ? '#FFFFFF' : COLORS.textMuted} />
+            <Text style={[s.tabText, visibleTab === tab.key && s.tabTextActive]}>{tab.label}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -410,7 +439,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ MY UNITS TAB ════════════════ */}
-      {activeTab === 'units' && !isLoading && (
+      {visibleTab === 'units' && !isLoading && (
         <FlatList
           data={properties}
           keyExtractor={(item) => item.id}
@@ -468,7 +497,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ UNIT DIRECTORY & FLOOR PLAN TAB ════════════════ */}
-      {activeTab === 'directory' && !isLoading && (
+      {visibleTab === 'directory' && !isLoading && (
         <ScrollView
           contentContainerStyle={s.scrollContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} />}
@@ -548,7 +577,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ TENANTS TAB ════════════════ */}
-      {activeTab === 'tenants' && !isLoading && (
+      {isAdmin && visibleTab === 'tenants' && !isLoading && (
         <FlatList
           data={properties.filter((p) => p.currentTenant)}
           keyExtractor={(item) => item.id}
@@ -625,7 +654,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ KYC VAULT TAB ════════════════ */}
-      {activeTab === 'kyc' && !isLoading && (
+      {isAdmin && visibleTab === 'kyc' && !isLoading && (
         <ScrollView
           contentContainerStyle={s.scrollContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} />}
@@ -705,7 +734,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ NOC TAB ════════════════ */}
-      {activeTab === 'noc' && !isLoading && (
+      {visibleTab === 'noc' && !isLoading && (
         <FlatList
           data={nocList}
           keyExtractor={(item) => item.id}
@@ -763,7 +792,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ DOCUMENTS TAB ════════════════ */}
-      {activeTab === 'vault' && !isLoading && (
+      {visibleTab === 'vault' && !isLoading && (
         <FlatList
           data={documents}
           keyExtractor={(item) => item.id}
@@ -803,7 +832,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ CRM PIPELINE TAB ════════════════ */}
-      {activeTab === 'crm' && !isLoading && (
+      {isAdmin && visibleTab === 'crm' && !isLoading && (
         <ScrollView
           contentContainerStyle={s.scrollContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} />}
@@ -955,23 +984,45 @@ export default function CPOSScreen() {
                         <Text style={[s.tenantActionText, { color: '#D97706' }]}>Approval</Text>
                       </TouchableOpacity>
                     )}
-                    {lead.stage !== 'AGREEMENT' && (
+                    {lead.stage !== 'CLOSED_WON' && lead.stage !== 'CLOSED_LOST' && (
                       <TouchableOpacity
                         style={s.tenantActionBtn}
                         onPress={() => {
-                          const stages: CrmLeadStage[] = ['INQUIRY', 'SITE_VISIT', 'NEGOTIATION', 'AGREEMENT', 'CLOSED_WON'];
-                          const idx = stages.indexOf(lead.stage);
-                          if (idx < stages.length - 1) {
-                            const next = stages[idx + 1];
-                            Alert.alert('Move Stage', `Advance to "${CRM_STAGE_CONFIG[next].label}"?`, [
-                              { text: 'Cancel' },
-                              { text: 'Move', onPress: () => cposService.updateCrmLeadStage(lead.id, next).then(() => { refetchCrm(); refetchCrmSummary(); }) },
-                            ]);
-                          }
+                          // The server keeps agreement inside negotiation, so negotiation advances straight to closed.
+                          const stages: CrmLeadStage[] = ['INQUIRY', 'SITE_VISIT', 'NEGOTIATION', 'CLOSED_WON'];
+                          const idx = Math.max(stages.indexOf(lead.stage === 'AGREEMENT' ? 'NEGOTIATION' : lead.stage), 0);
+                          const next = stages[Math.min(idx + 1, stages.length - 1)];
+                          Alert.alert('Move Stage', `Advance to "${CRM_STAGE_CONFIG[next].label}"?`, [
+                            { text: 'Cancel' },
+                            {
+                              text: 'Move',
+                              onPress: () => cposService.updateCrmLeadStage(lead.id, next)
+                                .then(() => { refetchCrm(); refetchCrmSummary(); })
+                                .catch((e: any) => Alert.alert('Not moved', e?.message || 'Please try again.')),
+                            },
+                          ]);
                         }}
                       >
                         <Ionicons name="arrow-forward" size={13} color="#059669" />
                         <Text style={[s.tenantActionText, { color: '#059669' }]}>Advance</Text>
+                      </TouchableOpacity>
+                    )}
+                    {lead.stage !== 'CLOSED_WON' && lead.stage !== 'CLOSED_LOST' && (
+                      <TouchableOpacity
+                        style={s.tenantActionBtn}
+                        onPress={() => Alert.alert('Mark lost', `Mark ${lead.name} as lost? You can reopen it later.`, [
+                          { text: 'Cancel' },
+                          {
+                            text: 'Mark lost',
+                            style: 'destructive',
+                            onPress: () => cposService.updateCrmLeadStage(lead.id, 'CLOSED_LOST')
+                              .then(() => { refetchCrm(); refetchCrmSummary(); })
+                              .catch((e: any) => Alert.alert('Not updated', e?.message || 'Please try again.')),
+                          },
+                        ])}
+                      >
+                        <Ionicons name="close-circle-outline" size={13} color="#DC2626" />
+                        <Text style={[s.tenantActionText, { color: '#DC2626' }]}>Lost</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -1066,7 +1117,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ BROKER COMMISSIONS TAB ════════════════ */}
-      {activeTab === 'commissions' && !isLoading && (
+      {isAdmin && visibleTab === 'commissions' && !isLoading && (
         <ScrollView
           contentContainerStyle={s.scrollContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} />}
@@ -1143,7 +1194,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ LEASE MANAGEMENT TAB ════════════════ */}
-      {activeTab === 'leases' && !isLoading && (
+      {isAdmin && visibleTab === 'leases' && !isLoading && (
         <ScrollView
           contentContainerStyle={s.scrollContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} />}
@@ -1185,7 +1236,7 @@ export default function CPOSScreen() {
                     </View>
                     <View style={[s.badge, { backgroundColor: isUrgent ? '#FEF3C7' : '#D1FAE5' }]}>
                       <Text style={[s.badgeText, { color: isUrgent ? '#D97706' : '#059669' }]}>
-                        {lease.daysToExpiry} Days Left
+                        {Number.isFinite(lease.daysToExpiry) ? (lease.daysToExpiry < 0 ? 'Expired' : `${lease.daysToExpiry} Days Left`) : 'No end date'}
                       </Text>
                     </View>
                   </View>
@@ -1194,13 +1245,13 @@ export default function CPOSScreen() {
                     <View>
                       <Text style={{ fontSize: 10, color: COLORS.textMuted, fontWeight: '700' }}>MONTHLY RENT</Text>
                       <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.text }}>
-                        ₹{lease.monthlyRent.toLocaleString()}
+                        {lease.monthlyRent ? `₹${lease.monthlyRent.toLocaleString()}` : 'Not set'}
                       </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={{ fontSize: 10, color: COLORS.textMuted, fontWeight: '700' }}>SECURITY DEPOSIT</Text>
                       <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.primary }}>
-                        ₹{lease.depositAmount.toLocaleString()}
+                        {lease.depositAmount ? `₹${lease.depositAmount.toLocaleString()}` : 'Not set'}
                       </Text>
                     </View>
                   </View>
@@ -1220,17 +1271,29 @@ export default function CPOSScreen() {
                   <View style={[s.cardRow, { marginTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 8 }]}>
                     <TouchableOpacity
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                      onPress={() => Alert.alert('Agreement', `Viewing signed agreement for Unit ${lease.unitNumber}`)}
+                      disabled={!lease.tenantPhone}
+                      onPress={() => Linking.openURL(
+                        `sms:${lease.tenantPhone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(
+                          `Hello ${lease.tenantName}, your lease for ${lease.unitNumber} ends on ${lease.endDate || 'soon'}. Please contact the society office about renewal.`)}`,
+                      ).catch(() => Alert.alert('Messages unavailable', 'Could not open the messaging app.'))}
                     >
-                      <Ionicons name="document-text-outline" size={14} color={COLORS.primary} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>View PDF</Text>
+                      <Ionicons name="chatbubble-ellipses-outline" size={14} color={COLORS.primary} />
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>Remind by SMS</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       style={{ backgroundColor: '#EEF2FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}
-                      onPress={() => Alert.alert('Renewal Notice', `Sent lease renewal notice to ${lease.tenantName} (${lease.tenantPhone})`)}
+                      onPress={() => Alert.alert('Renew lease', `Extend ${lease.tenantName}'s lease by 11 months?`, [
+                        { text: 'Cancel' },
+                        {
+                          text: 'Renew',
+                          onPress: () => cposService.renewLease(lease.id, 11)
+                            .then(() => refetchLeases())
+                            .catch((e: any) => Alert.alert('Not renewed', e?.response?.data?.message || e?.message || 'Please try again.')),
+                        },
+                      ])}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#4F46E5' }}>Send Renewal Notice</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#4F46E5' }}>Renew 11 months</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1241,7 +1304,7 @@ export default function CPOSScreen() {
       )}
 
       {/* ════════════════ AI ADVISOR TAB ════════════════ */}
-      {activeTab === 'ai' && !isLoading && (
+      {visibleTab === 'ai' && !isLoading && (
         <FlatList
           data={aiInsights}
           keyExtractor={(item) => item.id}

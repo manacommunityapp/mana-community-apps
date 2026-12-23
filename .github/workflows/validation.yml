@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [community, gate, partner, field, sports, education, healthpro]
+        app: [community, gate, partner, field, sports, education, healthpro, manage, workforce]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,3 +42,5 @@ jobs:
         run: npm run expo:check -w @mana/${{ matrix.app }}
       - if: ${{ always() && steps.install.outcome == 'success' }}
         run: npm run build:check -w @mana/${{ matrix.app }}
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run build:check:ios -w @mana/${{ matrix.app }}

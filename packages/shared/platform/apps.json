@@ -5,15 +5,31 @@
     "tagline": "Your home, connected.", "phase": "P0",
     "entry": "/onboarding", "home": "/tabs/feed", "loginRole": null, "selfRegister": true, "allowedRoles": null,
     "include": ["*"],
-    "exclude": ["guard", "vendor", "vendor-finance", "mobility/driver", "home-services/provider-deck", "health/provider", "interiors/designer", "jewellery/merchant", "vehicle-care/vendor", "access/kiosk"],
+    "exclude": [
+      "device-mode", "lobby-display",
+      "guard", "vendor", "vendor-finance", "mobility/driver", "home-services/provider-deck",
+      "health/provider", "interiors/designer", "jewellery/merchant", "vehicle-care/vendor", "access/kiosk",
+      "forensics", "recovery", "intercom-matrix",
+      "academy/admin",
+      "admin/assign-role", "admin/audit-logs", "admin/bulk-upload", "admin/community-settings", "admin/privacy", "admin/roles",
+      "automation",
+      "finance/accounting-periods", "finance/accounting", "finance/bank-reconciliation", "finance/bulk-billing",
+      "finance/finops", "finance/pg-settlements", "finance/society-reports", "finance/statutory-tax",
+      "finance/tally-export", "finance/tally-sync", "finance/tds-challan",
+      "hrm/analytics", "hrm/compliance", "hrm/forecasting", "hrm/integrations",
+      "mobility/ops", "ops/watchlist-check", "bus-crew",
+      "procurement/analytics", "procurement/finance", "procurement/manage-suppliers"
+    ],
     "hub": []
   },
   "gate": {
     "name": "Mana Gate", "slug": "mana-gate", "scheme": "mana-gate",
     "identifier": "com.manacommunity.gate",
     "tagline": "Gate and security operations", "phase": "P0",
-    "entry": "/auth/login", "home": "/guard/tabs/dashboard", "loginRole": "Guard", "selfRegister": false, "allowedRoles": ["GUARD", "SECURITY"],
-    "include": ["guard", "access", "visitors", "ops", "parking/anpr", "parking/violations", "child-security", "intercom-matrix"],
+    "entry": "/auth/login", "home": "/guard/tabs/dashboard", "loginRole": "Guard", "selfRegister": false,
+    "allowedRoles": ["GUARD", "SECURITY", "SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "ESTATE_MANAGER", "SECRETARY", "PRESIDENT", "FACILITY_MANAGER", "FACILITY_ADMIN", "MANAGER", "STAFF"],
+    "roleHomes": { "SUPER_ADMIN": "/device-mode", "ADMIN": "/device-mode", "COMMUNITY_ADMIN": "/device-mode", "ESTATE_MANAGER": "/device-mode", "SECRETARY": "/device-mode", "PRESIDENT": "/device-mode", "FACILITY_MANAGER": "/device-mode", "FACILITY_ADMIN": "/device-mode", "MANAGER": "/device-mode", "STAFF": "/device-mode" },
+    "include": ["guard", "access", "visitors", "ops", "parking/anpr", "parking/violations", "child-security", "device-mode", "lobby-display"],
     "exclude": [],
     "hub": []
   },
@@ -21,30 +37,61 @@
     "name": "Mana Partner", "slug": "mana-partner", "scheme": "mana-partner",
     "identifier": "com.manacommunity.partner",
     "tagline": "Run your business with Mana", "phase": "P0",
-    "entry": "/auth/login", "home": "/home", "roleHomes": { "VENDOR": "/vendor/tabs/dashboard", "SPORTS_VENDOR": "/vendor/tabs/dashboard" },
+    "entry": "/auth/login", "home": "/home",
+    "roleHomes": {
+      "VENDOR": "/vendor/tabs/dashboard",
+      "SPORTS_VENDOR": "/vendor/tabs/dashboard",
+      "VENDOR_OWNER": "/vendor/tabs/dashboard",
+      "VENDOR_MANAGER": "/vendor/tabs/dashboard",
+      "VENDOR_ACCOUNTANT": "/vendor/tabs/dashboard",
+      "PACKING_STAFF": "/vendor/fresh/packing-manifest",
+      "PRODUCTION_MANAGER": "/vendor/fresh/production",
+      "QUALITY_MANAGER": "/vendor/fresh/quality-check",
+      "DELIVERY_STAFF": "/vendor/fresh/delivery-run"
+    },
     "loginRole": "Vendor", "selfRegister": true, "allowedRoles": null,
-    "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor"],
+    "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor", "experiences/organizer", "experiences/create", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
-      { "title": "Vendor portal", "subtitle": "Orders, products, inventory and settlements", "icon": "storefront-outline", "route": "/vendor/tabs/dashboard", "roles": ["VENDOR", "SPORTS_VENDOR"] },
+      { "title": "Vendor portal", "subtitle": "Orders, products, inventory and settlements", "icon": "storefront-outline", "route": "/vendor/tabs/dashboard", "roles": ["VENDOR", "SPORTS_VENDOR", "VENDOR_OWNER", "VENDOR_MANAGER", "VENDOR_ACCOUNTANT", "PACKING_STAFF", "PRODUCTION_MANAGER", "QUALITY_MANAGER"] },
       { "title": "Interior design", "subtitle": "Leads, quotations and projects", "icon": "color-palette-outline", "route": "/interiors/designer" },
       { "title": "Jewellery store", "subtitle": "Catalogue and appointments", "icon": "diamond-outline", "route": "/jewellery/merchant" },
-      { "title": "Vehicle care", "subtitle": "Wash and service bookings", "icon": "car-sport-outline", "route": "/vehicle-care/vendor" }
+      { "title": "Vehicle care", "subtitle": "Wash and service bookings", "icon": "car-sport-outline", "route": "/vehicle-care/vendor" },
+      { "title": "Experiences and events", "subtitle": "Host workshops and events, see bookings", "icon": "ticket-outline", "route": "/experiences/organizer" },
+      { "title": "GST invoices", "subtitle": "Bill customers with GST, share the PDF, see what to file", "icon": "receipt-outline", "route": "/vendor-finance/gst" },
+      { "title": "Society procurement", "subtitle": "Requests for quotes and purchase orders", "icon": "document-text-outline", "route": "/vendor/procurement" },
+      { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
+      { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
     ]
   },
   "field": {
     "name": "Mana Field", "slug": "mana-field", "scheme": "mana-field",
     "identifier": "com.manacommunity.field",
     "tagline": "Deliveries, rides and service jobs", "phase": "P1",
-    "entry": "/auth/login", "home": "/home", "loginRole": "Staff", "selfRegister": true, "allowedRoles": null,
+    "entry": "/auth/login", "home": "/home",
+    "loginRole": "Staff", "selfRegister": false,
+    "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
-    "include": ["mobility/driver", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck"],
+    "workforceGate": true,
+    "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/face-setup", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/tax-declaration", "hrm/shifts", "hrm/profile", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
-      { "title": "Delivery run", "subtitle": "Fresh delivery stops and handover", "icon": "bicycle-outline", "route": "/vendor/fresh/delivery-run", "roles": ["VENDOR", "SPORTS_VENDOR"] },
+      { "title": "School bus", "subtitle": "Run trips, mark boarding and drop-off", "icon": "bus-outline", "route": "/bus-crew" },
+      { "title": "Delivery run", "subtitle": "Fresh delivery stops and handover", "icon": "bicycle-outline", "route": "/vendor/fresh/delivery-run", "roles": ["VENDOR", "SPORTS_VENDOR", "DELIVERY_STAFF", "DELIVERY_PARTNER", "FIELD_DELIVERY", "VENDOR_OWNER", "VENDOR_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
       { "title": "Service jobs", "subtitle": "Home service visits and completion", "icon": "construct-outline", "route": "/home-services/provider-deck" },
-      { "title": "Doorstep scan", "subtitle": "Verify daily basket drops", "icon": "qr-code-outline", "route": "/daily-basket/scanner" }
+      { "title": "Doorstep scan", "subtitle": "Verify daily basket drops", "icon": "qr-code-outline", "route": "/daily-basket/scanner" },
+      { "title": "Attendance", "subtitle": "Clock in and out of your shift", "icon": "time-outline", "route": "/ops/attendance", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "HR check-in", "subtitle": "Check in and out with a selfie and your location", "icon": "camera-outline", "route": "/hrm/punch", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "My attendance", "subtitle": "Monthly calendar and check-in history", "icon": "calendar-outline", "route": "/hrm/attendance", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "Leaves", "subtitle": "Leave balances and requests", "icon": "briefcase-outline", "route": "/hrm/leaves", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "My shifts", "subtitle": "Weekly schedule and shift swaps", "icon": "repeat-outline", "route": "/hrm/shifts", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "My payslips", "subtitle": "Salary slips and deductions", "icon": "document-text-outline", "route": "/hrm/payslips", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
+      { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
     ]
   },
   "sports": {
@@ -52,13 +99,16 @@
     "identifier": "com.manacommunity.sports",
     "tagline": "Play, score and organise", "phase": "P2",
     "entry": "/auth/login", "home": "/home", "loginRole": "Resident", "selfRegister": true, "allowedRoles": null,
-    "include": ["sports", "sports-ops", "sports-admin", "payments", "payment-result"],
+    "include": ["sports", "sports-ops", "sports-admin", "payments", "payment-result", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "Play", "subtitle": "Matches, teams, courts and rankings", "icon": "football-outline", "route": "/sports" },
       { "title": "Tournaments", "subtitle": "Register, fixtures and standings", "icon": "trophy-outline", "route": "/sports/tournaments" },
       { "title": "Sports operations", "subtitle": "Coaching, open play and referees", "icon": "clipboard-outline", "route": "/sports-ops" },
-      { "title": "Organiser", "subtitle": "Run tournaments and matches", "icon": "settings-outline", "route": "/sports-admin/tabs/dashboard", "roles": ["SPORTS_ADMIN", "SPORTS_REFEREE", "SPORTS_TRAINER", "ADMIN", "SUPER_ADMIN", "COMMUNITY_ADMIN"] }
+      { "title": "Organiser", "subtitle": "Run tournaments and matches", "icon": "settings-outline", "route": "/sports-admin/tabs/dashboard", "roles": ["SPORTS_ADMIN", "SPORTS_REFEREE", "SPORTS_TRAINER", "ADMIN", "SUPER_ADMIN", "COMMUNITY_ADMIN"] },
+      { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
+      { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
     ]
   },
   "education": {
@@ -66,25 +116,86 @@
     "identifier": "com.manacommunity.education",
     "tagline": "School life for families and teachers", "phase": "P2",
     "entry": "/auth/login", "home": "/home", "loginRole": "Resident", "selfRegister": true, "allowedRoles": null,
-    "include": ["education", "academy", "school-bus"],
+    "include": ["education", "academy", "school-bus", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "School", "subtitle": "Student, parent and teacher portals", "icon": "school-outline", "route": "/education" },
       { "title": "School bus", "subtitle": "Routes and tracking", "icon": "bus-outline", "route": "/school-bus" },
-      { "title": "Academy", "subtitle": "Courses and coaching", "icon": "book-outline", "route": "/academy" }
+      { "title": "Academy", "subtitle": "Courses and coaching", "icon": "book-outline", "route": "/academy" },
+      { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
+      { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
     ]
   },
   "healthpro": {
     "name": "Mana Health Pro", "slug": "mana-health-pro", "scheme": "mana-health-pro",
     "identifier": "com.manacommunity.healthpro",
     "tagline": "For doctors and care teams", "phase": "P2",
-    "entry": "/auth/login", "home": "/home", "loginRole": "Staff", "selfRegister": false, "allowedRoles": null,
+    "entry": "/auth/login", "home": "/home",
+    "roleHomes": { "HEALTH_DOCTOR": "/health/provider", "DOCTOR": "/health/provider" },
+    "loginRole": "Staff", "selfRegister": false,
+    "allowedRoles": ["ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "STAFF", "DOCTOR", "NURSE", "HEALTHCARE_PROVIDER", "HEALTH_DOCTOR"],
+    "workforceGate": true,
     "include": ["health/provider", "healthcare", "healthguard/responder", "healthguard/incidents"],
     "exclude": [],
     "hub": [
       { "title": "Provider workspace", "subtitle": "Appointments and services", "icon": "medkit-outline", "route": "/health/provider" },
       { "title": "Care operations", "subtitle": "Referrals, follow-ups and diagnostics", "icon": "pulse-outline", "route": "/healthcare" },
       { "title": "Emergency responder", "subtitle": "Assigned emergency cases", "icon": "alert-circle-outline", "route": "/healthguard/responder" }
+    ]
+  },
+  "manage": {
+    "name": "Mana Manage", "slug": "mana-manage", "scheme": "mana-manage",
+    "identifier": "com.manacommunity.manage",
+    "tagline": "Committee and facility operations", "phase": "P3",
+    "entry": "/auth/login", "home": "/home",
+    "loginRole": "Staff", "selfRegister": false,
+    "allowedRoles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "MODERATOR", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "HELPDESK_AGENT", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN", "VISITORS_ADMIN", "COMMUNITY_FEED_ADMIN"],
+    "include": ["admin", "admin-role", "helpdesk", "maintenance", "amc", "inventory", "projects", "governance", "iot", "meter"],
+    "exclude": ["admin/assign-role", "admin/audit-logs", "admin/bulk-upload", "admin/community-settings", "admin/privacy", "admin/roles"],
+    "hub": [
+      { "title": "Dashboard", "subtitle": "Dues, complaints, visitors and alerts at a glance", "icon": "speedometer-outline", "route": "/admin-role/tabs/dashboard" },
+      { "title": "Approvals", "subtitle": "Members, bookings and requests waiting on you", "icon": "checkmark-done-outline", "route": "/admin-role/tabs/approvals" },
+      { "title": "Helpdesk", "subtitle": "Residents' complaints and service requests", "icon": "headset-outline", "route": "/helpdesk" },
+      { "title": "Members", "subtitle": "Residents, owners and tenants", "icon": "people-outline", "route": "/admin/members", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Announcements", "subtitle": "Notices and broadcasts to residents", "icon": "megaphone-outline", "route": "/admin/announcements", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "MODERATOR", "COMMUNITY_FEED_ADMIN"] },
+      { "title": "Finance", "subtitle": "Collections, dues and expenses", "icon": "cash-outline", "route": "/admin-role/tabs/finance", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Security", "subtitle": "Gate tablets, guards and visitor reviews", "icon": "shield-checkmark-outline", "route": "/admin-role/tabs/security", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "VISITORS_ADMIN"] },
+      { "title": "Maintenance", "subtitle": "Generator and water", "icon": "construct-outline", "route": "/maintenance", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Inventory and assets", "subtitle": "Stock, audits and asset maintenance", "icon": "cube-outline", "route": "/inventory", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Projects", "subtitle": "Repairs and upgrades with budgets", "icon": "hammer-outline", "route": "/projects", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Meters and sensors", "subtitle": "Utility meters and IoT devices", "icon": "speedometer-outline", "route": "/iot", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
+      { "title": "Governance", "subtitle": "Meetings, elections, voting and records", "icon": "library-outline", "route": "/governance", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "READONLY_ADMIN"] }
+    ]
+  },
+  "workforce": {
+    "name": "Mana Workforce", "slug": "mana-workforce", "scheme": "mana-workforce",
+    "identifier": "com.manacommunity.workforce",
+    "tagline": "Attendance, leave and pay at work", "phase": "P3",
+    "entry": "/auth/login", "home": "/home",
+    "loginRole": "Staff", "selfRegister": false,
+    "allowedRoles": ["STAFF", "CASHIER", "HR_EMPLOYEE", "HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"],
+    "workforceGate": true,
+    "include": ["hrm", "ops/attendance"],
+    "exclude": [],
+    "hub": [
+      { "title": "Check in", "subtitle": "Check in and out with a selfie and your location", "icon": "camera-outline", "route": "/hrm/punch" },
+      { "title": "My attendance", "subtitle": "Monthly calendar and check-in history", "icon": "calendar-outline", "route": "/hrm/attendance" },
+      { "title": "Leaves", "subtitle": "Leave balances and requests", "icon": "briefcase-outline", "route": "/hrm/leaves" },
+      { "title": "My shifts", "subtitle": "Weekly schedule and shift swaps", "icon": "repeat-outline", "route": "/hrm/shifts" },
+      { "title": "Timesheets", "subtitle": "Hours worked on each task", "icon": "time-outline", "route": "/hrm/timesheets" },
+      { "title": "Payslips", "subtitle": "Salary slips and deductions", "icon": "document-text-outline", "route": "/hrm/payslips" },
+      { "title": "Tax declaration", "subtitle": "Tax regime and deductions for TDS", "icon": "calculator-outline", "route": "/hrm/tax-declaration" },
+      { "title": "Expenses", "subtitle": "Claims and reimbursements", "icon": "receipt-outline", "route": "/hrm/expenses" },
+      { "title": "Tasks", "subtitle": "Work assigned to you", "icon": "list-outline", "route": "/hrm/tasks" },
+      { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile" },
+      { "title": "Work zone", "subtitle": "Where staff can check in from", "icon": "locate-outline", "route": "/hrm/work-zone", "roles": ["ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "HR dashboard", "subtitle": "Headcount, attendance and alerts", "icon": "grid-outline", "route": "/hrm", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
+      { "title": "Contractors", "subtitle": "Agencies, workers on duty and monthly hours", "icon": "people-circle-outline", "route": "/hrm/contractors", "roles": ["ADMIN", "SOCIETY_ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER", "HR_ADMIN", "HR_MANAGER"] },
+      { "title": "Approvals", "subtitle": "Leave, expenses and timesheets to approve", "icon": "checkmark-done-outline", "route": "/hrm/approvals", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
+      { "title": "Analytics", "subtitle": "Attrition, overtime and cost trends", "icon": "bar-chart-outline", "route": "/hrm/analytics", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
+      { "title": "Compliance", "subtitle": "PF, ESI and labour law alerts", "icon": "shield-outline", "route": "/hrm/compliance", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
+      { "title": "Forecasting", "subtitle": "Staffing needs ahead", "icon": "trending-up-outline", "route": "/hrm/forecasting", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] }
     ]
   }
 }

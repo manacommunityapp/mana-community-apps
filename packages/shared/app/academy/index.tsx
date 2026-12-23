@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
+import { currentAppOwns } from '@/platform/currentApp';
 import { academyService } from '@/services/academyService';
 import QrCodeDisplay from '@/components/common/QrCodeDisplay';
 import type {
@@ -133,14 +134,16 @@ export default function AcademyCatalogScreen() {
             <Text style={[styles.navHubCardText, { color: '#7C3AED' }]}>Teach</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.navHubCard}
-            onPress={() => router.push('/academy/admin')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="shield-checkmark-outline" size={16} color="#059669" />
-            <Text style={[styles.navHubCardText, { color: '#059669' }]}>Admin</Text>
-          </TouchableOpacity>
+          {currentAppOwns('/academy/admin') && (
+            <TouchableOpacity
+              style={styles.navHubCard}
+              onPress={() => router.push('/academy/admin')}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="shield-checkmark-outline" size={16} color="#059669" />
+              <Text style={[styles.navHubCardText, { color: '#059669' }]}>Admin</Text>
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             style={styles.navHubCard}

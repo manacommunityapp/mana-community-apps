@@ -37,22 +37,22 @@ export default function GateTabletsScreen() {
   });
 
   const block = useMutation({
-    mutationFn: (tablet: GateTabletDto) => gateTabletService.setBlocked(tablet.deviceId, tablet.status !== 'BLOCKED'),
+    mutationFn: ({ tablet, blocked }: { tablet: GateTabletDto; blocked: boolean }) => gateTabletService.setBlocked(tablet.deviceId, blocked),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
     onError: () => Alert.alert('Not changed', 'Please check your connection and try again.'),
   });
 
   const confirmBlock = (tablet: GateTabletDto) => {
     if (tablet.status === 'BLOCKED') {
-      block.mutate(tablet);
+      block.mutate({ tablet, blocked: false });
       return;
     }
     Alert.alert(
       'Block this tablet?',
-      'It stops working as soon as it next connects, and loses its saved pass list. If it stays offline, it can admit visitors from that list for up to 4 hours. Also change the password of any guard still signed in on it.',
+      'It stops working as soon as it next connects, and loses its saved pass list. If it stays offline, it can admit visitors from that list for up to 4 hours. The guard who last used it is signed out everywhere and signs in again on a working device.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Block', style: 'destructive', onPress: () => block.mutate(tablet) },
+        { text: 'Block', style: 'destructive', onPress: () => block.mutate({ tablet, blocked: true }) },
       ],
     );
   };
@@ -71,6 +71,7 @@ export default function GateTabletsScreen() {
           <Text style={s.meta}>Tablet code: {item.deviceId}</Text>
           <Text style={s.meta}>{lastSeen(item.lastSeenAt)}</Text>
           {item.status === 'BLOCKED' && <Text style={s.error}>Blocked</Text>}
+          {item.status === 'PENDING' && <Text style={s.error}>Waiting for approval. Check the code matches the one on the tablet.</Text>}
         </View>
         {editing !== item.deviceId && (
           <TouchableOpacity accessibilityRole="button" style={s.secondary} onPress={() => startEditing(item)}>
@@ -79,7 +80,28 @@ export default function GateTabletsScreen() {
         )}
       </View>
 
-      {editing !== item.deviceId && (
+      {editing !== item.deviceId && item.status === 'PENDING' && (
+        <View style={s.row}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[s.blockButton, s.grow]}
+            disabled={block.isPending}
+            onPress={() => block.mutate({ tablet: item, blocked: false })}
+          >
+            <Text style={s.secondaryText}>Approve tablet</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[s.blockButton, s.grow]}
+            disabled={block.isPending}
+            onPress={() => block.mutate({ tablet: item, blocked: true })}
+          >
+            <Text style={[s.secondaryText, s.danger]}>Refuse</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {editing !== item.deviceId && item.status !== 'PENDING' && (
         <TouchableOpacity
           accessibilityRole="button"
           style={s.blockButton}

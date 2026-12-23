@@ -386,8 +386,7 @@ export default function GuardVisitorsScreen() {
       x.id === v.id ? { ...x, status: 'CHECKED_IN', checkedInAt: new Date().toISOString() } : x
     ));
     try {
-      // Photos cannot be saved offline, so do not hold up the gate for one.
-      const photo = offlineSyncService.isOnline ? await captureVisitorPhoto() : undefined;
+      const photo = await captureVisitorPhoto();
       const result = await checkInAtGate({
         pass: v,
         isOnline: offlineSyncService.isOnline,

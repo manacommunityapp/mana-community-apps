@@ -3,6 +3,7 @@ import { View, Text, TextInput, ScrollView, TouchableOpacity, StyleSheet, Linkin
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { healthService } from "@/services/healthService";
+import { LoadFailed } from "@/components/common/LoadFailed";
 import { DoctorDto, ProviderCategory, ConsultationMode } from "@/types/health";
 
 const CATEGORY_TABS: { id: ProviderCategory | "ALL"; label: string; icon: string }[] = [
@@ -78,6 +79,7 @@ export default function HealthcareDirectoryScreen() {
   const router = useRouter();
   const { specialty, category } = useLocalSearchParams<{ specialty?: string; category?: ProviderCategory | "ALL" }>();
   const [providers, setProviders] = useState<DoctorDto[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<ProviderCategory | "ALL">(category ?? "ALL");
   const [searchQuery, setSearchQuery] = useState(specialty ?? "");
   const [selectedDistance, setSelectedDistance] = useState<number>(999);
@@ -98,11 +100,16 @@ export default function HealthcareDirectoryScreen() {
     }
   }, [category]);
 
+  const loadDoctors = () => {
+    setLoadFailed(false);
+    healthService.getDoctors().then(setProviders, () => setLoadFailed(true));
+  };
+
   useEffect(() => {
-    healthService.getDoctors().then(setProviders);
+    loadDoctors();
   }, []);
 
-  const isWalkIn = (p: DoctorDto) => p.openNow === true || p.nextAvailableSlot.toLowerCase().includes("today");
+  const isWalkIn = (p: DoctorDto) => p.openNow === true;
   const isInstant = (p: DoctorDto) => isWalkIn(p) && p.consultationFee <= 600;
 
   const filtered = useMemo(() => {
@@ -166,7 +173,7 @@ export default function HealthcareDirectoryScreen() {
     });
 
     // Sort
-    if (sortBy === "rating") result = [...result].sort((a, b) => b.rating - a.rating);
+    if (sortBy === "rating") result = [...result].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
     else if (sortBy === "fee_asc") result = [...result].sort((a, b) => a.consultationFee - b.consultationFee);
     else if (sortBy === "experience") result = [...result].sort((a, b) => b.experienceYears - a.experienceYears);
 
@@ -322,7 +329,9 @@ export default function HealthcareDirectoryScreen() {
 
       {/* ── 5. PROVIDERS LIST ── */}
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-        {filtered.length === 0 ? (
+        {loadFailed ? (
+          <LoadFailed onRetry={loadDoctors} message="Could not load doctors." />
+        ) : filtered.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="search-outline" size={44} color="#9CA3AF" />
             <Text style={styles.emptyTitle}>No healthcare providers found</Text>
@@ -376,13 +385,15 @@ export default function HealthcareDirectoryScreen() {
                   </View>
                   <Text style={styles.specialty}>{doc.specialty}</Text>
                   <Text style={styles.quals}>
-                    {doc.qualifications.join(", ")} • {doc.experienceYears} yrs exp
+                    {[doc.qualifications.join(", "), `${doc.experienceYears} yrs exp`].filter(Boolean).join(" • ")}
                   </Text>
                 </View>
-                <View style={styles.ratingBadge}>
-                  <Text style={styles.ratingText}>⭐ {doc.rating}</Text>
-                  <Text style={styles.reviewCountText}>({Math.floor(doc.rating * 80 + 47)})</Text>
-                </View>
+                {doc.rating != null && (
+                  <View style={styles.ratingBadge}>
+                    <Text style={styles.ratingText}>⭐ {doc.rating}</Text>
+                    <Text style={styles.reviewCountText}>({doc.reviewCount})</Text>
+                  </View>
+                )}
               </View>
 
               {/* Council & Registration Tag */}
@@ -432,7 +443,7 @@ export default function HealthcareDirectoryScreen() {
               <View style={styles.trustBanner}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                   <Ionicons name="shield-checkmark" size={13} color="#065F46" />
-                  <Text style={styles.trustText}>{doc.verifiedCommunityConsultations} neighbors consulted</Text>
+                  <Text style={styles.trustText}>{doc.verifiedCommunityConsultations} visits completed</Text>
                 </View>
                 {doc.openNow && (
                   <View style={styles.openNowBadge}>

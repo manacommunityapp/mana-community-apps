@@ -1,4 +1,5 @@
 import { durableStorageAdapter } from './storageAdapter';
+import { currentAppId } from '@/platform/currentApp';
 
 const QUEUE_KEY = '@mana/request_queue_v2';
 const SEQ_KEY = '@mana/request_queue_seq_v2';
@@ -19,6 +20,25 @@ let drainChain: Promise<unknown> = Promise.resolve();
 export interface QueueIdentity {
   userId: number;
   communityId: number | null;
+  appId?: string;
+  workspaceId?: string | number | null;
+  roleVersion?: string | null;
+}
+
+export function resolveQueueRoleVersion(roles: string[], roleChangedAt?: string | null): string {
+  const normalizedRoles = roles
+    .map((r) => String(r ?? '').trim().toUpperCase())
+    .filter(Boolean)
+    .sort()
+    .join(',');
+  return roleChangedAt ? `${roleChangedAt}|${normalizedRoles}` : normalizedRoles;
+}
+
+function withIdentityContext(identity: QueueIdentity): QueueIdentity {
+  return {
+    ...identity,
+    appId: identity.appId ?? currentAppId,
+  };
 }
 
 export type QueueOperation =
@@ -26,6 +46,10 @@ export type QueueOperation =
   | { type: 'VISITOR_CHECK_IN'; passCode: string; gate: string; visitorName?: string }
   | { type: 'VISITOR_CHECK_OUT'; passCode: string; gate: string }
   | { type: 'EXPRESS_CLEARANCE'; passCode: string; gate: string }
+  /** A visitor turned away while the tablet was offline; the pass is denied once it is back. */
+  | { type: 'VISITOR_DENY'; passId: number; passCode: string }
+  /** Visitor photo saved on the tablet while offline; uploaded once the entry syncs. */
+  | { type: 'VISITOR_PHOTO'; passId: number; passCode: string; photoKey: string }
   | {
       type: 'GATE_VISITOR_CHECK_IN';
       entityId?: number;
@@ -126,7 +150,14 @@ async function writeQueue(queue: QueuedRequest[]): Promise<void> {
 }
 
 function belongsTo(entry: QueuedRequest, identity: QueueIdentity): boolean {
-  return entry.identity.userId === identity.userId && entry.identity.communityId === identity.communityId;
+  const entryApp = entry.identity.appId ?? 'community';
+  const callerApp = identity.appId ?? currentAppId;
+  return (
+    entry.identity.userId === identity.userId &&
+    entry.identity.communityId === identity.communityId &&
+    entryApp === callerApp &&
+    (entry.identity.workspaceId ?? null) === (identity.workspaceId ?? null)
+  );
 }
 
 export const requestQueue = {
@@ -181,7 +212,7 @@ export const requestQueue = {
         id,
         seqId,
         operation: { type: 'MARK_BILL_PAID', billId },
-        identity,
+        identity: withIdentityContext(identity),
         retryCount: 0,
         createdAt: new Date().toISOString(),
         status: 'PENDING',
@@ -211,7 +242,7 @@ export const requestQueue = {
         id,
         seqId,
         operation,
-        identity,
+        identity: withIdentityContext(identity),
         retryCount: 0,
         createdAt: new Date().toISOString(),
         status: 'PENDING',
@@ -244,7 +275,7 @@ export const requestQueue = {
         id,
         seqId,
         operation,
-        identity,
+        identity: withIdentityContext(identity),
         retryCount: 0,
         createdAt: new Date().toISOString(),
         status: 'PENDING',
@@ -334,9 +365,18 @@ export const requestQueue = {
   },
 
   async remove(id: string): Promise<void> {
+    let photoKeyToDelete: string | undefined;
     await withMutex(async () => {
-      await writeQueue((await readQueue()).filter((entry) => entry.id !== id));
+      const current = await readQueue();
+      const target = current.find((entry) => entry.id === id);
+      if (target?.operation.type === 'VISITOR_PHOTO') {
+        photoKeyToDelete = target.operation.photoKey;
+      }
+      await writeQueue(current.filter((entry) => entry.id !== id));
     });
+    if (photoKeyToDelete) {
+      await durableStorageAdapter.removeItem(photoKeyToDelete).catch(() => undefined);
+    }
     notify();
   },
 
@@ -365,6 +405,111 @@ export const requestQueue = {
         (entry.status === 'CONFLICT' || entry.status === 'FAILED') &&
         (!identity || belongsTo(entry, identity))
     );
+  },
+
+  /**
+   * Evicts or fails stale queued mutations when the active community, role version,
+   * or authorized operations change mid-session (Finding 03).
+   */
+  async evictStaleForContext(params: {
+    userId: number;
+    activeCommunityId: number | null;
+    activeAppId?: string;
+    currentRoleVersion?: string | null;
+    allowedOperationTypes?: Set<QueueOperation['type']>;
+    reason?: string;
+  }): Promise<number> {
+    const appScope = params.activeAppId ?? currentAppId;
+    const removedPhotoKeys: string[] = [];
+    let evicted = 0;
+
+    await withMutex(async () => {
+      const queue = await readQueue();
+      const next: QueuedRequest[] = [];
+      for (const entry of queue) {
+        const isTargetUser =
+          entry.identity.userId === params.userId &&
+          (entry.identity.appId ?? 'community') === appScope &&
+          (entry.status === 'PENDING' || entry.status === 'IN_FLIGHT');
+        if (!isTargetUser) {
+          next.push(entry);
+          continue;
+        }
+
+        const communityChanged = entry.identity.communityId !== params.activeCommunityId;
+        const operationForbidden =
+          params.allowedOperationTypes != null &&
+          !params.allowedOperationTypes.has(entry.operation.type);
+        const roleVersionChanged =
+          Boolean(params.currentRoleVersion) &&
+          Boolean(entry.identity.roleVersion) &&
+          entry.identity.roleVersion !== params.currentRoleVersion;
+
+        if (!communityChanged && !operationForbidden && !roleVersionChanged) {
+          next.push(entry);
+          continue;
+        }
+
+        evicted++;
+        if (isGateEntry(entry.operation) && operationForbidden) {
+          entry.status = 'FAILED';
+          entry.lastError =
+            params.reason ?? 'Guard or shift authorization changed before offline sync.';
+          next.push(entry);
+        } else if (entry.operation.type === 'VISITOR_PHOTO' && communityChanged) {
+          removedPhotoKeys.push(entry.operation.photoKey);
+        } else if (!isGateEntry(entry.operation)) {
+          // Drop stale non-gate pending actions when workspace or roles change.
+        } else {
+          // Physical gate entry from an earlier shift in another society or stale role version:
+          // fail explicitly so it never replays silently under the new community context.
+          entry.status = 'FAILED';
+          entry.lastError =
+            params.reason ?? 'Community or role context changed before offline sync.';
+          next.push(entry);
+        }
+      }
+      if (evicted > 0) {
+        await writeQueue(next);
+      }
+    });
+
+    for (const key of removedPhotoKeys) {
+      await durableStorageAdapter.removeItem(key).catch(() => undefined);
+    }
+    if (evicted > 0) notify();
+    return evicted;
+  },
+
+  /**
+   * Removes pending non-gate mutations for a signed-out user in the current app
+   * while preserving un-synced physical gate entries until a guard completes sync.
+   */
+  async pruneNonGatePendingForUser(userId: number, activeAppId?: string): Promise<number> {
+    if (!Number.isFinite(userId) || userId <= 0) return 0;
+    const appScope = activeAppId ?? currentAppId;
+    let removed = 0;
+
+    await withMutex(async () => {
+      const queue = await readQueue();
+      const next = queue.filter((entry) => {
+        const match =
+          entry.identity.userId === userId &&
+          (entry.identity.appId ?? 'community') === appScope &&
+          (entry.status === 'PENDING' || entry.status === 'IN_FLIGHT') &&
+          !isGateEntry(entry.operation) &&
+          entry.operation.type !== 'VISITOR_DENY' &&
+          entry.operation.type !== 'VISITOR_PHOTO';
+        if (match) removed++;
+        return !match;
+      });
+      if (removed > 0) {
+        await writeQueue(next);
+      }
+    });
+
+    if (removed > 0) notify();
+    return removed;
   },
 
   /**

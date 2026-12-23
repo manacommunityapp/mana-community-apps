@@ -339,3 +339,105 @@ it('passes a scanned group invite through without treating it as a visitor', asy
   mockGet.mockResolvedValue({ data: { id: null, groupInvite: true, passCode: 'GRP-1', status: 'APPROVED' } });
   expect(await findGatePass('GRP-1', 1, true)).toMatchObject({ groupInvite: true, passCode: 'GRP-1' });
 });
+
+it('finds today’s cached visitors by phone number while offline', async () => {
+  mockGet.mockResolvedValueOnce({
+    data: [{ ...ravi, visitorName: 'Ravi', visitorPhone: '+91 98765-43210', purpose: 'Guest', passType: 'GUEST', status: 'APPROVED' }],
+  });
+  await loadGateVisitors(1, true);
+  expect(await findGatePass('9876543210', 1, false)).toMatchObject({ id: 7, passCode: 'VP-7', visitorName: 'Ravi' });
+});
+
+it('scopes offline queue items by appId and workspaceId', async () => {
+  const gateOp = await requestQueue.enqueueGuardOperation(
+    { type: 'VISITOR_DENY', passId: 11, passCode: 'VP-11' },
+    { userId: 55, communityId: 1, appId: 'gate', workspaceId: 'north-gate' },
+  );
+  const partnerOp = await requestQueue.enqueueGuardOperation(
+    { type: 'VISITOR_DENY', passId: 12, passCode: 'VP-12' },
+    { userId: 55, communityId: 1, appId: 'partner', workspaceId: 'vendor-9' },
+  );
+
+  const drained: string[] = [];
+  const communityDrain = await requestQueue.processQueue({ userId: 55, communityId: 1, appId: 'community' }, async (req) => {
+    drained.push(req.id);
+  });
+  expect(communityDrain.processed).toBe(0);
+
+  const wrongGateDrain = await requestQueue.processQueue(
+    { userId: 55, communityId: 1, appId: 'gate', workspaceId: 'south-gate' },
+    async (req) => { drained.push(req.id); },
+  );
+  expect(wrongGateDrain.processed).toBe(0);
+
+  const rightGateDrain = await requestQueue.processQueue(
+    { userId: 55, communityId: 1, appId: 'gate', workspaceId: 'north-gate' },
+    async (req) => { drained.push(req.id); },
+  );
+  expect(rightGateDrain.succeeded).toBe(1);
+  expect(drained).toEqual([gateOp.id]);
+  expect((await requestQueue.getAll()).map((r) => r.id)).toEqual([partnerOp.id]);
+});
+
+describe('offline visitor photos', () => {
+  const answer = (status: string) => (_url: string, body: unknown) => {
+    const { mutations } = body as { mutations?: { clientMutationId: string }[] };
+    return Promise.resolve({ data: { acks: (mutations ?? []).map((m) => ({ clientMutationId: m.clientMutationId, status })) } });
+  };
+
+  it('saves the photo on the tablet when offline and uploads it after the check-in syncs', async () => {
+    expect(await checkInAtGate({ ...offline, photo: 'data:image/jpeg;base64,abc123' })).toEqual({ outcome: 'QUEUED' });
+    const all = await requestQueue.getAll();
+    expect(all.map((item) => item.operation.type)).toEqual(['GATE_VISITOR_CHECK_IN', 'VISITOR_PHOTO']);
+    const photoOp = all[1].operation as Extract<typeof all[1]['operation'], { type: 'VISITOR_PHOTO' }>;
+    expect(mockStore.get(photoOp.photoKey)).toBe('data:image/jpeg;base64,abc123');
+
+    mockPost.mockImplementation(answer('APPLIED') as never);
+    mockPut.mockResolvedValueOnce({ data: { id: 7 } });
+    await backgroundSync.run();
+
+    expect(mockPut).toHaveBeenCalledWith(
+      '/visitors/7/photo',
+      { photoUrl: 'data:image/jpeg;base64,abc123' },
+      expect.objectContaining({ headers: { 'Idempotency-Key': all[1].id } }),
+    );
+    expect(mockStore.has(photoOp.photoKey)).toBe(false);
+    expect(await requestQueue.getAll()).toEqual([]);
+  });
+
+  it('saves the photo when an online check-in drops the connection', async () => {
+    mockPut.mockRejectedValueOnce(lostConnection());
+    expect(await checkInAtGate({ ...online, photo: 'data:image/jpeg;base64,drop' })).toEqual({ outcome: 'QUEUED' });
+    const types = (await requestQueue.getAll()).map((item) => item.operation.type);
+    expect(types).toEqual(['GATE_VISITOR_CHECK_IN', 'VISITOR_PHOTO']);
+  });
+
+  it('keeps the photo queued without uploading if the check-in batch fails', async () => {
+    await checkInAtGate({ ...offline, photo: 'data:image/jpeg;base64,wait' });
+    mockPost.mockRejectedValue(refusal(503, 'down'));
+    await backgroundSync.run();
+
+    expect(mockPut).not.toHaveBeenCalled();
+    expect((await requestQueue.getAll()).map((item) => item.operation.type)).toEqual([
+      'GATE_VISITOR_CHECK_IN',
+      'VISITOR_PHOTO',
+    ]);
+  });
+
+  it('discards a queued photo if the check-in itself is rejected as a replay', async () => {
+    await checkInAtGate({ ...offline, photo: 'data:image/jpeg;base64,replay' });
+    const photoOp = (await requestQueue.getAll())[1].operation as { photoKey: string };
+    mockPost.mockImplementation(answer('REJECTED_REPLAY') as never);
+    await backgroundSync.run();
+
+    expect(mockPut).not.toHaveBeenCalled();
+    expect(mockStore.has(photoOp.photoKey)).toBe(false);
+    expect(await requestQueue.getAll()).toEqual([]);
+  });
+
+  it('does not save a photo when the offline check-in is refused', async () => {
+    cacheRoster([{ status: 'CHECKED_IN' }]);
+    expect((await checkInAtGate({ ...offline, photo: 'data:image/jpeg;base64,no' })).outcome).toBe('REFUSED');
+    expect(await requestQueue.getAll()).toEqual([]);
+  });
+});

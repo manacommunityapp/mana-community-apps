@@ -19,7 +19,7 @@ import GatePassQR from '@/components/common/GatePassQR';
 import { LoadFailed } from '@/components/common/LoadFailed';
 import { getBrandIconForText } from '@/components/common/BrandIcon';
 
-type VisitorStatus = 'EXPECTED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'DENIED';
+type VisitorStatus = 'EXPECTED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'DENIED' | 'EXPIRED' | 'CANCELLED';
 type VisitorType = 'GUEST' | 'DELIVERY' | 'CAB' | 'SERVICE';
 type TabKey = 'active' | 'history';
 
@@ -47,6 +47,8 @@ const STATUS_META: Record<VisitorStatus, { label: string; color: string; bg: str
   CHECKED_IN:  { label: 'Inside Gate',color: '#059669', bg: '#D1FAE5' },
   CHECKED_OUT: { label: 'Departed',   color: '#64748B', bg: '#F1F5F9' },
   DENIED:      { label: 'Denied Entry',color: '#EF4444', bg: '#FEE2E2' },
+  EXPIRED:     { label: 'Expired',    color: '#64748B', bg: '#F1F5F9' },
+  CANCELLED:   { label: 'Cancelled',  color: '#64748B', bg: '#F1F5F9' },
 };
 
 export default function VisitorsScreen() {
@@ -180,6 +182,9 @@ export default function VisitorsScreen() {
     if (st === 'CHECKED_IN') mappedStatus = 'CHECKED_IN';
     else if (st === 'CHECKED_OUT') mappedStatus = 'CHECKED_OUT';
     else if (st === 'DENIED' || st === 'REJECTED') mappedStatus = 'DENIED';
+    // Finished passes are history, not visitors still to come.
+    else if (st === 'EXPIRED') mappedStatus = 'EXPIRED';
+    else if (st === 'CANCELLED') mappedStatus = 'CANCELLED';
     else mappedStatus = 'EXPECTED';
 
     let mappedType: VisitorType = 'GUEST';
@@ -376,7 +381,7 @@ export default function VisitorsScreen() {
     if (tab === 'active') {
       return visitors.filter(v => v.status === 'EXPECTED' || v.status === 'CHECKED_IN');
     }
-    return visitors.filter(v => v.status === 'CHECKED_OUT' || v.status === 'DENIED');
+    return visitors.filter(v => v.status === 'CHECKED_OUT' || v.status === 'DENIED' || v.status === 'EXPIRED' || v.status === 'CANCELLED');
   }, [tab, visitors]);
 
   const insideCount = useMemo(() => visitors.filter(v => v.status === 'CHECKED_IN').length, [visitors]);

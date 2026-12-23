@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
-  Linking,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -150,17 +149,6 @@ function JourneyCard({ journey, onAction }: { journey: CareJourneyDto; onAction:
           </TouchableOpacity>
         )}
 
-        {/* Video call link */}
-        {journey.mode === "VIDEO" && journey.currentStage === "APPOINTMENT_BOOKED" && (
-          <TouchableOpacity
-            style={[styles.jActionBtn, styles.jActionBtnPurple]}
-            onPress={() => onAction(journey, "JOIN_VIDEO")}
-          >
-            <Ionicons name="videocam" size={14} color="#6366F1" />
-            <Text style={[styles.jActionText, { color: "#6366F1" }]}>Join video call</Text>
-          </TouchableOpacity>
-        )}
-
         {/* Follow-up pending */}
         {journey.clinicianRecommendedFollowUp?.status === "PENDING" && (
           <TouchableOpacity
@@ -197,11 +185,18 @@ function JourneyCard({ journey, onAction }: { journey: CareJourneyDto; onAction:
 export default function CareJourneyScreen() {
   const router = useRouter();
   const [journeys, setJourneys] = useState<CareJourneyDto[]>([]);
+  const [hasLabPartners, setHasLabPartners] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    healthService.getCareJourneys()
-      .then(setJourneys)
+    Promise.all([
+      healthService.getCareJourneys(),
+      healthService.getLabPackages().catch(() => []),
+    ])
+      .then(([j, labs]) => {
+        setJourneys(j);
+        setHasLabPartners(labs.length > 0);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -229,15 +224,8 @@ export default function CareJourneyScreen() {
         break;
       case "JOIN_VIDEO":
         Alert.alert(
-          "Join Video Consultation",
-          "Your secure video call link is ready. Tap Join to open.",
-          [
-            {
-              text: "Join",
-              onPress: () => Linking.openURL("https://meet.manacommunity.in/health/" + journey.appointmentId)
-            },
-            { text: "Cancel" }
-          ]
+          "Video Calls Unavailable",
+          "Video consultations are not enabled yet. Please contact your clinic or book an in-person / phone consultation.",
         );
         break;
       case "BOOK_FOLLOWUP":
@@ -343,13 +331,15 @@ export default function CareJourneyScreen() {
             <Ionicons name="shield-checkmark-outline" size={20} color="#4F46E5" />
             <Text style={styles.quickBtnText}>Health vault</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.quickBtn}
-            onPress={() => router.push("/health/labs")}
-          >
-            <Ionicons name="flask-outline" size={20} color="#4F46E5" />
-            <Text style={styles.quickBtnText}>Lab tests</Text>
-          </TouchableOpacity>
+          {hasLabPartners && (
+            <TouchableOpacity
+              style={styles.quickBtn}
+              onPress={() => router.push("/health/labs")}
+            >
+              <Ionicons name="flask-outline" size={20} color="#4F46E5" />
+              <Text style={styles.quickBtnText}>Lab tests</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </View>

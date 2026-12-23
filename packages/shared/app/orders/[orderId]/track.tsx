@@ -153,7 +153,7 @@ export default function OrderTrackScreen() {
             </View>
             {delivery.estimatedArrival && (
               <View style={styles.etaBadge}>
-                <Text style={styles.etaText}>~{delivery.estimatedArrival}</Text>
+                <Text style={styles.etaText}>~{new Date(delivery.estimatedArrival).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
               </View>
             )}
           </View>

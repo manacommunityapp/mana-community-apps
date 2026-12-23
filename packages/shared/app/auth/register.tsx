@@ -4,11 +4,12 @@ import {
   StyleSheet, KeyboardAvoidingView, Platform,
   ActivityIndicator, Alert, ScrollView,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/hooks/useAuth';
 import { useAppBack } from '@/hooks/useAppBack';
+import { currentApp, currentAppId } from '@/platform/currentApp';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, FONTS, SHADOWS, RADIUS, GRADIENTS } from '@/constants/config';
 
@@ -16,8 +17,37 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function RegisterScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { register } = useAuth();
   const { goBack } = useAppBack({ fallbackRoute: '/onboarding' });
+  const isCommunityApp = currentAppId === 'community';
+  const copyByApp: Record<string, { title: string; subtitle: string; codeLabel: string; codePlaceholder: string }> = {
+    community: {
+      title: 'Create Account',
+      subtitle: 'Enter your invite code or register your flat to get started',
+      codeLabel: 'Community Code (Optional)',
+      codePlaceholder: 'Enter code or leave empty to join later',
+    },
+    partner: {
+      title: 'Create Partner Account',
+      subtitle: 'Sign up to manage your storefront, services, bookings, and fulfilment',
+      codeLabel: 'Society / Partner Code (Optional)',
+      codePlaceholder: 'Enter society invite code if operating in one',
+    },
+    sports: {
+      title: 'Join Mana Sports',
+      subtitle: 'Create an independent player, captain, or organiser account',
+      codeLabel: 'Club / Society Code (Optional)',
+      codePlaceholder: 'Optional club or community invite code',
+    },
+    education: {
+      title: 'Join Mana Education',
+      subtitle: 'Create a parent, student, or teacher account',
+      codeLabel: 'School / Society Code (Optional)',
+      codePlaceholder: 'Optional school or community invite code',
+    },
+  };
+  const copy = copyByApp[currentAppId] ?? copyByApp.community;
   const [form, setForm] = useState({
     name: '', email: '', mobile: '', password: '',
     communityCode: '', flatNumber: '', tower: '',
@@ -60,10 +90,12 @@ export default function RegisterScreen() {
         password: form.password,
         inviteCode: form.communityCode.trim() || undefined,
         communityCode: form.communityCode.trim() || undefined,
-        flatNo: form.flatNumber.trim() || undefined,
-        flatNumber: form.flatNumber.trim() || undefined,
-        block: form.tower.trim() || undefined,
-        tower: form.tower.trim() || undefined,
+        flatNo: isCommunityApp ? form.flatNumber.trim() || undefined : undefined,
+        flatNumber: isCommunityApp ? form.flatNumber.trim() || undefined : undefined,
+        block: isCommunityApp ? form.tower.trim() || undefined : undefined,
+        tower: isCommunityApp ? form.tower.trim() || undefined : undefined,
+        userType: currentAppId === 'partner' ? 'VENDOR' : undefined,
+        occupancyStatus: currentAppId === 'partner' ? 'Staff' : undefined,
         gender,
         consentToPrivacyNotice,
       });
@@ -96,10 +128,40 @@ export default function RegisterScreen() {
     { label: 'Email',           key: 'email',         placeholder: 'you@example.com', icon: 'mail-outline',        required: true, keyboardType: 'email-address' },
     { label: 'Mobile',          key: 'mobile',        placeholder: '+91 98765 43210', icon: 'call-outline',        required: true, keyboardType: 'phone-pad' },
     { label: 'Password',        key: 'password',      placeholder: '••••••••',        icon: 'lock-closed-outline', required: true, isPassword: true },
-    { label: 'Community Code (Optional)',  key: 'communityCode', placeholder: 'Enter code or leave empty to join later', icon: 'business-outline', required: false },
-    { label: 'Flat / Unit No. (Optional)', key: 'flatNumber',    placeholder: 'e.g. A-204 (can add later)',           icon: 'home-outline',        required: false },
-    { label: 'Tower / Block (Optional)',   key: 'tower',         placeholder: 'Tower A (can add later)',         icon: 'layers-outline',      required: false },
+    { label: copy.codeLabel,    key: 'communityCode', placeholder: copy.codePlaceholder, icon: 'business-outline', required: false },
+    ...(isCommunityApp
+      ? [
+          { label: 'Flat / Unit No. (Optional)', key: 'flatNumber' as const, placeholder: 'e.g. A-204 (can add later)', icon: 'home-outline' as const, required: false },
+          { label: 'Tower / Block (Optional)',   key: 'tower' as const,      placeholder: 'Tower A (can add later)',   icon: 'layers-outline' as const, required: false },
+        ]
+      : []),
   ];
+
+  if (!currentApp.selfRegister) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 28 }]}>
+        <Ionicons name="shield-checkmark-outline" size={44} color={COLORS.primary} />
+        <Text style={[styles.title, { textAlign: 'center', marginTop: 12 }]}>Invite-Only Access</Text>
+        <Text style={[styles.subtitle, { textAlign: 'center', marginTop: 6, marginBottom: 20 }]}>
+          Accounts for {currentApp.name} are provisioned by your society or partner admin. Sign in with your existing credentials.
+        </Text>
+        <TouchableOpacity
+          style={[styles.button, { width: '100%' }]}
+          onPress={() => router.replace('/auth/login')}
+          activeOpacity={0.85}
+        >
+          <LinearGradient
+            colors={GRADIENTS.primary as unknown as [string, string]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.buttonGradient}
+          >
+            <Text style={styles.buttonText}>Back to Sign In</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -123,8 +185,8 @@ export default function RegisterScreen() {
             <Ionicons name="arrow-back" size={20} color={COLORS.text} />
           </TouchableOpacity>
           <View style={styles.headerText}>
-            <Text style={styles.title}>Create Account</Text>
-            <Text style={styles.subtitle}>Enter your invite code or register your flat to get started</Text>
+            <Text style={styles.title}>{copy.title}</Text>
+            <Text style={styles.subtitle}>{copy.subtitle}</Text>
           </View>
         </View>
 

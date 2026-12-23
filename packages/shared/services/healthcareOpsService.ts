@@ -33,6 +33,8 @@ export interface DoctorReferralDto {
 
 export interface CaregiverConsentDto {
   id: number;
+  patientUserId: number;
+  patientName?: string;
   caregiverUserId: number;
   caregiverName: string;
   relationship: string;
@@ -76,6 +78,8 @@ export interface AppointmentNoShowDto {
 /** A caregiver consent as the backend stores it. */
 interface CaregiverConsentRecord {
   id: number;
+  patientUserId: number;
+  patientName?: string | null;
   caregiverUserId: number;
   caregiverName: string;
   relationship: string;
@@ -98,6 +102,8 @@ function toConsent(record: CaregiverConsentRecord): CaregiverConsentDto {
   const scopes = (record.consentScope ?? '').split(',').map(s => s.trim());
   return {
     id: record.id,
+    patientUserId: record.patientUserId,
+    patientName: record.patientName ?? undefined,
     caregiverUserId: record.caregiverUserId,
     caregiverName: record.caregiverName,
     relationship: record.relationship,
@@ -137,6 +143,10 @@ export const healthcareOpsService = {
   // Caregiver consent (patient manages)
   getCaregiverConsents: (patientId: number): Promise<CaregiverConsentDto[]> =>
     apiClient.get<CaregiverConsentRecord[]>(`/healthcare/caregiver-consent?patientId=${patientId}`).then(r => r.data.map(toConsent)),
+
+  /** Consents that patients have given to the signed-in user. */
+  getConsentsGivenToMe: (): Promise<CaregiverConsentDto[]> =>
+    apiClient.get<CaregiverConsentRecord[]>('/healthcare/caregiver-consent').then(r => r.data.map(toConsent)),
 
   grantCaregiverConsent: (req: GrantCaregiverConsentRequest): Promise<CaregiverConsentDto> =>
     apiClient.post<CaregiverConsentRecord>('/healthcare/caregiver-consent', {

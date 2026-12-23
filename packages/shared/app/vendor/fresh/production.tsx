@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SHADOWS } from '@/constants/config';
 import { VENDOR_COLORS } from '@/constants/vendorTheme';
-import { freshVendorService, ProductionBatchRequest } from '@/services/freshVendorService';
+import { freshVendorService, type FreshProductionBatchDto, type ProductionBatchRequest } from '@/services/freshVendorService';
 import { LoadFailed } from '@/components/common/LoadFailed';
 
 interface BatchRun {
@@ -18,8 +18,21 @@ interface BatchRun {
   inputQty: string;
   outputQty: string;
   yieldPct: string;
-  status: 'IN_PRODUCTION' | 'QC_PENDING' | 'RELEASED';
+  status: string;
   temp: string;
+}
+
+function toBatchRun(dto: FreshProductionBatchDto): BatchRun {
+  return {
+    id: String(dto.id ?? dto.batchNumber),
+    recipeName: dto.productName || dto.productId,
+    batchCode: dto.batchNumber,
+    inputQty: dto.batchQuantity != null ? `${dto.batchQuantity} units` : '—',
+    outputQty: dto.batchQuantity != null ? `${dto.batchQuantity} units` : '—',
+    yieldPct: '—',
+    status: dto.batchStatus || 'PLANNED',
+    temp: dto.storageTempCelsius != null ? `${dto.storageTempCelsius}°C` : '—',
+  };
 }
 
 export default function FreshProductionScreen() {
@@ -41,12 +54,9 @@ export default function FreshProductionScreen() {
   const loadProductionData = useCallback(async () => {
     setFailed(false);
     try {
-      const capacity = await freshVendorService.getProductionCapacity('v-kitchen-01');
-      if (capacity && capacity.batches && Array.isArray(capacity.batches)) {
-        setBatches(capacity.batches);
-      } else {
-        setBatches([]);
-      }
+      // Uses the signed-in Fresh vendor identity resolved by the server.
+      const rows = await freshVendorService.getMyProductionBatches();
+      setBatches(Array.isArray(rows) ? rows.map(toBatchRun) : []);
     } catch {
       setFailed(true);
     } finally {
@@ -70,29 +80,35 @@ export default function FreshProductionScreen() {
       return;
     }
 
+    const qty = parseInt(outputQty.replace(/\D/g, ''), 10) || parseInt(inputQty.replace(/\D/g, ''), 10) || 1;
+    const parsedTemp = parseFloat(temp);
+    const productName = recipeName.trim();
+    const productId = productName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'fresh-item';
+    const generatedBatchNo = batchCode.trim() || `BATCH-${Date.now().toString().slice(-6)}`;
+
     setSubmitting(true);
     const payload: ProductionBatchRequest = {
-      recipeName: recipeName.trim(),
-      batchCode: batchCode.trim() || `BATCH-${Date.now().toString().slice(-6)}`,
-      inputQty: inputQty.trim(),
-      outputQty: outputQty.trim() || 'In Prep',
-      yieldPct: outputQty.trim() ? '—' : '—',
-      temp: temp.trim() || '—',
+      productId,
+      productName,
+      batchNumber: generatedBatchNo,
+      batchQuantity: qty,
+      storageTempCelsius: Number.isFinite(parsedTemp) ? parsedTemp : undefined,
+      notes: inputQty.trim() ? `Input: ${inputQty.trim()}` : undefined,
     };
 
     try {
       const created = await freshVendorService.createProductionBatch(payload);
-      const added: BatchRun = created && created.id
-        ? created
+      const added: BatchRun = created && created.batchNumber
+        ? toBatchRun(created)
         : {
             id: String(Date.now()),
-            recipeName: payload.recipeName,
-            batchCode: payload.batchCode,
-            inputQty: payload.inputQty,
-            outputQty: payload.outputQty,
-            yieldPct: payload.yieldPct || '—',
-            status: 'IN_PRODUCTION',
-            temp: payload.temp || '—',
+            recipeName: productName,
+            batchCode: generatedBatchNo,
+            inputQty: inputQty.trim(),
+            outputQty: outputQty.trim() || `${qty} units`,
+            yieldPct: '—',
+            status: 'PLANNED',
+            temp: Number.isFinite(parsedTemp) ? `${parsedTemp}°C` : '—',
           };
       setBatches(prev => [added, ...prev]);
       setModalVisible(false);
@@ -184,7 +200,7 @@ export default function FreshProductionScreen() {
               </View>
             </View>
 
-            {batch.status === 'QC_PENDING' && (
+            {(batch.status === 'PLANNED' || batch.status === 'QC_PENDING') && (
               <TouchableOpacity
                 style={styles.actionBtn}
                 onPress={() => router.push({ pathname: '/vendor/fresh/quality-check', params: { batchCode: batch.batchCode, recipeName: batch.recipeName } } as any)}

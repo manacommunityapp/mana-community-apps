@@ -6,6 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { currentAppOwns } from '@/platform/currentApp';
 import { communityOpsService, OpsControlRoomSummary } from '@/services/communityOpsService';
 
 interface Tile {
@@ -88,7 +89,7 @@ export default function OpsControlRoom() {
             { label: 'Digital Passes', icon: 'qr-code-outline' as const, route: '/ops/passes' },
             { label: 'Watchlist Check', icon: 'shield-checkmark-outline' as const, route: '/ops/watchlist-check' },
             { label: 'Attendance', icon: 'finger-print-outline' as const, route: '/ops/attendance' },
-          ].map(a => (
+          ].filter((a) => currentAppOwns(a.route)).map(a => (
             <TouchableOpacity
               key={a.route}
               style={styles.actionBtn}

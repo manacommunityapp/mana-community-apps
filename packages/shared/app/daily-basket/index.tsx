@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,10 +9,11 @@ import {
   Alert,
   Switch,
 } from 'react-native';
-import { useRouter, Stack } from 'expo-router';
+import { useRouter, Stack, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
 import { freshKitchenService } from '@/services/freshKitchenService';
+import { basketPaymentState } from '@/utils/freshNotices';
 import type { DailyBasket, DayOfWeek, DeliveryPassDto } from '@/types/freshKitchen';
 
 const WEEKDAYS: { code: DayOfWeek; label: string }[] = [
@@ -35,6 +36,37 @@ export default function DailyBasketScreen() {
   useEffect(() => {
     loadBasket();
   }, []);
+
+  // Coming back from checkout: show the paid basket.
+  const [focusCount, setFocusCount] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      setFocusCount((n) => n + 1);
+    }, []),
+  );
+  useEffect(() => {
+    if (focusCount > 1) loadBasket();
+  }, [focusCount]);
+
+  const paymentState = basketPaymentState(deliveryPass);
+  const awaitingPayment = paymentState === 'AWAITING_PAYMENT';
+  const cancelledUnpaid = paymentState === 'CANCELLED_UNPAID';
+
+  const payForBasket = () => {
+    if (!deliveryPass) return;
+    router.push({
+      pathname: '/payments/checkout',
+      params: {
+        referenceType: 'MARKETPLACE_ORDER',
+        referenceId: String(deliveryPass.orderId),
+        title: `Daily basket #${deliveryPass.orderNumber}`,
+        amount: String(deliveryPass.totalAmount ?? 0),
+        doneRoute: '/daily-basket',
+        doneLabel: 'Back to daily basket',
+        successText: 'Paid. Your basket will be delivered in the morning.',
+      },
+    } as any);
+  };
 
   const loadBasket = async () => {
     setLoading(true);
@@ -167,11 +199,38 @@ export default function DailyBasketScreen() {
                     ? 'Delivered'
                     : deliveryPass.status === 'OUT_FOR_DELIVERY'
                     ? 'Out for Delivery'
+                    : awaitingPayment
+                    ? 'Not paid'
+                    : deliveryPass.status === 'CANCELLED'
+                    ? 'Cancelled'
                     : 'Confirmed'}
                 </Text>
               </View>
             </View>
 
+            {(awaitingPayment || cancelledUnpaid) && (
+              <View style={styles.unpaidBlock}>
+                <Ionicons name="wallet-outline" size={18} color="#fbbf24" />
+                <View style={styles.unpaidTextWrap}>
+                  <Text style={styles.unpaidTitle}>
+                    {awaitingPayment ? 'Your wallet did not cover this basket' : 'Not delivered: it was not paid'}
+                  </Text>
+                  <Text style={styles.unpaidSub}>
+                    {awaitingPayment
+                      ? `Pay ₹${deliveryPass.totalAmount} before 6 AM, or it won't be delivered.`
+                      : 'You have not been charged. Pause the basket if you do not need tomorrow\'s.'}
+                  </Text>
+                </View>
+              </View>
+            )}
+            {awaitingPayment && (
+              <TouchableOpacity style={styles.payNowBtn} onPress={payForBasket} accessibilityRole="button">
+                <Text style={styles.payNowText}>Pay ₹{deliveryPass.totalAmount}</Text>
+              </TouchableOpacity>
+            )}
+
+            {!awaitingPayment && !cancelledUnpaid && (
+            <>
             {/* OTP Section */}
             <View style={styles.otpBlock}>
               <Text style={styles.otpInstruction}>
@@ -207,6 +266,8 @@ export default function DailyBasketScreen() {
                 <Text style={styles.runnerScanBtnText}>Runner Mode</Text>
               </TouchableOpacity>
             </View>
+            </>
+            )}
 
             {/* Items Summary & Escrow Protection */}
             <View style={styles.passFooter}>
@@ -352,6 +413,27 @@ export default function DailyBasketScreen() {
 }
 
 const styles = StyleSheet.create({
+  unpaidBlock: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: 'rgba(251, 191, 36, 0.12)',
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginTop: SPACING.md,
+  },
+  unpaidTextWrap: { flex: 1 },
+  unpaidTitle: { color: '#fde68a', fontWeight: '700', fontSize: 14 },
+  unpaidSub: { color: '#fef3c7', fontSize: 13, marginTop: 2 },
+  payNowBtn: {
+    backgroundColor: '#fbbf24',
+    borderRadius: RADIUS.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: SPACING.sm,
+  },
+  payNowText: { color: '#422006', fontWeight: '800', fontSize: 15 },
+
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',

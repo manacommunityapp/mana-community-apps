@@ -39,6 +39,10 @@ module.exports = function createAppConfig(id) {
       return [name, {
         photosPermission: `${app.name} needs access to your photos to attach pictures.`,
         cameraPermission: `${app.name} needs access to your camera.`,
+        // No screen records audio or video, so don't ask for the microphone. `false` also
+        // blocks RECORD_AUDIO in the Android manifest when another package (expo-camera)
+        // would add it. Video consultations will need it back for Health Pro.
+        microphonePermission: false,
       }];
     }
     if (name === 'expo-local-authentication') return [name, { faceIDPermission: `Use Face ID to sign in to ${app.name}.` }];

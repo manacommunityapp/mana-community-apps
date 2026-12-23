@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  FlatList, Alert, RefreshControl,
+  FlatList, Alert, RefreshControl, ActivityIndicator,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SHADOWS, RADIUS } from '@/constants/config';
 import { VENDOR_COLORS } from '@/constants/vendorTheme';
+import { useVendorAccess } from '@/hooks/useVendorAccess';
 import { vendorService, type VendorInvoice, type InvoiceStatus } from '@/services/vendorService';
 
 type IoniconsName = keyof typeof Ionicons.glyphMap;
@@ -32,6 +34,8 @@ const FILTER_STATUS: Record<FilterKey, InvoiceStatus | null> = {
 };
 
 export default function VendorPaymentsScreen() {
+  const router = useRouter();
+  const { canViewFinance, isLoading: accessLoading } = useVendorAccess();
   const [invoices, setInvoices] = useState<VendorInvoice[]>([]);
   const [filter, setFilter] = useState<FilterKey>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -41,7 +45,23 @@ export default function VendorPaymentsScreen() {
     setInvoices(data);
   };
 
-  useEffect(() => { loadInvoices(); }, []);
+  useEffect(() => {
+    if (accessLoading) return;
+    if (!canViewFinance) {
+      Alert.alert('Access Denied', 'Invoices and payments are restricted to owners and accountants.');
+      router.replace('/vendor/tabs/dashboard');
+      return;
+    }
+    void loadInvoices();
+  }, [accessLoading, canViewFinance, router]);
+
+  if (accessLoading || !canViewFinance) {
+    return (
+      <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background }}>
+        <ActivityIndicator color={VENDOR_COLORS.accent} size="large" />
+      </SafeAreaView>
+    );
+  }
 
   const onRefresh = async () => {
     setRefreshing(true);

@@ -135,6 +135,10 @@ describe('Mobile Platform Verification Suite', () => {
     it('routes NEW_MESSAGE to conversation chat screen', () => {
       expect(resolveRoute({ type: 'NEW_MESSAGE', conversationId: 55 })).toBe('/chat/55');
       expect(resolveRoute({ type: 'NEW_MESSAGE' })).toBe('/tabs/chat');
+      expect(resolveRoute({ type: 'HOME_SERVICE_JOB', bookingId: 'b1' })).toBe('/home-services/provider-deck');
+      expect(resolveRoute({ type: 'HOME_SERVICE_BOOKING', bookingId: 'b1' })).toBe('/home-services/tracking/b1');
+      expect(resolveRoute({ type: 'HEALTH_APPOINTMENT_REQUEST' })).toBe('/health/provider');
+      expect(resolveRoute({ type: 'HEALTH_APPOINTMENT', appointmentId: 'a-1' })).toBe('/health/appointments/a-1');
     });
 
     it('routes NEW_EVENT and EVENT_REMINDER to events screen', () => {

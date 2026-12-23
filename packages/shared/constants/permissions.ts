@@ -240,11 +240,25 @@ export const ADMIN_PORTAL_ROLES = new Set<UserRole>([
   'HELPDESK_AGENT', 'HELPDESK_ADMIN', 'COMMITTEE_MEMBER',
   'ACCOUNTANT', 'READONLY_ADMIN',
   'VISITORS_ADMIN', 'COMMUNITY_FEED_ADMIN',
+]);
+
+export const STAFF_SELF_SERVICE_ROLES = new Set<UserRole>([
+  ...ADMIN_PORTAL_ROLES,
   'STAFF', 'CASHIER',
 ]);
 
 export const GUARD_ROLES = new Set<UserRole>([
   'GUARD', 'SECURITY',
+]);
+
+export const OPS_SELF_SERVICE_ROUTES = new Set(['parcels', 'passes', 'move-request']);
+export const OPS_CONTROL_ROLES = new Set<UserRole>([...ADMIN_PORTAL_ROLES, ...GUARD_ROLES]);
+export const OPS_ATTENDANCE_ROLES = new Set<UserRole>([...ADMIN_PORTAL_ROLES, ...GUARD_ROLES, 'STAFF']);
+
+export const HRM_MANAGEMENT_ROUTES = new Set([
+  'index', 'approvals', 'compliance', 'compliance-alerts',
+  'analytics', 'pool', 'jobs', 'integrations', 'forecasting',
+  'contractors', 'contractor-agency',
 ]);
 
 export const SPORTS_ADMIN_PORTAL_ROLES = new Set<UserRole>([

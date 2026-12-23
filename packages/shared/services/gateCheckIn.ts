@@ -1,6 +1,7 @@
 import { gatePassState } from './gatePassState';
 import { offlineGateEngine } from './offlineGateEngine';
-import type { QueueIdentity } from './requestQueue';
+import { requestQueue, type QueueIdentity } from './requestQueue';
+import { durableStorageAdapter } from './storageAdapter';
 import { VisitorActionError, visitorService, type VisitorDto } from './visitorService';
 
 type SavedOrRefused =
@@ -47,6 +48,25 @@ async function saveOnTablet(
     : { outcome: 'REFUSED', reason: saved.reason ?? 'Could not save this without a connection.' };
 }
 
+async function saveOfflinePhoto(
+  { pass, identity, photo }: GateAction & { photo?: string },
+): Promise<void> {
+  if (!photo || !identity) return;
+  const id = `photo-${pass.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const photoKey = `@mana/gate_photo_v1/${id}`;
+  try {
+    await durableStorageAdapter.setItem(photoKey, photo);
+    await requestQueue.enqueue(
+      { type: 'VISITOR_PHOTO', passId: pass.id, passCode: pass.passCode, photoKey },
+      identity,
+      id,
+    );
+  } catch {
+    // Do not drop an approved entry or leave an orphaned photo blob if storage fails.
+    await durableStorageAdapter.removeItem(photoKey).catch(() => undefined);
+  }
+}
+
 /**
  * Checks a visitor in, using the offline roster only when the server cannot be
  * reached. A refusal from the server is final.
@@ -59,7 +79,11 @@ export async function checkInAtGate(params: GateAction & { photo?: string }): Pr
     const answer = await askServer(() => visitorService.checkIn(params.pass.id, params.photo));
     if (answer) return answer.ok ? { outcome: 'ENTERED' } : { outcome: 'REFUSED', reason: answer.reason };
   }
-  return saveOnTablet(params, 'CHECK_IN');
+  const result = await saveOnTablet(params, 'CHECK_IN');
+  if (result.outcome === 'QUEUED' && params.photo) {
+    await saveOfflinePhoto(params);
+  }
+  return result;
 }
 
 /** Checks a visitor out, saving the exit on the tablet when the server cannot be reached. */

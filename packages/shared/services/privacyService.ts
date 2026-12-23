@@ -2,93 +2,113 @@ import apiClient from './apiClient';
 import type { UserPrivacySettingsDto, UserDataExportDto, DataDeletionRequestDto } from '@/types/api';
 
 export type ConsentPurposeCode =
-  | 'HEALTH_TREATMENT'
-  | 'HEALTH_RESEARCH'
-  | 'COMMUNITY_SERVICES'
+  | 'ESSENTIAL'
+  | 'PUSH_NOTIFICATIONS'
   | 'MARKETING'
   | 'ANALYTICS'
-  | 'LOCATION_SERVICES'
-  | 'THIRD_PARTY_SHARING';
+  | 'THIRD_PARTY_SHARING'
+  | 'BIOMETRIC'
+  | 'HEALTH_RECORDS'
+  | 'CAREGIVER_ACCESS';
 
 export interface ConsentRecord {
-  id: number;
   purposeCode: ConsentPurposeCode;
   purposeName: string;
+  description: string;
   action: 'GRANTED' | 'REVOKED';
-  grantedAt?: string;
-  revokedAt?: string;
-  noticeVersion: string;
+  /** When the user last changed it; empty if they never did. */
+  updatedAt?: string;
   isMandatory: boolean;
 }
 
 export interface RightsRequest {
   id: number;
-  requestType: 'ACCESS' | 'CORRECTION' | 'ERASURE' | 'PORTABILITY' | 'GRIEVANCE';
-  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'REJECTED';
+  requestType: 'ACCESS' | 'CORRECTION' | 'ERASURE' | 'PORTABILITY' | 'GRIEVANCE' | 'NOMINATION';
+  status: 'PENDING' | 'ACKNOWLEDGED' | 'IN_PROGRESS' | 'COMPLETED' | 'REJECTED';
   details?: string;
   response?: string;
   createdAt: string;
   dueDate: string;
-  completedAt?: string;
 }
 
 export interface HealthAccessEntry {
   id: number;
-  accessorType: string;
-  accessorName?: string;
-  accessType: 'VIEW' | 'DOWNLOAD' | 'SHARE' | 'DISCLOSE' | 'EXPORT';
+  accessorName: string;
+  byPatient: boolean;
   recordType: string;
-  purpose?: string;
   accessedAt: string;
 }
 
+// What the backend sends
+
+interface ConsentRow {
+  id: ConsentPurposeCode;
+  title: string;
+  description: string;
+  required: boolean;
+  granted: boolean;
+  updatedAt?: string | null;
+}
+
+interface RightsRow {
+  id: number;
+  rightType: RightsRequest['requestType'];
+  status: RightsRequest['status'];
+  description?: string | null;
+  adminNotes?: string | null;
+  createdAt: string;
+  dueBy: string;
+}
+
 export const privacyService = {
-  async getConsents(): Promise<ConsentRecord[]> {
-    return apiClient.get('/privacy/consents');
-  },
+  getConsents: (): Promise<ConsentRecord[]> =>
+    apiClient.get<ConsentRow[]>('/privacy/consents').then(r => r.data.map(row => ({
+      purposeCode: row.id,
+      purposeName: row.title,
+      description: row.description,
+      action: row.granted ? 'GRANTED' as const : 'REVOKED' as const,
+      updatedAt: row.updatedAt ?? undefined,
+      isMandatory: row.required,
+    }))),
 
-  async grantConsent(purposeCode: ConsentPurposeCode): Promise<void> {
-    return apiClient.post(`/privacy/consents/${purposeCode}/grant`, {});
-  },
+  grantConsent: (purpose: ConsentPurposeCode): Promise<void> =>
+    apiClient.post('/privacy/consents', { purpose, granted: true, collectionPoint: 'MOBILE' }).then(() => {}),
 
-  async revokeConsent(purposeCode: ConsentPurposeCode): Promise<void> {
-    return apiClient.delete(`/privacy/consents/${purposeCode}`);
-  },
+  revokeConsent: (purpose: ConsentPurposeCode): Promise<void> =>
+    apiClient.delete(`/privacy/consents/${purpose}`).then(() => {}),
 
-  async getRightsRequests(): Promise<RightsRequest[]> {
-    return apiClient.get('/privacy/rights-requests');
-  },
+  getRightsRequests: (): Promise<RightsRequest[]> =>
+    apiClient.get<RightsRow[]>('/privacy/data-rights').then(r => r.data.map(row => ({
+      id: row.id,
+      requestType: row.rightType,
+      status: row.status,
+      details: row.description ?? undefined,
+      response: row.adminNotes ?? undefined,
+      createdAt: row.createdAt,
+      dueDate: row.dueBy,
+    }))),
 
-  async submitRightsRequest(type: RightsRequest['requestType'], details: string): Promise<RightsRequest> {
-    return apiClient.post('/privacy/rights-requests', { requestType: type, details });
-  },
+  submitRightsRequest: (type: RightsRequest['requestType'], details: string): Promise<void> =>
+    apiClient.post('/privacy/data-rights', { rightType: type, description: details }).then(() => {}),
 
-  async getHealthAccessLog(): Promise<HealthAccessEntry[]> {
-    return apiClient.get('/privacy/health-access-log');
-  },
+  getHealthAccessLog: (): Promise<HealthAccessEntry[]> =>
+    apiClient.get<HealthAccessEntry[]>('/privacy/health-access-log').then(r => r.data),
 
-  // Legacy settings-screen methods
-  async getSettings(): Promise<UserPrivacySettingsDto> {
-    return apiClient.get('/privacy/settings');
-  },
+  getSettings: (): Promise<UserPrivacySettingsDto> =>
+    apiClient.get<UserPrivacySettingsDto>('/privacy/settings').then(r => r.data),
 
-  async updateSettings(settings: UserPrivacySettingsDto): Promise<UserPrivacySettingsDto> {
-    return apiClient.put('/privacy/settings', settings);
-  },
+  updateSettings: (settings: UserPrivacySettingsDto): Promise<UserPrivacySettingsDto> =>
+    apiClient.put<UserPrivacySettingsDto>('/privacy/settings', settings).then(r => r.data),
 
-  async getDeletionStatus(): Promise<DataDeletionRequestDto[]> {
-    return apiClient.get('/privacy/deletion-requests');
-  },
+  getDeletionStatus: (): Promise<DataDeletionRequestDto[]> =>
+    apiClient.get<DataDeletionRequestDto[]>('/privacy/deletion-request/status').then(r => r.data),
 
-  async exportMyData(): Promise<UserDataExportDto> {
-    return apiClient.post('/privacy/export', {});
-  },
+  exportMyData: (): Promise<UserDataExportDto> =>
+    apiClient.get<UserDataExportDto>('/privacy/my-data').then(r => r.data),
 
-  async requestDeletion(reason: string): Promise<DataDeletionRequestDto> {
-    return apiClient.post('/privacy/deletion-requests', { reason });
-  },
+  requestDeletion: (reason: string): Promise<DataDeletionRequestDto> =>
+    apiClient.post<DataDeletionRequestDto>('/privacy/deletion-request', { reason }).then(r => r.data),
 
-  async cancelDeletion(requestId: number): Promise<void> {
-    return apiClient.delete(`/privacy/deletion-requests/${requestId}`);
-  },
+  cancelDeletion: (requestId: number): Promise<void> =>
+    apiClient.post('/privacy/deletion-request/cancel', { requestId }).then(() => {}),
 };

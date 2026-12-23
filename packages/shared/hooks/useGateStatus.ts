@@ -10,6 +10,9 @@ export interface GateStatus {
   online: boolean;
   /** An admin has blocked this tablet. */
   blocked: boolean;
+  /** A new tablet waiting for an admin to approve it, with the code the admin sees. */
+  pending: boolean;
+  pendingDeviceId: string | null;
   /** This guard's entries and exits the server does not have yet. */
   waiting: number;
   /** The same for other guards, whose entries send only after they sign in on this tablet. */
@@ -37,6 +40,8 @@ async function readGateStatus(): Promise<GateStatus> {
   return {
     online: offlineSyncService.isOnline && offlineGateEngine.serverReachable,
     blocked: offlineGateEngine.blocked,
+    pending: offlineGateEngine.pending,
+    pendingDeviceId: offlineGateEngine.pendingDeviceId,
     waiting,
     waitingForOthers: unsent.length - waiting,
     needsReview: gateEntries.length - unsent.length,

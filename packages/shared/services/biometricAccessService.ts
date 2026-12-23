@@ -211,6 +211,14 @@ async function hmacSha256Hex(secret: string, message: string): Promise<string> {
 }
 
 export const biometricAccessService = {
+  /**
+   * Register the signed-in member's own face so attendance selfies can be matched. The server needs the
+   * BIOMETRIC consent first and extracts the template itself; the photo is not stored on the phone.
+   */
+  async enrollMyFace(req: { userId: number; communityId: number; personName: string; faceImageBase64: string; personType?: 'DOMESTIC_STAFF' | 'VENDOR_WORKER' | 'SECURITY_GUARD' | 'RESIDENT' }): Promise<void> {
+    await api.post('/v1/access/turnstiles/enroll', { personType: 'DOMESTIC_STAFF', ...req });
+  },
+
   async getVerifierStatus(): Promise<VerifierStatus> {
     try {
       const res = await api.get<VerifierStatus>('/api/v1/access/turnstiles/verifier-status');

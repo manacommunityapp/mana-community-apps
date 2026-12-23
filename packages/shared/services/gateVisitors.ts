@@ -68,24 +68,31 @@ export async function loadGateVisitors(communityId: number, isOnline: boolean): 
   return { visitors: await gatePassState.applyTo(visitors, syncedAt), savedAt: syncedAt };
 }
 
+const lastTenDigits = (value?: string): string => (value ?? '').replace(/\D/g, '').slice(-10);
+
 async function findSavedPass(passCode: string, communityId: number): Promise<GateVisitor> {
   const roster = await offlineGateEngine.getTrustedRoster(communityId);
   if ('bundle' in roster) {
     const { bundle } = roster;
     if (bundle.revokedPassCodes.includes(passCode)) throw new Error('Pass has been revoked or cancelled.');
-    const entry = bundle.entries.find((e) => e.entityType === 'VISITOR_PASS' && e.passCode === passCode);
+    // A pass code, or else an approved visitor's 6-digit OTP from the signed list.
+    const entry = bundle.entries.find((e) => e.entityType === 'VISITOR_PASS' && e.passCode === passCode)
+      ?? offlineGateEngine.findEntryByOtp(bundle, passCode);
     if (entry) {
       const visitor = toVisitor(entry, offlineGateEngine.adjustedNowMs(bundle));
       return (await gatePassState.applyTo([visitor], bundle.localSyncedAtMs ?? 0))[0];
     }
   }
   const saved = await readSavedList(communityId);
-  const visitor = saved?.visitors.find((v) => v.passCode === passCode);
+  const queryPhone = lastTenDigits(passCode);
+  const visitor = saved?.visitors.find(
+    (v) => v.passCode === passCode || (queryPhone.length === 10 && lastTenDigits(v.visitorPhone) === queryPhone),
+  );
   if (saved && visitor) return (await gatePassState.applyTo([visitor], saved.savedAt))[0];
   throw new Error(
     'reason' in roster
       ? roster.reason
-      : 'This pass is not on the list saved on this tablet. Finding a visitor by OTP or phone needs a connection.',
+      : 'This pass, OTP, or phone number is not on the list saved on this tablet.',
   );
 }
 

@@ -198,7 +198,8 @@ export const visitorService = {
 
   async denyEntry(id: number): Promise<VisitorDto> {
     try {
-      const res = await api.put<VisitorDto>(`/visitors/${id}/reject`);
+      // Turning a visitor away at the gate: works for approved visitors too, unlike a resident's reject.
+      const res = await api.put<VisitorDto>(`/visitors/${id}/deny`);
       return res.data;
     } catch (err: any) {
       throw new Error(err?.response?.data?.message || 'Failed to deny entry.');

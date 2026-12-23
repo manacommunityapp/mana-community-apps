@@ -3,18 +3,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { View, StyleSheet } from 'react-native';
 import { COLORS, RADIUS } from '@/constants/config';
 import { VENDOR_COLORS } from '@/constants/vendorTheme';
+import { useVendorAccess } from '@/hooks/useVendorAccess';
 
 type IoniconsName = keyof typeof Ionicons.glyphMap;
 
-const TAB_ITEMS: { name: string; title: string; icon: IoniconsName; badge?: number }[] = [
+const TAB_ITEMS: { name: string; title: string; icon: IoniconsName; financeOnly?: boolean }[] = [
   { name: 'dashboard', title: 'Dashboard', icon: 'grid' },
-  { name: 'bookings', title: 'Bookings', icon: 'calendar', badge: 2 },
-  { name: 'work-orders', title: 'Jobs', icon: 'construct', badge: 4 },
-  { name: 'payments', title: 'Payments', icon: 'wallet' },
+  { name: 'bookings', title: 'Bookings', icon: 'calendar' },
+  { name: 'work-orders', title: 'Jobs', icon: 'construct' },
+  { name: 'payments', title: 'Payments', icon: 'wallet', financeOnly: true },
   { name: 'profile', title: 'Profile', icon: 'person' },
 ];
 
 export default function VendorTabsLayout() {
+  const { canViewFinance } = useVendorAccess();
+
   return (
     <Tabs
       screenOptions={{
@@ -31,6 +34,7 @@ export default function VendorTabsLayout() {
           name={tab.name}
           options={{
             title: tab.title,
+            href: tab.financeOnly && !canViewFinance ? null : undefined,
             tabBarIcon: ({ focused, size }) => (
               <View style={[s.iconWrap, focused && s.iconWrapActive]}>
                 <Ionicons
@@ -40,8 +44,6 @@ export default function VendorTabsLayout() {
                 />
               </View>
             ),
-            tabBarBadge: tab.badge,
-            tabBarBadgeStyle: s.badge,
           }}
         />
       ))}

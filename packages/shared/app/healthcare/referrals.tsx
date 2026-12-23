@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { healthcareService, isHealthOffice, Referral } from '../../services/healthcareService';
 import { ConsentGate } from '@/components/privacy/ConsentGate';
 import { useAuth } from '@/hooks/useAuth';
+import { useRecordsOf } from '@/hooks/useRecordsOf';
 
 const URGENCY_COLORS: Record<string, { bg: string; text: string }> = {
   URGENT: { bg: '#fef2f2', text: '#dc2626' },
@@ -85,18 +86,18 @@ function ReferralTimeline({ status, issuedAt, acceptedAt, completedAt }: {
 }
 
 function ReferralsContent() {
-  const userId = useAuth(s => s.user?.id);
+  const { patientId, asCaregiver, patientName } = useRecordsOf();
   const office = useAuth(s => isHealthOffice(s.roles));
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    if (!userId) return;
+    if (!patientId) return;
     setLoading(true);
-    try { setReferrals(office ? await healthcareService.listReferrals() : await healthcareService.listReferralsForPatient(userId)); }
+    try { setReferrals(office && !asCaregiver ? await healthcareService.listReferrals() : await healthcareService.listReferralsForPatient(patientId)); }
     catch { Alert.alert('Error', 'Failed to load referrals'); }
     finally { setLoading(false); }
-  }, [office, userId]);
+  }, [office, asCaregiver, patientId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -104,6 +105,7 @@ function ReferralsContent() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      {asCaregiver && <Text style={styles.viewing}>Records of {patientName ?? `patient #${patientId}`}</Text>}
       <FlatList
         data={referrals}
         keyExtractor={i => String(i.id)}
@@ -149,8 +151,8 @@ function ReferralsContent() {
 export default function ReferralsScreen() {
   return (
     <ConsentGate
-      purpose="HEALTH_TREATMENT"
-      purposeLabel="Health Treatment"
+      purpose="HEALTH_RECORDS"
+      purposeLabel="Health Records"
       description="Access to your specialist referrals requires consent to use your health data for treatment purposes."
     >
       <ReferralsContent />
@@ -159,6 +161,7 @@ export default function ReferralsScreen() {
 }
 
 const styles = StyleSheet.create({
+  viewing: { paddingHorizontal: 16, paddingTop: 12, fontSize: 13, fontWeight: '600', color: '#2563eb' },
   safe: { flex: 1, backgroundColor: '#f8fafc' },
   card: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginBottom: 10, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, elevation: 1 },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },

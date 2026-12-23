@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,23 +8,34 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
+import { useVendorAccess } from '@/hooks/useVendorAccess';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
 import { vendorService } from '@/services/vendorService';
 import type { VendorSettlement } from '@/types/vendor';
 
 export default function VendorSettlementsScreen() {
   const { user } = useAuth();
+  const { canViewFinance, primaryVendorId, isLoading: accessLoading } = useVendorAccess();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<'ALL' | 'ESCROW' | 'PAID'>('ALL');
-  const vendorId = (user as any)?.vendorId || (user?.id ? String(user.id) : 'v1');
+  const vendorId = primaryVendorId ?? ((user as { vendorId?: string | number } | null)?.vendorId ? String((user as { vendorId?: string | number }).vendorId) : undefined);
+
+  useEffect(() => {
+    if (!accessLoading && !canViewFinance) {
+      Alert.alert('Access Denied', 'Financial payouts and settlements are restricted to owners and accountants.');
+      router.replace('/vendor/tabs/dashboard');
+    }
+  }, [accessLoading, canViewFinance, router]);
 
   const { data: settlements = [], isLoading } = useQuery({
     queryKey: ['vendor-settlements', vendorId],
     queryFn: () => vendorService.getSettlements(vendorId),
+    enabled: !accessLoading && canViewFinance,
   });
 
   const payoutMutation = useMutation({
@@ -50,7 +61,7 @@ export default function VendorSettlementsScreen() {
     .filter(s => s.payoutStatus === 'ESCROW_HOLD')
     .reduce((acc, s) => acc + s.netPayoutAmount, 0);
 
-  if (isLoading) {
+  if (accessLoading || !canViewFinance || isLoading) {
     return (
       <View style={s.center}>
         <ActivityIndicator size="large" color={COLORS.primary} />

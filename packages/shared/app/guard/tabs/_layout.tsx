@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS } from '@/constants/config';
 import { GUARD_COLORS } from '@/constants/guardTheme';
+import { useGateBadges } from '@/hooks/useGateBadges';
 
 type IoniconsName = keyof typeof Ionicons.glyphMap;
 
@@ -44,6 +45,7 @@ function TabIcon({
 }
 
 export default function GuardTabsLayout() {
+  const badges = useGateBadges();
   return (
     <Tabs
       screenOptions={{
@@ -67,7 +69,7 @@ export default function GuardTabsLayout() {
         name="visitors"
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon icon="people-outline" iconFocused="people" label={t('guard.tabVisitors')} focused={focused} badgeCount={4} />
+            <TabIcon icon="people-outline" iconFocused="people" label={t('guard.tabVisitors')} focused={focused} badgeCount={badges.expected} />
           ),
         }}
       />
@@ -75,7 +77,7 @@ export default function GuardTabsLayout() {
         name="incidents"
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon icon="warning-outline" iconFocused="warning" label={t('guard.tabIncidents')} focused={focused} badgeCount={2} />
+            <TabIcon icon="warning-outline" iconFocused="warning" label={t('guard.tabIncidents')} focused={focused} badgeCount={badges.openIncidents} />
           ),
         }}
       />

@@ -4,6 +4,8 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { healthService } from "@/services/healthService";
+import { emergencyService } from "@/services/emergencyService";
+import { useAuth } from "@/hooks/useAuth";
 import { HealthEmergencyContactDto } from "@/types/health";
 import { RADIUS, SHADOWS, FONTS } from "@/constants/config";
 
@@ -210,13 +212,34 @@ export default function EmergencyHealthScreen() {
     healthService.getEmergencyContacts().then(setContacts);
   }, []);
 
+  const user = useAuth((s) => s.user);
+
+  // The same SOS as the Emergency screen: it only says help is coming once the server has it.
+  const sendSos = async () => {
+    try {
+      await emergencyService.triggerSOS({
+        category: "MEDICAL",
+        emergencyType: "MEDICAL",
+        description: "Medical emergency (sent from Health)",
+        tower: user?.tower,
+        flatNumber: user?.flatNumber,
+      });
+      Alert.alert("SOS sent", "Security and the on-duty responders have been notified. Keep your phone with you.");
+    } catch {
+      Alert.alert("SOS NOT sent", "We could not reach the server, so nobody has been notified. Call 108 for an ambulance now.", [
+        { text: "Call 108", onPress: () => Linking.openURL("tel:108") },
+        { text: "Close", style: "cancel" },
+      ]);
+    }
+  };
+
   const handleSos = () => {
     Alert.alert(
-      "🚨 Broadcast Medical SOS",
-      "This will immediately notify Security Control Room, on-call ambulance and configured primary responders.",
+      "🚨 Send medical SOS?",
+      "This notifies your society's security and on-duty responders.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "DISPATCH SOS", style: "destructive", onPress: () => Alert.alert("SOS Dispatched", "Security & on-call medical response team notified.") }
+        { text: "SEND SOS", style: "destructive", onPress: () => void sendSos() }
       ]
     );
   };
@@ -227,9 +250,19 @@ export default function EmergencyHealthScreen() {
       return;
     }
     setCallbackLoading(true);
-    await new Promise(r => setTimeout(r, 700));
-    setCallbackLoading(false);
-    setCallbackSubmitted(true);
+    try {
+      await healthService.requestEmergencyCallback({
+        callerName: callbackName.trim() || user?.fullName || user?.name || "Resident",
+        callerPhone: callbackPhone.trim(),
+        emergencyDescription: callbackDesc.trim(),
+        address: callbackAddress.trim(),
+      });
+      setCallbackSubmitted(true);
+    } catch (e) {
+      Alert.alert("Request not sent", e instanceof Error ? e.message : "Please try again, or call 108 in an emergency.");
+    } finally {
+      setCallbackLoading(false);
+    }
   };
 
   return (
@@ -299,7 +332,7 @@ export default function EmergencyHealthScreen() {
         <BloodBankSection />
 
         {/* Emergency Contacts */}
-        <Text style={styles.sectionHeader}>Verified Community Emergency Contacts</Text>
+        <Text style={styles.sectionHeader}>Emergency Contacts</Text>
         {contacts.map(c => (
           <View key={c.id} style={styles.card}>
             <View style={{ flex: 1 }}>
@@ -308,15 +341,17 @@ export default function EmergencyHealthScreen() {
                 {c.is24x7 && <Text style={styles.pill247}>24x7 Active</Text>}
               </View>
               <Text style={styles.name}>{c.name}</Text>
-              <Text style={styles.addr}>{c.address} • {c.distanceKm} km away</Text>
+              {c.address ? <Text style={styles.addr}>{c.address}</Text> : null}
             </View>
             <View style={styles.cardActions}>
-              <TouchableOpacity
-                style={styles.directionsBtn}
-                onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(c.address)}`)}
-              >
-                <Ionicons name="navigate" size={14} color="#0D9488" />
-              </TouchableOpacity>
+              {c.address ? (
+                <TouchableOpacity
+                  style={styles.directionsBtn}
+                  onPress={() => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(c.address)}`)}
+                >
+                  <Ionicons name="navigate" size={14} color="#0D9488" />
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
                 style={styles.callBtn}
                 onPress={() => Linking.openURL(`tel:${c.phone}`)}

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { reportUnhandledMutation } from '@/utils/reportUnhandledMutation';
 import { AppState, LogBox } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
@@ -31,8 +31,9 @@ import { offlineSyncService } from '@/services/offlineSyncService';
 import { backgroundSync } from '@/services/backgroundSync';
 import { registerBackgroundSyncTask } from '@/services/backgroundSyncTask';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
-import { getPortalForRole } from '@/hooks/useRoleSwitcher';
-import { currentApp, currentAppOwns, homeForRoles, roleAllowed } from './currentApp';
+import { defaultHomeForRoles } from '@/hooks/useRoleSwitcher';
+import { currentApp, currentAppId, currentAppOwns, roleAllowed } from './currentApp';
+import { deviceMode, type LocalDeviceMode } from '@/services/communityDeviceService';
 import { WrongAppScreen } from './WrongAppScreen';
 import { useAppBiometrics } from '@/hooks/useAppBiometrics';
 import { BiometricLockModal } from '@/components/security/BiometricLockModal';
@@ -53,14 +54,23 @@ const queryClient = new QueryClient({
 });
 
 function AuthGuard() {
-  const { isAuthenticated, isLoading, user, roles, loadUser, logout, updateUser } = useAuth();
+  const { isAuthenticated, isLoading, isGuard, user, roles, workforceCapabilities, workforceLoaded, loadUser, logout, updateUser } = useAuth();
   const router   = useRouter();
   const segments = useSegments();
+  const effectiveRoles = [...roles, ...workforceCapabilities];
+  // What this tablet was set up as (clubhouse counter or lobby display), if anything.
+  const [localMode, setLocalMode] = useState<LocalDeviceMode | null | undefined>(deviceMode.peek());
+  const hostsDeviceModes = currentAppOwns('/lobby-display');
 
   const isPending  = user?.status === 'PENDING' || user?.status === 'SUSPENDED';
+  const { isLocked, lock, unlock } = useAppBiometrics();
 
   usePushNotifications(isAuthenticated && !isPending);
-  useIdleTimeout(isAuthenticated && !isPending, logout);
+  useIdleTimeout(isAuthenticated && !isPending, logout, {
+    preferLock: currentAppId === 'gate' || isGuard,
+    userId: user?.id,
+    onLock: lock,
+  });
   useDeviceSecurity();
   useRealtimeSync(isAuthenticated && !isPending);
 
@@ -79,6 +89,12 @@ function AuthGuard() {
   useEffect(() => { loadUser(); }, []);
 
   useEffect(() => {
+    if (!hostsDeviceModes) return;
+    void deviceMode.get().then(setLocalMode);
+    return deviceMode.subscribe(setLocalMode);
+  }, [hostsDeviceModes]);
+
+  useEffect(() => {
     if (!isAuthenticated) return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
@@ -94,8 +110,16 @@ function AuthGuard() {
     const group = segments[0] as string | undefined;
     const inAuth        = group === 'auth';
     const inOnboarding  = group === 'onboarding';
+    const inDisplay     = group === 'lobby-display';
 
     if (!isAuthenticated) {
+      // A lobby display runs signed out; send a display tablet back to it, never to sign-in.
+      if (inDisplay) return;
+      if (hostsDeviceModes && localMode === undefined) return;
+      if (hostsDeviceModes && localMode?.kind === 'LOBBY_DISPLAY' && !inAuth) {
+        router.replace('/lobby-display' as any);
+        return;
+      }
       // Not logged in → this app's welcome or sign-in screen
       const entryNeedsAuth = !currentApp.entry.startsWith('/onboarding');
       if (!inAuth && (entryNeedsAuth || !inOnboarding)) router.replace(currentApp.entry as any);
@@ -108,26 +132,28 @@ function AuthGuard() {
       return;
     }
 
+    // Wait for workforce capability resolution on apps that gate by linked driver/worker/doctor/HR records.
+    if (currentApp.workforceGate && !workforceLoaded && !roleAllowed(effectiveRoles)) {
+      return;
+    }
+
     // No role for this app: WrongAppOverlay explains, so don't enter any portal.
-    if (!roleAllowed(roles)) return;
+    if (!roleAllowed(effectiveRoles)) return;
 
     // Fully verified — send to role-appropriate home
     if (inOnboarding || inAuth) {
+      // The clubhouse counter tablet opens the counter for whoever signs in on it.
+      if (hostsDeviceModes && localMode?.kind === 'CLUBHOUSE_COUNTER') {
+        router.replace('/device-mode/counter' as any);
+        return;
+      }
       const rawRoles = (user?.roles && user.roles.length > 0)
         ? user.roles
         : (user?.role ? [user.role] : []);
-      const upperRoles = rawRoles.map((r) => String(r).trim().toUpperCase());
-
-      const RESIDENT_ROLES = new Set(['USER', 'RESIDENT', 'MEMBER', 'OWNER', 'TENANT']);
-      const privilegedRole = upperRoles.find((r) => !RESIDENT_ROLES.has(r));
-      const portal = privilegedRole ? getPortalForRole(privilegedRole) : null;
-      // A portal that now lives in another app falls back to this app's home.
-      const home = portal && currentAppOwns(portal.route) ? portal.route : homeForRoles(upperRoles);
+      const home = defaultHomeForRoles([...rawRoles, ...workforceCapabilities]);
       router.replace(home as any);
     }
-  }, [isAuthenticated, isLoading, isPending, segments, roles]);
-
-  const { isLocked, unlock } = useAppBiometrics();
+  }, [isAuthenticated, isLoading, isPending, segments, roles, workforceCapabilities, workforceLoaded, localMode]);
 
   return (
     <BiometricLockModal
@@ -144,8 +170,10 @@ function ThemedStatusBar() {
 
 /** Covers the app when the signed-in account has none of the roles it serves. */
 function WrongAppOverlay() {
-  const { isAuthenticated, isPending, roles, logout } = useAuth();
-  if (!isAuthenticated || isPending || roleAllowed(roles)) return null;
+  const { isAuthenticated, isPending, roles, workforceCapabilities, workforceLoaded, logout } = useAuth();
+  const effectiveRoles = [...roles, ...workforceCapabilities];
+  const waitingForWorkforce = Boolean(currentApp.workforceGate) && !workforceLoaded;
+  if (!isAuthenticated || isPending || waitingForWorkforce || roleAllowed(effectiveRoles)) return null;
   return <WrongAppScreen onSignOut={logout} />;
 }
 

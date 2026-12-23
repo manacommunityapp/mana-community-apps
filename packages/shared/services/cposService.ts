@@ -9,6 +9,7 @@ import type {
   TenantKycDocument,
   TenantKycSummary,
   CrmLead,
+  CrmLeadStage,
   CrmPipelineSummary,
   CreateCrmLeadRequest,
 } from '@/types/cpos';
@@ -28,27 +29,89 @@ export interface CPOSOccupancyDto {
   pendingNocs: number;
 }
 
-export const cposService = {
-  // ── Ownership Controller: /cpos/ownership or /cpos/properties/mine
-  async getMyProperties(): Promise<PropertyUnitDto[]> {
-    try {
-      const res = await api.get<PropertyUnitDto[]>('/api/v1/cpos/ownership');
-      if (Array.isArray(res.data)) return res.data;
-    } catch {}
+// The CRM lives at /v1/cpos/crm on the server, with its own field names and stages
+// (NEW, CONTACTED, QUALIFIED, SITE_VISIT, NEGOTIATION, CLOSED, LOST). Translate here so the screens keep theirs.
+// The server has no separate agreement stage: it is part of NEGOTIATION.
+const CRM = '/v1/cpos/crm';
+const SERVER_TO_STAGE: Record<string, CrmLeadStage> = {
+  NEW: 'INQUIRY', CONTACTED: 'INQUIRY', QUALIFIED: 'INQUIRY',
+  SITE_VISIT: 'SITE_VISIT', NEGOTIATION: 'NEGOTIATION', CLOSED: 'CLOSED_WON', LOST: 'CLOSED_LOST',
+};
+const STAGE_TO_SERVER: Partial<Record<CrmLeadStage, string>> = {
+  INQUIRY: 'CONTACTED', SITE_VISIT: 'SITE_VISIT', NEGOTIATION: 'NEGOTIATION', AGREEMENT: 'NEGOTIATION', CLOSED_WON: 'CLOSED', CLOSED_LOST: 'LOST',
+};
+const LAKH = 100000;
 
+export function toLease(raw: any): import('@/types/cpos').LeaseAgreementDto {
+  return {
+    id: raw?.id,
+    unitNumber: String(raw?.unitNumber ?? ''),
+    tenantName: String(raw?.tenantName ?? 'Tenant'),
+    tenantPhone: String(raw?.tenantPhone ?? ''),
+    monthlyRent: Number(raw?.monthlyRent ?? 0),
+    depositAmount: Number(raw?.depositAmount ?? 0),
+    startDate: raw?.startDate ?? '',
+    endDate: raw?.endDate ?? '',
+    daysToExpiry: raw?.daysToExpiry == null ? Number.POSITIVE_INFINITY : Number(raw.daysToExpiry),
+    renewalStatus: raw?.renewalStatus ?? 'ACTIVE',
+    policeVerification: !!raw?.policeVerification,
+  };
+}
+
+export function toCrmLead(raw: any): CrmLead {
+  const lakhs = raw?.budgetLakhs != null ? Number(raw.budgetLakhs) : undefined;
+  const rental = String(raw?.leadType ?? '').toUpperCase() === 'RENTAL';
+  return {
+    id: String(raw?.id ?? ''),
+    name: raw?.leadName ?? raw?.name ?? '',
+    phone: raw?.phone ?? '',
+    email: raw?.email ?? undefined,
+    unitNumber: raw?.unitNumber ?? '',
+    dealType: rental ? 'RENTAL' : 'SALE',
+    stage: SERVER_TO_STAGE[String(raw?.stage ?? 'NEW').toUpperCase()] ?? 'INQUIRY',
+    source: (raw?.source ?? 'PORTAL') as CrmLead['source'],
+    askingPrice: lakhs != null && !rental ? lakhs * LAKH : undefined,
+    monthlyRent: lakhs != null && rental ? lakhs * LAKH : undefined,
+    notes: raw?.followUpNote ?? undefined,
+    nextFollowUp: raw?.followUpAt ?? undefined,
+    createdAt: raw?.createdAt ?? '',
+    updatedAt: raw?.updatedAt ?? '',
+    assignedTo: raw?.assignedTo ?? undefined,
+    tags: Array.isArray(raw?.tags) ? raw.tags : undefined,
+    approvalStatus: raw?.approvalStatus ?? undefined,
+    approvalReason: raw?.approvalReason ?? undefined,
+    approvalComment: raw?.approvalComment ?? undefined,
+  };
+}
+
+/** Pipeline totals counted from the leads (the server's analytics has a different shape). */
+export function crmSummary(leads: CrmLead[]): CrmPipelineSummary {
+  const count = (st: CrmLeadStage) => leads.filter((l) => l.stage === st).length;
+  return {
+    totalLeads: leads.length,
+    inquiry: count('INQUIRY'),
+    siteVisit: count('SITE_VISIT'),
+    negotiation: count('NEGOTIATION'),
+    agreement: count('AGREEMENT'),
+    closedWon: count('CLOSED_WON'),
+    closedLost: count('CLOSED_LOST'),
+    totalPipelineValue: leads.reduce((sum, l) => sum + (l.askingPrice ?? 0), 0),
+  };
+}
+
+const crmError = (e: unknown, fallback: string) =>
+  new Error((e as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback);
+
+export const cposService = {
+  async getMyProperties(): Promise<PropertyUnitDto[]> {
     const res = await api.get<PropertyUnitDto[]>('/cpos/properties/mine');
     return Array.isArray(res.data) ? res.data : [];
   },
 
-  // ── Occupancy Controller: /cpos/occupancy or /cpos/nocs
   async getNocRequests(): Promise<MoveInOutNocDto[]> {
-    try {
-      const res = await api.get<MoveInOutNocDto[]>('/api/v1/cpos/occupancy/nocs');
-      if (Array.isArray(res.data)) return res.data;
-    } catch {}
-
-    const res = await api.get<MoveInOutNocDto[]>('/cpos/nocs');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any>('/cpos/nocs');
+    const rows = Array.isArray(res.data) ? res.data : res.data?.content;
+    return Array.isArray(rows) ? rows : [];
   },
 
   async requestNoc(payload: Partial<MoveInOutNocDto>): Promise<MoveInOutNocDto> {
@@ -56,63 +119,39 @@ export const cposService = {
     return res.data;
   },
 
-  // ── Finance Controller: /cpos/finance or /api/v1/cpos/finance
   async getFinanceOverview(): Promise<CPOSFinanceDto> {
-    try {
-      const res = await api.get<CPOSFinanceDto>('/api/v1/cpos/finance');
-      if (res.data) return res.data;
-    } catch {}
-
     const res = await api.get<CPOSFinanceDto>('/cpos/finance');
     return res.data;
   },
 
-  // ── Document Vault
   async getDocuments(): Promise<FlatDocumentDto[]> {
-    const res = await api.get<FlatDocumentDto[]>('/cpos/documents');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any>('/cpos/documents');
+    const rows = Array.isArray(res.data) ? res.data : res.data?.content;
+    return Array.isArray(rows) ? rows : [];
   },
 
-  // ── AI Platform Controller: /cpos/ai-insights or /api/v1/cpos/ai-platform
   async getAIInsights(): Promise<AIPropertyInsightDto[]> {
-    try {
-      const res = await api.get<AIPropertyInsightDto[]>('/api/v1/cpos/ai-platform');
-      if (Array.isArray(res.data)) return res.data;
-    } catch {}
-
-    const res = await api.get<AIPropertyInsightDto[]>('/cpos/ai-insights');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any>('/cpos/ai-insights');
+    const rows = Array.isArray(res.data) ? res.data : res.data?.insights;
+    return Array.isArray(rows) ? rows : [];
   },
 
-  // ── Unit Directory & Floor Plan ───────────────────────────────────
   async getUnitDirectory(tower?: string): Promise<FloorPlanUnit[]> {
-    try {
-      const res = await api.get<FloorPlanUnit[]>('/cpos/units', {
-        params: tower ? { tower } : {},
-      });
-      if (Array.isArray(res.data)) return res.data;
-    } catch {}
-
-    const res = await api.get<FloorPlanUnit[]>('/api/v1/cpos/properties/directory', {
-      params: tower ? { tower } : {},
-    });
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any>('/cpos/units', { params: tower ? { tower } : {} });
+    const rows = Array.isArray(res.data) ? res.data : res.data?.content;
+    return Array.isArray(rows) ? rows : [];
   },
 
   async getTowerSummaries(): Promise<TowerSummary[]> {
-    const res = await api.get<TowerSummary[]>('/cpos/towers/summary');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any>('/cpos/towers/summary');
+    const rows = Array.isArray(res.data) ? res.data : res.data?.towers;
+    return Array.isArray(rows) ? rows : [];
   },
 
-  // ── Tenant KYC Vault ──────────────────────────────────────────────
   async getTenantKycDocuments(): Promise<TenantKycDocument[]> {
-    try {
-      const res = await api.get<TenantKycDocument[]>('/cpos/tenants/kyc');
-      if (Array.isArray(res.data)) return res.data;
-    } catch {}
-
-    const res = await api.get<TenantKycDocument[]>('/api/v1/cpos/occupancy/kyc');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any>('/cpos/tenants/kyc');
+    const rows = Array.isArray(res.data) ? res.data : res.data?.content;
+    return Array.isArray(rows) ? rows : [];
   },
 
   async getTenantKycSummary(): Promise<TenantKycSummary> {
@@ -122,77 +161,103 @@ export const cposService = {
 
   // ── CRM Pipeline ──────────────────────────────────────────────────
   async getCrmLeads(): Promise<CrmLead[]> {
-    try {
-      const res = await api.get<CrmLead[]>('/cpos/crm/leads');
-      if (Array.isArray(res.data)) return res.data;
-    } catch {}
-
-    const res = await api.get<CrmLead[]>('/api/v1/cpos/crm/pipeline');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any>(`${CRM}/leads`, { params: { size: 100 } });
+    const rows = Array.isArray(res.data) ? res.data : res.data?.content;
+    return Array.isArray(rows) ? rows.map(toCrmLead) : [];
   },
 
   async getCrmPipelineSummary(): Promise<CrmPipelineSummary> {
-    const res = await api.get<CrmPipelineSummary>('/cpos/crm/summary');
-    return res.data;
+    return crmSummary(await cposService.getCrmLeads());
   },
 
   async createCrmLead(data: CreateCrmLeadRequest): Promise<CrmLead> {
+    const price = data.dealType === 'RENTAL' ? data.monthlyRent : data.askingPrice;
     try {
-      const res = await api.post<CrmLead>('/cpos/crm/leads', data);
-      return res.data;
-    } catch {
-      const res = await api.post<CrmLead>('/api/v1/cpos/crm/pipeline', data);
-      return res.data;
+      const res = await api.post(`${CRM}/leads`, {
+        leadName: data.name,
+        phone: data.phone,
+        email: data.email,
+        source: data.source,
+        leadType: data.dealType,
+        budgetLakhs: price ? Math.max(1, Math.round(price / LAKH)) : undefined,
+      });
+      const lead = toCrmLead(res.data);
+      // The server keeps no unit or notes on a lead; record them as its first note.
+      const note = [data.unitNumber && `Unit ${data.unitNumber}`, data.notes].filter(Boolean).join('. ');
+      if (note && lead.id) await api.post(`${CRM}/leads/${lead.id}/activities`, { type: 'NOTE', note }).catch(() => undefined);
+      return { ...lead, unitNumber: data.unitNumber, notes: data.notes };
+    } catch (e) {
+      throw crmError(e, 'Could not add the lead.');
     }
   },
 
-  async updateCrmLeadStage(id: string, stage: string): Promise<CrmLead> {
+  async updateCrmLeadStage(id: string, stage: string, reason?: string): Promise<CrmLead> {
+    const serverStage = STAGE_TO_SERVER[stage as CrmLeadStage];
+    if (!serverStage) throw new Error('That stage is not available.');
     try {
-      const res = await api.put<CrmLead>(`/cpos/crm/leads/${id}/stage`, null, {
-        params: { stage },
-      });
-      return res.data;
-    } catch {
-      const res = await api.put<CrmLead>(`/api/v1/cpos/crm/pipeline/${id}/stage`, null, {
-        params: { stage },
-      });
-      return res.data;
+      const res = await api.put(`${CRM}/leads/${id}/stage`, { stage: serverStage, reason });
+      return toCrmLead(res.data);
+    } catch (e) {
+      throw crmError(e, 'Could not move the lead.');
     }
   },
 
   async sendLeadSms(id: string, message: string): Promise<void> {
-    await api.post(`/v1/cpos/crm/leads/${id}/sms`, { message });
+    await api.post(`${CRM}/leads/${id}/sms`, { message });
   },
 
   async requestLeadApproval(id: string, reason: string): Promise<CrmLead> {
-    const res = await api.post<CrmLead>(`/v1/cpos/crm/leads/${id}/request-approval`, { reason });
-    return res.data;
+    const res = await api.post(`${CRM}/leads/${id}/request-approval`, { reason });
+    return toCrmLead(res.data);
   },
 
   async getLeadsAwaitingApproval(): Promise<CrmLead[]> {
-    const res = await api.get<CrmLead[]>('/v1/cpos/crm/leads/pending-approval');
-    return res.data;
+    const res = await api.get<any[]>(`${CRM}/leads/pending-approval`);
+    return Array.isArray(res.data) ? res.data.map(toCrmLead) : [];
   },
 
   async approveOrRejectLead(id: string, approved: boolean, comment?: string): Promise<CrmLead> {
-    const res = await api.post<CrmLead>(`/v1/cpos/crm/leads/${id}/approve`, { approved, comment });
-    return res.data;
+    const res = await api.post(`${CRM}/leads/${id}/approve`, { approve: approved, comment });
+    return toCrmLead(res.data);
   },
 
   // ── Broker Commissions & Leases ──────────────────────────────────
   async getBrokers(): Promise<import('@/types/cpos').BrokerDto[]> {
-    const res = await api.get<import('@/types/cpos').BrokerDto[]>('/cpos/crm/brokers');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any[]>(`${CRM}/brokers`);
+    return Array.isArray(res.data)
+      ? res.data.map((b: any) => ({ id: b.id, name: b.brokerName ?? b.name ?? '', agency: b.firmName ?? undefined, phone: b.phone, email: b.email, dealsClosed: b.closedLeads }))
+      : [];
   },
 
   async getBrokerCommissions(): Promise<import('@/types/cpos').BrokerCommissionDto[]> {
-    const res = await api.get<import('@/types/cpos').BrokerCommissionDto[]>('/cpos/crm/commissions');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any[]>(`${CRM}/commissions`);
+    return Array.isArray(res.data)
+      ? res.data.map((c: any) => ({
+          id: c.id, brokerId: c.brokerId, brokerName: c.brokerName ?? '', leadName: c.leadName ?? '', unitNumber: '',
+          dealValue: c.budgetLakhs != null ? Number(c.budgetLakhs) * LAKH : 0,
+          commissionPercentage: Number(c.commissionRate ?? 0),
+          commissionAmount: Number(c.commissionLakhs ?? 0) * LAKH,
+          status: (c.status === 'PENDING' ? 'PENDING_REVIEW' : c.status === 'REJECTED' ? 'DISPUTED' : c.status) as any,
+          invoiceNumber: c.glVoucherNumber ?? undefined,
+          paidDate: c.paidAt ?? undefined,
+        }))
+      : [];
   },
 
+  /** Current tenants' leases (dates, rent, deposit, police verification) from the tenancy records. */
   async getLeaseAgreements(): Promise<import('@/types/cpos').LeaseAgreementDto[]> {
-    const res = await api.get<import('@/types/cpos').LeaseAgreementDto[]>('/cpos/rental/leases');
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any[]>('/cpos/leases');
+    return Array.isArray(res.data) ? res.data.map(toLease) : [];
+  },
+
+  /** Extend a lease by whole months from its current end (or today, if it has ended). */
+  async renewLease(tenantId: string | number, months = 11, monthlyRent?: number): Promise<import('@/types/cpos').LeaseAgreementDto> {
+    const res = await api.post<any>(`/cpos/leases/${tenantId}/renew`, { months, monthlyRent });
+    return toLease(res.data);
+  },
+
+  async updateLease(tenantId: string | number, data: { monthlyRent?: number; depositAmount?: number; startDate?: string; endDate?: string }): Promise<import('@/types/cpos').LeaseAgreementDto> {
+    const res = await api.put<any>(`/cpos/leases/${tenantId}`, data);
+    return toLease(res.data);
   },
 };
-

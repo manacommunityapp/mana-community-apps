@@ -15,17 +15,19 @@ import {
 } from '@/services/vehicleCareService';
 
 const PLAN_STATUS_CFG: Record<PlanStatus, { label: string; color: string; bg: string }> = {
+  PENDING_PAYMENT: { label: 'Waiting for payment', color: '#B45309', bg: '#FEF3C7' },
   ACTIVE:    { label: 'Active',    color: '#059669', bg: '#DCFCE7' },
   PAUSED:    { label: 'Paused',    color: '#D97706', bg: '#FEF3C7' },
   CANCELLED: { label: 'Cancelled', color: '#DC2626', bg: '#FEE2E2' },
   EXPIRED:   { label: 'Expired',   color: '#6B7280', bg: '#F1F5F9' },
 };
 
-function ActivePlanCard({ plan, onPause, onResume, onCancel }: {
+function ActivePlanCard({ plan, onPause, onResume, onCancel, onPay }: {
   plan: WashPlan;
   onPause: () => void;
   onResume: () => void;
   onCancel: () => void;
+  onPay: () => void;
 }) {
   const cfg = PLAN_STATUS_CFG[plan.status];
   const creditsLeft = plan.creditsTotal - plan.creditsUsed;
@@ -68,6 +70,14 @@ function ActivePlanCard({ plan, onPause, onResume, onCancel }: {
       </LinearGradient>
 
       <View style={styles.planActions}>
+        {plan.status === 'PENDING_PAYMENT' && (
+          <TouchableOpacity onPress={onPay} style={styles.planActionBtn}>
+            <Ionicons name="card-outline" size={16} color={COLORS.primary} />
+            <Text style={[styles.planActionText, { color: COLORS.primary }]}>
+              Pay{plan.price > 0 ? ` ₹${plan.price}` : ''} to start
+            </Text>
+          </TouchableOpacity>
+        )}
         {plan.status === 'ACTIVE' && (
           <TouchableOpacity onPress={onPause} style={styles.planActionBtn}>
             <Ionicons name="pause-circle-outline" size={16} color="#D97706" />
@@ -80,7 +90,7 @@ function ActivePlanCard({ plan, onPause, onResume, onCancel }: {
             <Text style={[styles.planActionText, { color: COLORS.primary }]}>Resume</Text>
           </TouchableOpacity>
         )}
-        {(plan.status === 'ACTIVE' || plan.status === 'PAUSED') && (
+        {(plan.status === 'ACTIVE' || plan.status === 'PAUSED' || plan.status === 'PENDING_PAYMENT') && (
           <TouchableOpacity onPress={onCancel} style={[styles.planActionBtn, { marginLeft: 'auto' }]}>
             <Ionicons name="close-circle-outline" size={16} color="#DC2626" />
             <Text style={[styles.planActionText, { color: '#DC2626' }]}>Cancel Plan</Text>
@@ -163,15 +173,23 @@ export default function PlansScreen() {
     mutationFn: () => vehicleCareService.subscribePlan({
       planCatalogId: subscribeModal!.id,
       vehicleId: selectedVehicleId || vehicles[0]?.id || '',
-      paymentMethod: 'UPI',
     }),
-    onSuccess: () => {
+    onSuccess: (plan) => {
       qc.invalidateQueries({ queryKey: ['vc-my-plans'] });
+      const price = plan.price || subscribeModal?.price || 0;
       setSubscribeModal(null);
-      Alert.alert('Subscribed!', 'Your wash plan is now active. Sit back and let us handle the cleaning!');
+      payForPlan({ ...plan, price });
     },
-    onError: () => Alert.alert('Error', 'Could not subscribe. Please try again.'),
+    onError: (err: any) => Alert.alert('Not subscribed', err?.response?.data?.message ?? 'Could not subscribe. Please try again.'),
   });
+
+  // The plan starts once this is paid.
+  function payForPlan(plan: WashPlan) {
+    router.push({
+      pathname: '/vehicle-care/pay',
+      params: { kind: 'plan', id: plan.id, title: `${plan.name} · ${plan.vehicleDisplay}`, amount: String(plan.price) },
+    } as never);
+  }
 
   function confirmCancelPlan(plan: WashPlan) {
     Alert.alert('Cancel Plan', `This will cancel your "${plan.name}". Remaining washes will not be refunded.`, [
@@ -180,7 +198,7 @@ export default function PlansScreen() {
     ]);
   }
 
-  const activePlans = plans.filter(p => p.status === 'ACTIVE' || p.status === 'PAUSED');
+  const activePlans = plans.filter(p => p.status === 'ACTIVE' || p.status === 'PAUSED' || p.status === 'PENDING_PAYMENT');
   const pastPlans = plans.filter(p => p.status === 'CANCELLED' || p.status === 'EXPIRED');
 
   return (
@@ -212,6 +230,7 @@ export default function PlansScreen() {
             onPause={() => pauseMutation.mutate(plan.id)}
             onResume={() => resumeMutation.mutate(plan.id)}
             onCancel={() => confirmCancelPlan(plan)}
+            onPay={() => payForPlan(plan)}
           />
         ))}
 

@@ -84,6 +84,7 @@ const DATES = Array.from({ length: 7 }, (_, i) => {
 
 export default function HomecareScreen() {
   const [providers, setProviders] = useState<HomecareProviderDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [serviceType, setServiceType] = useState<ServiceType>("nursing");
   const [shift, setShift] = useState<ShiftType>("8hr");
   const [selectedDate, setSelectedDate] = useState(DATES[0].key);
@@ -95,7 +96,10 @@ export default function HomecareScreen() {
   const [tab, setTab] = useState<"providers" | "plans" | "equipment">("providers");
 
   useEffect(() => {
-    healthService.getHomecareProviders().then(setProviders);
+    healthService.getHomecareProviders()
+      .then(setProviders)
+      .catch(() => setProviders([]))
+      .finally(() => setLoading(false));
   }, []);
 
   const activeService = SERVICE_TABS.find(s => s.id === serviceType)!;
@@ -111,7 +115,8 @@ export default function HomecareScreen() {
 
   const calcPrice = (base: number) => Math.round(base * activeShift.priceMultiplier);
 
-  const handleConfirmBooking = () => {
+  const handleConfirmBooking = async () => {
+    if (!showBooking) return;
     if (!patientName.trim() || !flatNo.trim()) {
       Alert.alert("Required", "Please fill patient name and flat number.");
       return;
@@ -120,12 +125,26 @@ export default function HomecareScreen() {
       Alert.alert("Required", "Please select a start time.");
       return;
     }
-    setShowBooking(null);
-    Alert.alert(
-      "Care Service Booked ✓",
-      `${activeService.label} booked for ${patientName} at Flat ${flatNo}.\n\nDate: ${selectedDate} at ${selectedTime}\nShift: ${activeShift.label}\n\nYour caregiver will arrive 15 min early for handover briefing.`,
-      [{ text: "Done" }]
-    );
+    try {
+      const booking = await healthService.bookHomecare({
+        providerId: showBooking.id,
+        patientName: patientName.trim(),
+        serviceType: activeService.label,
+        shiftType: activeShift.label,
+        serviceDate: selectedDate,
+        startTime: selectedTime,
+        address: `Flat ${flatNo.trim()}`,
+        notes: notes.trim() || undefined,
+      });
+      setShowBooking(null);
+      Alert.alert(
+        "Care Request Sent ✓",
+        `${booking.serviceType} booked for ${booking.patientName} at ${booking.address}.\n\nDate: ${booking.serviceDate} at ${booking.startTime}\nShift: ${booking.shiftType}\n\n${showBooking.name} will assign a caregiver shortly.`,
+        [{ text: "Done" }]
+      );
+    } catch (err) {
+      Alert.alert("Booking Failed", err instanceof Error ? err.message : "Could not book home-care service.");
+    }
   };
 
   return (
@@ -188,6 +207,15 @@ export default function HomecareScreen() {
       )}
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        {!loading && providers.length === 0 ? (
+          <View style={{ padding: 28, alignItems: "center", gap: 8 }}>
+            <Ionicons name="home-outline" size={36} color="#9CA3AF" />
+            <Text style={{ fontSize: 14, fontWeight: "600", color: "#4B5563", textAlign: "center" }}>
+              No home-care partner is connected in your society yet.
+            </Text>
+          </View>
+        ) : (
+        <>
         {/* Equipment rental */}
         {(serviceType === "equipment" || tab === "equipment") && serviceType === "equipment" && (
           <>
@@ -203,9 +231,14 @@ export default function HomecareScreen() {
                   <Text style={styles.equipDeposit}>Deposit: ₹{eq.deposit}</Text>
                   <TouchableOpacity
                     style={styles.equipBtn}
-                    onPress={() => Alert.alert("Rental Request", `Request for ${eq.name} submitted. Our team will confirm within 2 hours.`)}
+                    onPress={() => {
+                      const target = filteredProviders[0] ?? providers[0];
+                      if (!target) return;
+                      setNotes(`${eq.name} (₹${eq.daily}/day, deposit ₹${eq.deposit})`);
+                      setShowBooking(target);
+                    }}
                   >
-                    <Text style={styles.equipBtnText}>Rent Now</Text>
+                    <Text style={styles.equipBtnText}>Request Rental</Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -231,9 +264,14 @@ export default function HomecareScreen() {
                 </View>
                 <TouchableOpacity
                   style={[styles.planBtn, { backgroundColor: plan.color }]}
-                  onPress={() => Alert.alert("Plan Selected", `${plan.name} will be applied to your caregiver booking.`)}
+                  onPress={() => {
+                    const target = filteredProviders[0] ?? providers[0];
+                    if (!target) return;
+                    setNotes(`${plan.name}: ${plan.desc}`);
+                    setShowBooking(target);
+                  }}
                 >
-                  <Text style={styles.planBtnText}>Select {plan.name}</Text>
+                  <Text style={styles.planBtnText}>Book {plan.name}</Text>
                 </TouchableOpacity>
               </View>
             ))}
@@ -300,6 +338,8 @@ export default function HomecareScreen() {
             </View>
           ))}
         </View>
+        </>
+        )}
       </ScrollView>
 
       {/* Booking Modal */}

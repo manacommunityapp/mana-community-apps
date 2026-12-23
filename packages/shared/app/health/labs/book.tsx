@@ -37,8 +37,9 @@ export default function LabBookingScreen() {
   const [selectedSlot, setSelectedSlot] = useState<string>("morning");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
+  const [address, setAddress] = useState("");
   const [booked, setBooked] = useState(false);
-  const [phlebotomistName] = useState("Pradeep R. (Phlebotomist)");
+  const [phlebotomistName, setPhlebotomistName] = useState("To be assigned by lab partner");
 
   useEffect(() => {
     healthService.getFamilyMembers().then(members => {
@@ -56,10 +57,31 @@ export default function LabBookingScreen() {
       Alert.alert("Select Patient", "Please choose who the sample collection is for.");
       return;
     }
+    if (!address.trim()) {
+      Alert.alert("Collection Address", "Please enter your flat / house number for home sample collection.");
+      return;
+    }
+    if (!pkgId) {
+      Alert.alert("Missing Package", "Please select a lab package first.");
+      return;
+    }
     setLoading(true);
-    await new Promise(r => setTimeout(r, 1200));
-    setLoading(false);
-    setBooked(true);
+    try {
+      const booking = await healthService.bookLabHomeCollection({
+        packageId: String(pkgId),
+        patientId: selectedPatientId,
+        collectionDate: selectedDateInfo?.label ?? selectedDate,
+        collectionSlot: selectedSlotInfo?.time ?? selectedSlot,
+        address: address.trim(),
+        specialInstructions: notes.trim() || undefined,
+      });
+      setPhlebotomistName(booking.phlebotomistName || "To be assigned by lab partner");
+      setBooked(true);
+    } catch (err) {
+      Alert.alert("Booking Failed", err instanceof Error ? err.message : "Could not schedule home sample collection.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (booked) {
@@ -239,14 +261,19 @@ export default function LabBookingScreen() {
           />
         </View>
 
-        {/* Address Confirmation */}
+        {/* Address Input */}
         <View style={styles.addressCard}>
           <View style={styles.addressHeader}>
             <Ionicons name="location" size={16} color="#0D9488" />
-            <Text style={styles.addressTitle}>Collection Address</Text>
+            <Text style={styles.addressTitle}>Collection Address *</Text>
           </View>
-          <Text style={styles.addressText}>Flat 302, Tower C, Mana Residency</Text>
-          <Text style={styles.addressSub}>Your registered residential address • 0.0 km</Text>
+          <TextInput
+            style={styles.notesInput}
+            placeholder="e.g. Flat 302, Tower C"
+            value={address}
+            onChangeText={setAddress}
+          />
+          <Text style={styles.addressSub}>Used by the local lab partner for sample pickup</Text>
         </View>
 
         {/* Summary */}

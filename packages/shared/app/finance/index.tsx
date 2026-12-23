@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { SHADOWS, FONTS } from '@/constants/config';
+import { currentAppOwns } from '@/platform/currentApp';
 import { THEME } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -303,7 +304,7 @@ export default function MaintenanceDuesScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={s.hubsScroll}
         >
-          {FINANCE_HUBS.map((item) => (
+          {FINANCE_HUBS.filter((item) => currentAppOwns(item.route)).map((item) => (
             <TouchableOpacity
               key={item.label}
               style={[s.hubPill, pathname === item.route && s.hubPillActive]}

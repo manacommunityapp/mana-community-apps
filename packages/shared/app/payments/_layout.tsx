@@ -9,6 +9,7 @@ export default function PaymentsLayout() {
       <Stack.Screen name="receipts" options={{ title: 'Receipts' }} />
       <Stack.Screen name="disputes" options={{ title: 'Disputes' }} />
       <Stack.Screen name="rewards" options={{ title: 'Rewards' }} />
+      <Stack.Screen name="checkout" options={{ title: 'Checkout' }} />
     </Stack>
   );
 }

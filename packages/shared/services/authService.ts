@@ -1,5 +1,6 @@
 import axios from 'axios';
 import api, { tokenStore } from './apiClient';
+import { currentAppId } from '@/platform/currentApp';
 import { profileService } from './profileService';
 import type { GovtIdType, LoginRequest, LoginResponse, RegisterRequest, UserProfileResponse } from '@/types/api';
 
@@ -93,6 +94,7 @@ export const authService = {
     });
     await tokenStore.setAccess(res.data.token);
     await tokenStore.setRefresh(res.data.refreshToken);
+    await tokenStore.setLastOnlineAuthAt();
     return res.data;
   },
 
@@ -101,6 +103,7 @@ export const authService = {
     const res = await api.post<LoginResponse>('/auth/register', payload);
     await tokenStore.setAccess(res.data.token);
     await tokenStore.setRefresh(res.data.refreshToken);
+    await tokenStore.setLastOnlineAuthAt();
     return res.data;
   },
 
@@ -123,7 +126,7 @@ export const authService = {
     if (pushToken) {
       cleanupRequests.push(
         axios.delete(`${baseURL}/users/push-token`, {
-          data: { token: pushToken }, headers, timeout: 5_000,
+          data: { token: pushToken, app: currentAppId }, headers, timeout: 5_000,
         }),
       );
     }
@@ -150,6 +153,7 @@ export const authService = {
     };
     // Persist to encrypted SecureStore so loadUser() can hydrate the app when offline.
     tokenStore.setCachedProfile(JSON.stringify(profile)).catch(() => {});
+    tokenStore.setLastOnlineAuthAt().catch(() => {});
     return profile;
   },
 

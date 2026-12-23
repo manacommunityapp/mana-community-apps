@@ -49,6 +49,18 @@ export function reviewReason(code: string | null | undefined): string {
   return `It did not match our records (${code}).`;
 }
 
+/**
+ * What the office can record for a refused visitor entry, or null when it must stay refused
+ * (a suspect tablet, a replay or another community's pass). Matches the server's rule.
+ */
+export function recordableAs(item: GateReviewItem): 'entry' | 'exit' | null {
+  if (item.entityType !== 'VISITOR_PASS' || !item.conflictReason) return null;
+  if (item.conflictReason.startsWith('CHECKOUT_CONFLICT_STATUS_')) return 'exit';
+  if (/^PASS_[A-Z]+_WHILE_OFFLINE$/.test(item.conflictReason)) return 'entry';
+  if (item.conflictReason === 'ENTRY_OUT_OF_ORDER_EXIT_ALREADY_RECORDED') return 'entry';
+  return null;
+}
+
 /** Admin side: offline gate entries that need a person to look at them. */
 export const gateReviewService = {
   async list(): Promise<GateReviewItem[]> {
@@ -58,5 +70,10 @@ export const gateReviewService = {
 
   async markReviewed(id: number, note: string): Promise<void> {
     await api.post(`/v1/sync/gate/anomalies/${id}/resolve`, { note });
+  },
+
+  /** Records the entry or exit that really happened, then marks it reviewed. */
+  async recordAndReview(id: number, note: string): Promise<void> {
+    await api.post(`/v1/sync/gate/anomalies/${id}/record`, { note });
   },
 };

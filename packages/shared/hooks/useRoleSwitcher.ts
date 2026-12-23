@@ -1,7 +1,8 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/hooks/useAuth';
-import { normalizeRoles } from '@/constants/roleAliases';
+import { normalizeRoles, RESIDENT_ROLES } from '@/constants/roleAliases';
+import { currentAppOwns, homeForRoles } from '@/platform/currentApp';
 import { ADMIN_ROLES, GUARD_ROLES, ROLE_ALIASES, type UserRole } from '@/constants/permissions';
 
 export type PortalInfo = {
@@ -42,9 +43,38 @@ const ROLE_PORTAL_MAP: Record<string, PortalInfo> = {
   TENANT:               { role: 'TENANT',                 label: 'Tenant Home',         route: '/tabs/feed',                   icon: 'home' },
   SPORTS_VENDOR:        { role: 'SPORTS_VENDOR',          label: 'Sports Vendor',       route: '/vendor/tabs/dashboard',       icon: 'construct' },
   SPORTS_TRAINER:       { role: 'SPORTS_TRAINER',         label: 'Sports Trainer',      route: '/sports-admin/tabs/dashboard', icon: 'barbell' },
-  STAFF:                { role: 'STAFF',                  label: 'Staff Portal',        route: '/admin-role/tabs/dashboard',   icon: 'id-badge-2' },
-  CASHIER:              { role: 'CASHIER',                label: 'Cashier Portal',      route: '/admin-role/tabs/dashboard',   icon: 'cash' },
+  STAFF:                { role: 'STAFF',                  label: 'Staff Portal',        route: '/hrm/attendance',              icon: 'id-badge-2' },
+  CASHIER:              { role: 'CASHIER',                label: 'Cashier Portal',      route: '/hrm/profile',                 icon: 'cash' },
+  VENDOR_OWNER:         { role: 'VENDOR',                 label: 'Vendor Owner',        route: '/vendor/tabs/dashboard',       icon: 'storefront' },
+  VENDOR_MANAGER:       { role: 'VENDOR',                 label: 'Vendor Manager',      route: '/vendor/tabs/dashboard',       icon: 'storefront' },
+  VENDOR_ACCOUNTANT:    { role: 'VENDOR',                 label: 'Vendor Accounts',     route: '/vendor/tabs/dashboard',       icon: 'wallet' },
+  PACKING_STAFF:        { role: 'VENDOR',                 label: 'Packing List',        route: '/vendor/fresh/packing-manifest', icon: 'cube' },
+  PRODUCTION_MANAGER:   { role: 'VENDOR',                 label: 'Kitchen Production',  route: '/vendor/fresh/production',     icon: 'nutrition' },
+  QUALITY_MANAGER:      { role: 'VENDOR',                 label: 'Quality Gate',        route: '/vendor/fresh/quality-check',  icon: 'checkmark-circle' },
+  INVENTORY_MANAGER:    { role: 'VENDOR',                 label: 'Vendor Inventory',    route: '/vendor/inventory',            icon: 'layers' },
+  CATALOGUE_MANAGER:    { role: 'VENDOR',                 label: 'Product Catalogue',   route: '/vendor/products',             icon: 'pricetags' },
+  DELIVERY_STAFF:       { role: 'VENDOR',                 label: 'Delivery Run',        route: '/vendor/fresh/delivery-run',   icon: 'bicycle' },
+  FIELD_DRIVER:         { role: 'USER',                   label: 'Driver Duty',         route: '/mobility/driver',             icon: 'car' },
+  FIELD_TECHNICIAN:     { role: 'USER',                   label: 'Service Jobs',        route: '/home-services/provider-deck', icon: 'construct' },
+  FIELD_DELIVERY:       { role: 'VENDOR',                 label: 'Delivery Run',        route: '/vendor/fresh/delivery-run',   icon: 'bicycle' },
+  HEALTH_DOCTOR:        { role: 'STAFF',                  label: 'Doctor Workspace',    route: '/health/provider',             icon: 'medkit' },
 };
+
+/**
+ * Where a signed-in user lands: the portal of their first non-resident role that
+ * this app ships (an admin who also lives there starts in the admin portal), else
+ * this app's home for their roles. Sign-in and the role switcher both use this,
+ * so they never disagree.
+ */
+export function defaultHomeForRoles(rawRoles: (string | null | undefined)[]): string {
+  const roles = normalizeRoles(rawRoles.flatMap((r) => String(r ?? '').split(',')));
+  for (const role of roles) {
+    if (RESIDENT_ROLES.has(role)) continue;
+    const portal = getPortalForRole(role);
+    if (portal && currentAppOwns(portal.route)) return portal.route;
+  }
+  return homeForRoles(roles);
+}
 
 export function useRoleSwitcher() {
   const { user } = useAuth();
@@ -81,15 +111,7 @@ export function useRoleSwitcher() {
     }
   }, [router]);
 
-  const getDefaultRoute = useCallback((): string => {
-    if (availableRoles.length === 0) return '/tabs/feed';
-    const RESIDENT_ROLES = new Set(['USER', 'RESIDENT', 'MEMBER', 'OWNER', 'TENANT']);
-    if (availableRoles.some((r) => RESIDENT_ROLES.has(r))) {
-      return '/tabs/feed';
-    }
-    const primary = availableRoles[0];
-    return getPortalForRole(primary)?.route ?? '/tabs/feed';
-  }, [availableRoles]);
+  const getDefaultRoute = useCallback((): string => defaultHomeForRoles(availableRoles), [availableRoles]);
 
   return {
     availableRoles,

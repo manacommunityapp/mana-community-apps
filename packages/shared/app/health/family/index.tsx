@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Switch, Modal, TextInput, Alert } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Modal, TextInput, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { healthService } from "@/services/healthService";
 import { FamilyMemberDto, FamilyRelationship } from "@/types/health";
@@ -9,9 +9,8 @@ export default function FamilyHealthScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [name, setName] = useState("");
   const [relationship, setRelationship] = useState<FamilyRelationship>("CHILD");
-  const [age, setAge] = useState("");
-  const [bloodGroup, setBloodGroup] = useState("O+");
-  const [allergies, setAllergies] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [bloodGroup, setBloodGroup] = useState("");
 
   useEffect(() => {
     healthService.getFamilyMembers().then(setFamily);
@@ -22,23 +21,25 @@ export default function FamilyHealthScreen() {
       Alert.alert("Error", "Please enter full name");
       return;
     }
-    const created: FamilyMemberDto = {
-      id: "fam-" + Date.now(),
-      residentUserId: "usr-me",
-      fullName: name.trim(),
-      relationship,
-      age: parseInt(age) || 0,
-      gender: "MALE",
-      bloodGroup,
-      allergies: allergies ? allergies.split(",").map(s => s.trim()) : [],
-      consentToShareRecords: true
-    };
-    await healthService.addFamilyMember(created);
-    setFamily(prev => [...prev, created]);
-    setShowAddModal(false);
-    setName("");
-    setAge("");
-    Alert.alert("Success", `${created.fullName} added to family health hub.`);
+    if (dateOfBirth && !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
+      Alert.alert("Error", "Enter the date of birth as YYYY-MM-DD");
+      return;
+    }
+    try {
+      const created = await healthService.addFamilyMember({
+        fullName: name.trim(),
+        relationship,
+        dateOfBirth: dateOfBirth || undefined,
+        bloodGroup: bloodGroup.trim() || undefined,
+      });
+      setFamily(prev => [...prev, created]);
+      setShowAddModal(false);
+      setName("");
+      setDateOfBirth("");
+      setBloodGroup("");
+    } catch (err) {
+      Alert.alert("Not saved", (err as Error).message);
+    }
   };
 
   return (
@@ -67,49 +68,8 @@ export default function FamilyHealthScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{m.fullName}</Text>
-                <Text style={styles.rel}>{m.relationship} • {m.age} yrs • Blood Group: {m.bloodGroup || "N/A"}</Text>
+                <Text style={styles.rel}>{[m.relationship, m.dateOfBirth && `born ${m.dateOfBirth}`, m.bloodGroup && `blood group ${m.bloodGroup}`].filter(Boolean).join(" • ")}</Text>
               </View>
-            </View>
-            {m.allergies && m.allergies.length > 0 && (
-              <View style={styles.allergyWrap}>
-                <Text style={styles.allergyLabel}>Allergies: {m.allergies.join(", ")}</Text>
-              </View>
-            )}
-
-            {m.chronicConditions && m.chronicConditions.length > 0 && (
-              <View style={[styles.allergyWrap, { backgroundColor: "#FEF3C7" }]}>
-                <Text style={[styles.allergyLabel, { color: "#B45309" }]}>Conditions: {m.chronicConditions.join(", ")}</Text>
-              </View>
-            )}
-
-            {/* Elder Care / Caregiver Delegation */}
-            {m.caregivers && m.caregivers.length > 0 && (
-              <View style={{ backgroundColor: "#F0FDFA", padding: 8, borderRadius: 8, gap: 2 }}>
-                <Text style={{ fontSize: 11, fontWeight: "700", color: "#0F766E" }}>👵 Authorized Caregivers:</Text>
-                {m.caregivers.map((cg, i) => (
-                  <Text key={i} style={{ fontSize: 10, color: "#334155" }}>
-                    • {cg.caregiverName} ({cg.accessScope.replace("_", " ")})
-                  </Text>
-                ))}
-              </View>
-            )}
-
-            {/* Upcoming Reminders */}
-            {m.upcomingReminders && m.upcomingReminders.length > 0 && (
-              <View style={{ backgroundColor: "#EEF2FF", padding: 8, borderRadius: 8, gap: 4 }}>
-                <Text style={{ fontSize: 11, fontWeight: "700", color: "#4338CA" }}>🔔 Reminders & Vaccinations:</Text>
-                {m.upcomingReminders.map((rem, i) => (
-                  <View key={i} style={{ backgroundColor: "#FFFFFF", padding: 6, borderRadius: 6 }}>
-                    <Text style={{ fontSize: 11, fontWeight: "600", color: "#1E293B" }}>{rem.title}</Text>
-                    <Text style={{ fontSize: 10, color: "#6366F1" }}>Due: {rem.dueDate}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
-
-            <View style={styles.consentRow}>
-              <Text style={styles.consentLabel}>Consent to share records with consulting doctors</Text>
-              <Switch value={m.consentToShareRecords} trackColor={{ true: "#0D9488", false: "#D1D5DB" }} />
             </View>
           </View>
         ))}
@@ -149,24 +109,24 @@ export default function FamilyHealthScreen() {
                   ))}
                 </View>
               </View>
-              <View style={{ width: 80 }}>
-                <Text style={styles.label}>Age</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Yrs"
-                  keyboardType="numeric"
-                  value={age}
-                  onChangeText={setAge}
-                />
-              </View>
             </View>
 
-            <Text style={styles.label}>Known Allergies (Optional)</Text>
+            <Text style={styles.label}>Date of birth (optional)</Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. Peanuts, Penicillin"
-              value={allergies}
-              onChangeText={setAllergies}
+              placeholder="YYYY-MM-DD"
+              value={dateOfBirth}
+              onChangeText={setDateOfBirth}
+              maxLength={10}
+            />
+
+            <Text style={styles.label}>Blood group (optional)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. O+"
+              value={bloodGroup}
+              onChangeText={setBloodGroup}
+              maxLength={10}
             />
 
             <TouchableOpacity style={styles.saveBtn} onPress={handleAddMember}>
@@ -194,10 +154,6 @@ const styles = StyleSheet.create({
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#CCFBF1", justifyContent: "center", alignItems: "center" },
   name: { fontSize: 16, fontWeight: "bold", color: "#111827" },
   rel: { fontSize: 12, color: "#6B7280", marginTop: 2 },
-  allergyWrap: { backgroundColor: "#FEF2F2", padding: 8, borderRadius: 8 },
-  allergyLabel: { fontSize: 11, color: "#DC2626", fontWeight: "600" },
-  consentRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, borderTopColor: "#F3F4F6", paddingTop: 8 },
-  consentLabel: { fontSize: 12, color: "#4B5563", flex: 1, marginRight: 10 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
   modalContent: { backgroundColor: "#FFFFFF", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },

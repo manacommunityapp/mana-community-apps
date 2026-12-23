@@ -198,10 +198,12 @@ export default function MentalHealthScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.therapistName}>{t.name}</Text>
                     <Text style={styles.therapistSpec}>{t.specialty} • {t.experienceYears} yrs</Text>
-                    <View style={styles.ratingRow}>
-                      <Ionicons name="star" size={12} color="#F59E0B" />
-                      <Text style={styles.ratingText}>{t.rating}</Text>
-                    </View>
+                    {t.rating != null && (
+                      <View style={styles.ratingRow}>
+                        <Ionicons name="star" size={12} color="#F59E0B" />
+                        <Text style={styles.ratingText}>{t.rating}</Text>
+                      </View>
+                    )}
                   </View>
                   <View style={{ alignItems: "flex-end" }}>
                     <Text style={styles.therapistFee}>₹{t.consultationFee}</Text>

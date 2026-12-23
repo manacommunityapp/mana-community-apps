@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { FONTS, RADIUS, SHADOWS, SPACING } from '@/constants/config';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/hooks/useAuth';
+import { currentAppOwns } from '@/platform/currentApp';
 
 type IoniconsName = keyof typeof Ionicons.glyphMap;
 
@@ -470,7 +471,7 @@ export default function DiscoverScreen() {
           </View>
         )}
 
-        {isGuard && (
+        {isGuard && currentAppOwns('/guard/tabs/dashboard') && (
           <View style={styles.roleSection}>
             <Text style={[styles.roleSectionTitle, { color: palette.text }]}>Security & Gate</Text>
             <View style={styles.roleRow}>
@@ -499,7 +500,7 @@ export default function DiscoverScreen() {
           </View>
         )}
 
-        {isVendor && (
+        {isVendor && currentAppOwns('/vendor/tabs/dashboard') && (
           <View style={styles.roleSection}>
             <Text style={[styles.roleSectionTitle, { color: palette.text }]}>Vendor Workspace</Text>
             <View style={styles.roleRow}>

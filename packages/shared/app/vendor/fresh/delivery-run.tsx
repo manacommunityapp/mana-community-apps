@@ -15,17 +15,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SHADOWS } from '@/constants/config';
-import { freshVendorService } from '@/services/freshVendorService';
+import { freshVendorService, type VendorDelivery } from '@/services/freshVendorService';
 import { LoadFailed } from '@/components/common/LoadFailed';
 
-interface DropItem {
-  id: string;
-  orderId?: number;
-  tower: string;
-  flat: string;
-  resident: string;
-  orderNumber: string;
-  items: string;
+interface DropItem extends Omit<VendorDelivery, 'status'> {
   status: 'PENDING' | 'DELIVERED' | 'FAILED';
 }
 
@@ -43,7 +36,6 @@ export default function FreshDeliveryRunScreen() {
 
   // Failed Delivery modal state
   const [failTarget, setFailTarget] = useState<DropItem | null>(null);
-  const [failOrderIdInput, setFailOrderIdInput] = useState('');
   const [failIsPerishable, setFailIsPerishable] = useState(true);
   const [failCalls, setFailCalls] = useState('2');
   const [failWait, setFailWait] = useState('15');
@@ -58,48 +50,8 @@ export default function FreshDeliveryRunScreen() {
     setLoading(true);
     setFailed(false);
     try {
-      const routes = await freshVendorService.getDeliveryRoutes();
-      if (Array.isArray(routes) && routes.length > 0) {
-        const mapped: DropItem[] = [];
-        for (const r of routes) {
-          let stops: any[] = [];
-          try {
-            stops = typeof r.routeStopsJson === 'string' ? JSON.parse(r.routeStopsJson) : [];
-          } catch {
-            stops = [];
-          }
-          for (const s of stops) {
-            mapped.push({
-              id: String(s.fulfilmentGroupId || mapped.length + 1),
-              orderId: s.orderId ? Number(s.orderId) : undefined,
-              tower: s.address?.split('-')[0]?.trim() || `Stop #${s.sequence || mapped.length + 1}`,
-              flat: s.address || '',
-              resident: s.residentName || 'Resident',
-              orderNumber: s.orderNumber || `ORD-${mapped.length + 1}`,
-              items: `${s.specialInstructions || 'Ring doorbell'}${s.isCod ? ` • COD ₹${s.cashToCollect}` : ''}`,
-              status: 'PENDING',
-            });
-          }
-        }
-        setDrops(mapped);
-        return;
-      }
-      const groups = await freshVendorService.getVendorFulfilmentGroups(1);
-      if (Array.isArray(groups) && groups.length > 0) {
-        const mapped: DropItem[] = groups.map((g: any, idx: number) => ({
-          id: String(g.id ?? idx),
-          orderId: g.orderId ? Number(g.orderId) : undefined,
-          tower: g.tower || 'Community',
-          flat: g.flatNo || g.flatNumber || '—',
-          resident: g.customerName || g.residentName || 'Resident',
-          orderNumber: g.orderNumber || (g.id ? `ORD-${g.id}` : '—'),
-          items: g.itemsSummary || 'Fresh Kitchen Basket',
-          status: g.status === 'DELIVERED' ? 'DELIVERED' : 'PENDING',
-        }));
-        setDrops(mapped);
-      } else {
-        setDrops([]);
-      }
+      const deliveries = await freshVendorService.getMyDeliveries();
+      setDrops(deliveries.map((d) => ({ ...d, status: d.status === 'DELIVERED' ? 'DELIVERED' : 'PENDING' })));
     } catch {
       setFailed(true);
     } finally {
@@ -115,19 +67,14 @@ export default function FreshDeliveryRunScreen() {
 
   const submitHandoverOtp = async () => {
     if (!otpTarget) return;
-    const groupId = Number(otpTarget.id);
-    if (!Number.isFinite(groupId) || groupId <= 0) {
-      Alert.alert('Invalid Drop', 'Missing delivery group ID.');
-      return;
-    }
     if (!otpInput.trim() && !qrInput.trim()) {
       Alert.alert('OTP Required', 'Enter the 6-digit resident Handover OTP or QR token.');
       return;
     }
     setSubmittingOtp(true);
     try {
-      await freshVendorService.verifyHandover(groupId, otpInput.trim(), qrInput.trim() || undefined);
-      setDrops((prev) => prev.map((d) => (d.id === otpTarget.id ? { ...d, status: 'DELIVERED' } : d)));
+      await freshVendorService.verifyHandover(otpTarget.groupId, otpInput.trim(), qrInput.trim() || undefined);
+      setDrops((prev) => prev.map((d) => (d.groupId === otpTarget.groupId ? { ...d, status: 'DELIVERED' } : d)));
       setOtpTarget(null);
       Alert.alert('Drop Confirmed', 'Resident handover verified and order marked delivered.');
     } catch (err: any) {
@@ -142,7 +89,6 @@ export default function FreshDeliveryRunScreen() {
 
   const openFailModal = (drop: DropItem) => {
     setFailTarget(drop);
-    setFailOrderIdInput(drop.orderId ? String(drop.orderId) : '');
     setFailIsPerishable(true);
     setFailCalls('2');
     setFailWait('15');
@@ -151,21 +97,16 @@ export default function FreshDeliveryRunScreen() {
 
   const submitFailedDelivery = async () => {
     if (!failTarget) return;
-    const orderId = Number(failOrderIdInput || failTarget.orderId);
-    if (!Number.isFinite(orderId) || orderId <= 0) {
-      Alert.alert('Order ID Required', 'Enter a valid numeric Order ID.');
-      return;
-    }
     setSubmittingFail(true);
     try {
-      await freshVendorService.markDeliveryFailed(orderId, {
-        fulfilmentGroupId: Number(failTarget.id) || undefined,
+      await freshVendorService.markDeliveryFailed(failTarget.orderId, {
+        fulfilmentGroupId: failTarget.groupId,
         isPerishable: failIsPerishable,
         callAttempts: Number(failCalls) || 0,
         doorWaitMinutes: Number(failWait) || 0,
         reason: failReason.trim() || 'Resident unreachable',
       });
-      setDrops((prev) => prev.map((d) => (d.id === failTarget.id ? { ...d, status: 'FAILED' } : d)));
+      setDrops((prev) => prev.map((d) => (d.groupId === failTarget.groupId ? { ...d, status: 'FAILED' } : d)));
       setFailTarget(null);
       Alert.alert(
         'Failure Logged',
@@ -204,7 +145,7 @@ export default function FreshDeliveryRunScreen() {
             <Text style={styles.runnerTitle}>Doorstep Delivery Queue</Text>
             <Text style={styles.runnerSub}>
               {nextDrop
-                ? `Next drop: ${nextDrop.tower}${nextDrop.flat ? ` - ${nextDrop.flat}` : ''}`
+                ? `Next drop: ${nextDrop.address ?? nextDrop.orderNumber}`
                 : drops.length > 0
                   ? 'All stops processed'
                   : 'No active deliveries'}
@@ -222,13 +163,16 @@ export default function FreshDeliveryRunScreen() {
           <View style={{ alignItems: 'center', paddingVertical: 36 }}>
             <Ionicons name="checkmark-circle-outline" size={40} color="#94A3B8" />
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#334155', marginTop: 10 }}>
-              No active drops scheduled
+              No deliveries today
+            </Text>
+            <Text style={{ fontSize: 13, color: '#64748B', marginTop: 6, textAlign: 'center' }}>
+              If you expect some, ask the vendor to add you as delivery staff.
             </Text>
           </View>
         ) : (
           drops.map((drop, idx) => (
             <View
-              key={drop.id}
+              key={drop.groupId}
               style={[styles.dropCard, drop.status !== 'PENDING' ? styles.dropDone : styles.dropPending]}
             >
               <View style={styles.dropTop}>
@@ -237,10 +181,10 @@ export default function FreshDeliveryRunScreen() {
                 </View>
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={styles.flatText}>
-                    {drop.tower} - {drop.flat}
+                    {drop.address ?? 'No address on this order'}
                   </Text>
                   <Text style={styles.residentName}>
-                    {drop.resident} · {drop.orderNumber}
+                    {[drop.customerName, drop.orderNumber, drop.slot].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
                 {drop.status === 'DELIVERED' ? (
@@ -266,6 +210,9 @@ export default function FreshDeliveryRunScreen() {
                 )}
               </View>
               <Text style={styles.orderSummary}>{drop.items}</Text>
+              {!!drop.instructions && <Text style={styles.orderSummary}>{drop.instructions}</Text>}
+              {drop.cashToCollect != null && <Text style={styles.orderSummary}>Collect ₹{drop.cashToCollect} in cash</Text>}
+              {drop.handoverLocked && <Text style={styles.orderSummary}>Too many wrong codes. Ask the society office to close this delivery.</Text>}
             </View>
           ))
         )}
@@ -277,7 +224,7 @@ export default function FreshDeliveryRunScreen() {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Verify Handover OTP</Text>
             <Text style={styles.modalSub}>
-              {otpTarget?.resident} · {otpTarget?.orderNumber}
+              {otpTarget?.customerName} · {otpTarget?.orderNumber}
             </Text>
             <Text style={styles.inputLabel}>6-Digit Resident OTP *</Text>
             <TextInput
@@ -293,7 +240,7 @@ export default function FreshDeliveryRunScreen() {
               style={styles.input}
               value={qrInput}
               onChangeText={setQrInput}
-              placeholder="QR-MANA-..."
+              placeholder="Code from the customer's QR"
             />
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancel} onPress={() => setOtpTarget(null)}>
@@ -317,21 +264,8 @@ export default function FreshDeliveryRunScreen() {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Log Failed Delivery</Text>
             <Text style={styles.modalSub}>
-              {failTarget?.resident} · {failTarget?.orderNumber}
+              {failTarget?.customerName} · {failTarget?.orderNumber}
             </Text>
-
-            {!failTarget?.orderId && (
-              <>
-                <Text style={styles.inputLabel}>Order ID *</Text>
-                <TextInput
-                  style={styles.input}
-                  keyboardType="number-pad"
-                  value={failOrderIdInput}
-                  onChangeText={setFailOrderIdInput}
-                  placeholder="Numeric Order ID"
-                />
-              </>
-            )}
 
             <View style={styles.switchRow}>
               <Text style={styles.inputLabel}>Perishable Item? (Immediate Refund)</Text>

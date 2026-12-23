@@ -4,6 +4,7 @@ import {
   Alert, TouchableOpacity, Switch, Modal, TextInput, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   healthcareOpsService,
@@ -30,9 +31,41 @@ function PermissionToggle({
   );
 }
 
+function PeopleYouCareFor({ consents }: { consents: CaregiverConsentDto[] }) {
+  const router = useRouter();
+  if (consents.length === 0) return null;
+  const open = (screen: 'referrals' | 'followups' | 'diagnostics', c: CaregiverConsentDto) =>
+    router.push({ pathname: `/healthcare/${screen}`, params: { patientId: String(c.patientUserId), patientName: c.patientName ?? '' } } as any);
+  return (
+    <View style={{ marginBottom: 16 }}>
+      <Text style={styles.sectionTitle}>People you care for</Text>
+      {consents.map(c => (
+        <View key={c.id} style={styles.card}>
+          <Text style={styles.name}>{c.patientName ?? `Patient #${c.patientUserId}`}</Text>
+          <View style={[styles.permsRow, { marginTop: 10, marginBottom: 0 }]}>
+            {c.canViewRecords && <RecordLink label="Referrals" onPress={() => open('referrals', c)} />}
+            {c.canViewRecords && <RecordLink label="Follow-ups" onPress={() => open('followups', c)} />}
+            {(c.canViewRecords || c.canReceiveReports) && <RecordLink label="Lab reports" onPress={() => open('diagnostics', c)} />}
+          </View>
+        </View>
+      ))}
+      <Text style={styles.sectionTitle}>Your caregivers</Text>
+    </View>
+  );
+}
+
+function RecordLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <TouchableOpacity onPress={onPress} style={styles.recordLink}>
+      <Text style={styles.recordLinkTxt}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 function CaregiverContent() {
   const patientId = useAuth(s => s.user?.id);
   const [consents, setConsents] = useState<CaregiverConsentDto[]>([]);
+  const [givenToMe, setGivenToMe] = useState<CaregiverConsentDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -48,7 +81,12 @@ function CaregiverContent() {
     if (!patientId) return;
     setLoading(true);
     try {
-      setConsents(await healthcareOpsService.getCaregiverConsents(patientId));
+      const [mine, toMe] = await Promise.all([
+        healthcareOpsService.getCaregiverConsents(patientId),
+        healthcareOpsService.getConsentsGivenToMe(),
+      ]);
+      setConsents(mine);
+      setGivenToMe(toMe);
     } catch {
       Alert.alert('Error', 'Failed to load caregiver access list');
     } finally {
@@ -99,7 +137,8 @@ function CaregiverContent() {
     setSubmitting(true);
     try {
       const created = await healthcareOpsService.grantCaregiverConsent(req);
-      setConsents(prev => [created, ...prev]);
+      // A new consent replaces the one this caregiver had.
+      setConsents(prev => [created, ...prev.filter(c => c.caregiverUserId !== created.caregiverUserId)]);
       setModalVisible(false);
       setCaregiverId('');
       setCaregiverName('');
@@ -107,8 +146,8 @@ function CaregiverContent() {
       setCanView(true);
       setCanBook(false);
       setCanReport(false);
-    } catch {
-      Alert.alert('Error', 'Failed to grant caregiver access');
+    } catch (e: any) {
+      Alert.alert('Error', e?.response?.data?.message ?? 'Failed to grant caregiver access');
     } finally {
       setSubmitting(false);
     }
@@ -130,6 +169,7 @@ function CaregiverContent() {
         data={consents}
         keyExtractor={i => String(i.id)}
         contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 100 }}
+        ListHeaderComponent={<PeopleYouCareFor consents={givenToMe} />}
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="people-outline" size={40} color="#cbd5e1" />
@@ -212,7 +252,7 @@ function CaregiverContent() {
               value={caregiverName}
               onChangeText={setCaregiverName}
               maxLength={300}
-              placeholder="Enter full name"
+              placeholder="Full name, as on their account"
               placeholderTextColor="#94a3b8"
             />
 
@@ -259,8 +299,8 @@ function CaregiverContent() {
 export default function CaregiverScreen() {
   return (
     <ConsentGate
-      purpose="HEALTH_TREATMENT"
-      purposeLabel="Health Treatment"
+      purpose="HEALTH_RECORDS"
+      purposeLabel="Health Records"
       description="Managing caregiver access to your health records requires consent to share your health data for treatment purposes."
     >
       <CaregiverContent />
@@ -285,6 +325,9 @@ const styles = StyleSheet.create({
     padding: 12, borderRadius: 10,
   },
   infoText: { flex: 1, fontSize: 13, color: '#1d4ed8', lineHeight: 18 },
+  sectionTitle: { fontSize: 13, fontWeight: '700', color: '#475569', marginBottom: 8, marginTop: 4 },
+  recordLink: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: '#eff6ff' },
+  recordLinkTxt: { fontSize: 13, fontWeight: '600', color: '#2563eb' },
   card: {
     backgroundColor: '#fff', borderRadius: 12, padding: 14,
     marginBottom: 10, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, elevation: 1,

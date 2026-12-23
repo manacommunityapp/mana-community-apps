@@ -1,4 +1,4 @@
-import { homeServicesService } from '@/services/homeServicesService';
+import { homeServicesService, toVisitTime } from '@/services/homeServicesService';
 import api from '@/services/apiClient';
 
 jest.mock('@/services/apiClient', () => {
@@ -193,17 +193,33 @@ describe('homeServicesService', () => {
       );
     });
 
-    it('submits photo completion proof to complete-photo endpoint', async () => {
-      mockApi.post.mockResolvedValueOnce({ data: { id: 'b1', status: 'COMPLETED', workerId: 'w1' } });
-      const updated = await homeServicesService.completeJobWithProof('b1', {
-        afterPhotoUrl: 'https://cdn.mana.local/proof.jpg',
-        otp: '123456',
-      });
-      expect(mockApi.post).toHaveBeenCalledWith(
-        '/v1/home-services/bookings/b1/complete-photo',
-        expect.objectContaining({ photoUrl: 'https://cdn.mana.local/proof.jpg', otp: '123456' }),
-      );
-      expect(updated.status).toBe('COMPLETED');
+    it('completes a job with the PIN and the photos themselves', async () => {
+      mockApi.post.mockResolvedValueOnce({ data: { id: 'b1', status: 'COMPLETED' } });
+      const proof = { otp: '123456', afterPhoto: 'data:image/jpeg;base64,AAAA' };
+      await homeServicesService.completeJob('b1', proof);
+      expect(mockApi.post).toHaveBeenCalledWith('/v1/home-services/bookings/b1/complete-photo', proof, expect.anything());
+    });
+
+    it('shows what the server said when it refuses', async () => {
+      mockApi.post.mockRejectedValueOnce({ message: 'Request failed', response: { data: { message: 'That PIN is not right.' } } });
+      await expect(homeServicesService.completeJob('b1', { otp: '1', afterPhoto: 'x' })).rejects.toThrow('That PIN is not right.');
+    });
+
+    it('loads assigned jobs with their real status and no invented phone number', async () => {
+      mockApi.get.mockResolvedValueOnce({ data: [
+        { id: 'b1', status: 'REQUESTED', categoryId: 'PLUMBING', tower: 'B', flatNumber: '204', startDate: '2026-12-22', startTime: '09:00:00', endTime: '12:00:00' },
+        { id: 'b2', status: 'CANCELLED_BY_RESIDENT', categoryId: 'PLUMBING' },
+      ] });
+      const jobs = await homeServicesService.getAssignedJobs();
+      expect(mockApi.get).toHaveBeenCalledWith('/v1/home-services/bookings/assigned');
+      expect(jobs[0]).toMatchObject({ status: 'REQUESTED', flat: 'B, 204', timeSlot: '09:00 to 12:00', phone: '' });
+      expect(jobs[1].status).toBe('CANCELLED');
+    });
+
+    it('cancels with a status the server knows', async () => {
+      mockApi.patch.mockResolvedValueOnce({ data: {} });
+      await homeServicesService.cancelBooking('b1');
+      expect(mockApi.patch).toHaveBeenCalledWith('/v1/home-services/bookings/b1/status', null, { params: { status: 'CANCELLED_BY_RESIDENT' } });
     });
 
     it('fetches gate pass from backend endpoint', async () => {
@@ -224,5 +240,33 @@ describe('homeServicesService', () => {
       });
       expect(res.rating).toBe(5);
     });
+  });
+});
+
+describe('toVisitTime', () => {
+  const monday = new Date(2026, 11, 21, 8, 0);
+  const slot = 'Morning (9 AM – 12 PM)';
+
+  it.each([
+    ['Today', '2026-12-21'],
+    ['Tomorrow', '2026-12-22'],
+    ['Weekend', '2026-12-26'],
+    ['2026-12-30', '2026-12-30'],
+  ])('books %s as %s', (day, startDate) => {
+    expect(toVisitTime(day, slot, monday)).toEqual({ startDate, startTime: '09:00', endTime: '12:00' });
+  });
+
+  it('uses today when it is already the weekend', () => {
+    expect(toVisitTime('Weekend', slot, new Date(2026, 11, 27, 8, 0)).startDate).toBe('2026-12-27');
+  });
+
+  it('reads afternoon and evening slots', () => {
+    expect(toVisitTime('Today', 'Afternoon (12 PM – 3 PM)', monday)).toMatchObject({ startTime: '12:00', endTime: '15:00' });
+    expect(toVisitTime('Today', 'Evening (3 PM – 7 PM)', monday)).toMatchObject({ startTime: '15:00', endTime: '19:00' });
+  });
+
+  it('refuses a slot that is over, or one it cannot read', () => {
+    expect(() => toVisitTime('Today', slot, new Date(2026, 11, 21, 13, 0))).toThrow('already passed');
+    expect(() => toVisitTime('Today', 'Any time', monday)).toThrow('Choose a time');
   });
 });

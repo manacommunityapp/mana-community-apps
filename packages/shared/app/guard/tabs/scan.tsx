@@ -17,6 +17,7 @@ import { findGatePass } from '@/services/gateVisitors';
 import { checkInAtGate, checkOutAtGate } from '@/services/gateCheckIn';
 import { backgroundSync } from '@/services/backgroundSync';
 import { offlineGateEngine } from '@/services/offlineGateEngine';
+import { requestQueue } from '@/services/requestQueue';
 import { offlineSyncService } from '@/services/offlineSyncService';
 import { useGateStatus } from '@/hooks/useGateStatus';
 import { captureVisitorPhoto } from '@/utils/captureVisitorPhoto';
@@ -161,6 +162,10 @@ export default function GuardScanScreen() {
   const handleWalkInSubmit = async () => {
     if (!walkInName.trim()) { setWalkInError(t('guardScan.errName')); return; }
     if (!walkInFlat.trim()) { setWalkInError(t('guardScan.errFlatNotify')); return; }
+    if (!offlineSyncService.isOnline) {
+      setWalkInError('Sending a walk-in request to a resident requires an internet connection.');
+      return;
+    }
     setWalkInError('');
     setWalkInSubmitting(true);
     try {
@@ -270,8 +275,7 @@ export default function GuardScanScreen() {
 
   /** Checks a visitor in, or throws with the reason. Returns whether the entry is still to be sent. */
   const admit = async (pass: { id: number; passCode: string; visitorName: string }, action: string): Promise<boolean> => {
-    // Photos cannot be saved offline, so do not hold up the gate for one.
-    const photo = offlineSyncService.isOnline ? await captureVisitorPhoto() : undefined;
+    const photo = await captureVisitorPhoto();
     const entry = await checkInAtGate({ ...gateAction(pass), photo });
     if (entry.outcome === 'REFUSED') throw new Error(entry.reason);
     const waitingToSend = entry.outcome === 'QUEUED';
@@ -348,6 +352,21 @@ export default function GuardScanScreen() {
     if (!result) return;
     setConfirmDenyVisible(false);
     setActionLoading(true);
+    // Offline: the visitor is turned away now; the denial is saved and sent once the tablet is back.
+    if (!offlineSyncService.isOnline && result.id != null && user?.id) {
+      try {
+        await requestQueue.enqueue({ type: 'VISITOR_DENY', passId: result.id, passCode: result.passCode }, { userId: Number(user.id), communityId });
+        await offlineGateEngine.markPassUsed('VISITOR_PASS', result.id);
+        setResult({ ...result, status: 'DENIED' } as typeof result);
+        setActionError(t('guardOffline.deniedQueued'));
+        pushHistory({ code: result.passCode, visitorName: result.visitorName, action: t('guardScan.denied'), time: new Date(), ok: false });
+      } catch (err: any) {
+        setActionError(err?.message || t('guardOffline.denyNeedsConnection'));
+      } finally {
+        setActionLoading(false);
+      }
+      return;
+    }
     try {
       const updated = await visitorService.denyEntry(result.id);
       setResult(updated);

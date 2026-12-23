@@ -34,14 +34,20 @@ export default function FreshPackingManifestScreen() {
     setLoading(true);
     setFailed(false);
     try {
-      const manifest = await freshVendorService.getDailyManifest('v-kitchen-01');
-      if (manifest && Array.isArray(manifest.stops)) {
-        setStops(manifest.stops);
-      } else {
-        setStops([]);
-      }
-      setCommunityTitle(manifest?.communityTitle || 'Morning Delivery Manifest');
-      setRouteCode(manifest?.routeCode || 'Live Dispatch Schedule');
+      // The deliveries of this vendor still to go out; the server returns only vendors this login works for.
+      const deliveries = await freshVendorService.getMyDeliveries();
+      const toPack = deliveries.filter(d => d.status !== 'DISPATCHED' && d.status !== 'DELIVERED');
+      setStops(toPack.map(d => ({
+        id: String(d.groupId),
+        tower: d.address || 'Address not given',
+        flat: d.slot || d.orderNumber,
+        resident: d.customerName || 'Customer',
+        items: d.items ? d.items.split(', ') : [],
+        packed: d.status === 'PACKED',
+      })));
+      const vendors = [...new Set(toPack.map(d => d.vendorName).filter(Boolean))];
+      setCommunityTitle(vendors.length === 1 ? `${vendors[0]} packing list` : 'Packing list');
+      setRouteCode(`${toPack.length} deliveries to pack`);
     } catch {
       setFailed(true);
     } finally {

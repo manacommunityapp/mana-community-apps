@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Share, Modal, TextInput } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Share, Modal, TextInput, Linking, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { healthService } from "@/services/healthService";
-import { MedicalRecordDto, HealthAuditEntry, RecordType } from "@/types/health";
+import { FamilyMemberDto, MedicalRecordDto, HealthAuditEntry, RecordType } from "@/types/health";
 
 type MainTab = "records" | "upload" | "audit";
 type FilterType = "ALL" | RecordType;
@@ -20,8 +21,6 @@ const RECORD_TYPE_FILTERS: { id: FilterType; label: string; icon: string; color:
 const UPLOAD_SOURCES = [
   { id: "camera", label: "Take Photo", icon: "camera", color: "#0D9488", bg: "#F0FDFA" },
   { id: "gallery", label: "Photo Library", icon: "images", color: "#2563EB", bg: "#EFF6FF" },
-  { id: "file", label: "PDF / File", icon: "document", color: "#7C3AED", bg: "#F5F3FF" },
-  { id: "abha", label: "Fetch from ABHA", icon: "link", color: "#059669", bg: "#F0FDF4" },
 ];
 
 const TYPE_ICONS: Record<RecordType, string> = {
@@ -58,18 +57,33 @@ export default function HealthRecordsScreen() {
   const [uploadDate, setUploadDate] = useState(new Date().toISOString().split("T")[0]);
   const [uploadNotes, setUploadNotes] = useState("");
   const [uploadSource, setUploadSource] = useState<string | null>(null);
+  const [uploadLocalUri, setUploadLocalUri] = useState<string | null>(null);
+  const [family, setFamily] = useState<FamilyMemberDto[]>([]);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>("");
+  const [uploading, setUploading] = useState(false);
+
+  const loadAll = () => {
+    healthService.getMedicalRecords().then(setRecords).catch(() => {});
+    healthService.getAuditLogs().then(setAuditLogs).catch(() => {});
+    healthService.getFamilyMembers().then((members) => {
+      setFamily(members);
+      if (members.length > 0) setSelectedPatientId((prev) => prev || members[0].id);
+    }).catch(() => {});
+  };
 
   useEffect(() => {
-    healthService.getMedicalRecords().then(setRecords);
-    healthService.getAuditLogs().then(setAuditLogs);
+    loadAll();
   }, []);
 
   const filteredRecords = filter === "ALL" ? records : records.filter(r => r.type === filter);
 
+  // Opening a record is logged by the server; the document opens if one is attached.
   const handleViewRecord = async (r: MedicalRecordDto) => {
-    const log = await healthService.auditAccessRecord(r.id, `VIEW_${r.type}`);
-    setAuditLogs([log, ...auditLogs]);
-    Alert.alert("Vault Access Granted 🔒", `Opened: ${r.title}\n\nAccess logged at ${new Date().toLocaleTimeString()}. Token expires in 15 min.`);
+    if (r.fileUrl && /^https?:\/\//.test(r.fileUrl)) {
+      await Linking.openURL(r.fileUrl);
+      return;
+    }
+    Alert.alert(r.title, r.notes || "No document is attached to this record.");
   };
 
   const handleOpenShareModal = (r: MedicalRecordDto) => {
@@ -79,38 +93,75 @@ export default function HealthRecordsScreen() {
 
   const handleShareToDoctor = async () => {
     if (!shareEmail.trim()) { Alert.alert("Required", "Enter the doctor's email address."); return; }
-    const token = Math.random().toString(36).substring(2, 10).toUpperCase();
-    const shareLink = `https://mana.health/vault/share/${token}`;
+    // Shares a summary only; no document link leaves the app.
     try {
       await Share.share({
-        title: `Share Record: ${showShareModal?.title}`,
-        message: `Record: ${showShareModal?.title}\nPatient: ${showShareModal?.patientName}\nDate: ${showShareModal?.date}\n\nSecure link (expires ${shareExpiry}):\n${shareLink}\n\nShared via Mana Health Vault (AES-256 encrypted)`,
+        title: `Health record: ${showShareModal?.title}`,
+        message: `${showShareModal?.title}\nPatient: ${showShareModal?.patientName}\nDate: ${showShareModal?.date}${showShareModal?.notes ? `\n\n${showShareModal.notes}` : ""}`,
       });
-      const log = await healthService.auditAccessRecord(showShareModal!.id, `SHARE_${showShareModal!.type}`);
-      setAuditLogs(prev => [log, ...prev]);
       setShowShareModal(null);
     } catch (_) {}
   };
 
-  const handleUploadRecord = () => {
-    if (!uploadSource) { Alert.alert("Required", "Select a document source first."); return; }
-    if (!uploadTitle.trim()) { Alert.alert("Required", "Enter a document title."); return; }
-    const newRecord: MedicalRecordDto = {
-      id: `rec-${Date.now()}`,
-      patientId: "self",
-      patientName: "Self",
-      title: uploadTitle,
-      type: uploadType,
-      date: uploadDate,
-      doctorOrLabName: uploadDoctor || "Self-uploaded",
-      fileUrl: "#",
-      notes: uploadNotes || undefined,
-      authorizedUserIds: [],
-    };
-    setRecords(prev => [newRecord, ...prev]);
-    setUploadTitle(""); setUploadDoctor(""); setUploadNotes(""); setUploadSource(null);
-    setTab("records");
-    Alert.alert("Upload Successful ✓", `${newRecord.title} has been added to your Health Vault and is now AES-256 encrypted.`);
+  const pickSourceImage = async (sourceId: string) => {
+    setUploadSource(sourceId);
+    try {
+      const perm = sourceId === "camera"
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("Permission required", `Allow ${sourceId === "camera" ? "camera" : "photo library"} access to attach a health record.`);
+        return;
+      }
+      const result = sourceId === "camera"
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.85 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85 });
+      if (!result.canceled && result.assets[0]?.uri) {
+        setUploadLocalUri(result.assets[0].uri);
+      }
+    } catch {
+      Alert.alert("Could not attach", "Please try picking the image again.");
+    }
+  };
+
+  const handleUploadRecord = async () => {
+    const targetPatient = family.find((m) => m.id === selectedPatientId) ?? family[0];
+    if (!targetPatient) {
+      Alert.alert("No patient profile", "Add a family member profile first before uploading a record.");
+      return;
+    }
+    if (!uploadTitle.trim()) {
+      Alert.alert("Title required", "Enter a title for this health record.");
+      return;
+    }
+    setUploading(true);
+    try {
+      let documentFileUrl: string | undefined;
+      if (uploadLocalUri) {
+        documentFileUrl = await healthService.uploadMedicalRecordFile(uploadLocalUri);
+      }
+      const saved = await healthService.addMedicalRecord({
+        patientId: targetPatient.id,
+        patientName: targetPatient.fullName,
+        recordType: uploadType,
+        title: uploadTitle.trim(),
+        recordDate: uploadDate.trim() || undefined,
+        clinicalNotes: [uploadDoctor.trim(), uploadNotes.trim()].filter(Boolean).join(" — ") || undefined,
+        documentFileUrl,
+      });
+      setRecords((prev) => [saved, ...prev]);
+      setUploadTitle("");
+      setUploadDoctor("");
+      setUploadNotes("");
+      setUploadLocalUri(null);
+      setUploadSource(null);
+      setTab("records");
+      Alert.alert("Saved", "Your health record has been saved to Health Vault.");
+    } catch (err) {
+      Alert.alert("Upload failed", err instanceof Error ? err.message : "Could not save your health record.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -183,7 +234,7 @@ export default function HealthRecordsScreen() {
                 </View>
                 {rec.notes && <Text style={styles.notesText}>{rec.notes}</Text>}
                 <View style={styles.cardFooter}>
-                  <Text style={styles.vaultNote}>🔒 AES-256 Encrypted</Text>
+                  <Text style={styles.vaultNote}>🔒 Private to your family</Text>
                   <View style={{ flexDirection: "row", gap: 12 }}>
                     <TouchableOpacity onPress={() => handleOpenShareModal(rec)} style={styles.actionBtn}>
                       <Ionicons name="share-social-outline" size={14} color="#2563EB" />
@@ -208,11 +259,7 @@ export default function HealthRecordsScreen() {
                 <TouchableOpacity
                   key={src.id}
                   style={[styles.sourceCard, uploadSource === src.id && { borderColor: src.color, borderWidth: 2 }, { backgroundColor: src.bg }]}
-                  onPress={() => {
-                    setUploadSource(src.id);
-                    if (src.id !== "abha") Alert.alert(`${src.label}`, `${src.label} picker would open here. Using in-app simulation.`);
-                    else Alert.alert("ABHA Fetch", "Fetching records from your ABHA account...");
-                  }}
+                  onPress={() => void pickSourceImage(src.id)}
                 >
                   <Ionicons name={src.icon as any} size={26} color={src.color} />
                   <Text style={[styles.sourceLabel, { color: src.color }]}>{src.label}</Text>
@@ -224,6 +271,25 @@ export default function HealthRecordsScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+
+            {family.length > 0 && (
+              <>
+                <Text style={styles.uploadSectionTitle}>Patient</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+                  {family.map((m) => (
+                    <TouchableOpacity
+                      key={m.id}
+                      style={[styles.typeChip, (selectedPatientId || family[0].id) === m.id && { backgroundColor: "#0D9488", borderColor: "#0D9488" }]}
+                      onPress={() => setSelectedPatientId(m.id)}
+                    >
+                      <Text style={[styles.typeChipText, (selectedPatientId || family[0].id) === m.id && { color: "#FFFFFF" }]}>
+                        {m.fullName}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </>
+            )}
 
             <Text style={styles.uploadSectionTitle}>Document Type</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
@@ -253,12 +319,20 @@ export default function HealthRecordsScreen() {
 
             <View style={styles.encryptionNote}>
               <Ionicons name="lock-closed" size={14} color="#059669" />
-              <Text style={styles.encryptionText}>This document will be AES-256 encrypted and stored in your private Health Vault. Only you control access.</Text>
+              <Text style={styles.encryptionText}>
+                {uploadLocalUri ? "Photo attached and ready to upload securely." : "Private to your family inside Health Vault."}
+              </Text>
             </View>
 
-            <TouchableOpacity style={styles.uploadBtn} onPress={handleUploadRecord}>
-              <Ionicons name="cloud-upload" size={18} color="#FFFFFF" />
-              <Text style={styles.uploadBtnText}>Upload to Health Vault</Text>
+            <TouchableOpacity style={[styles.uploadBtn, uploading && { opacity: 0.7 }]} onPress={() => void handleUploadRecord()} disabled={uploading}>
+              {uploading ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <>
+                  <Ionicons name="cloud-upload" size={18} color="#FFFFFF" />
+                  <Text style={styles.uploadBtnText}>Upload to Health Vault</Text>
+                </>
+              )}
             </TouchableOpacity>
           </>
         )}

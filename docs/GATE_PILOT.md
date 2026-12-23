@@ -70,9 +70,8 @@ an entry disappears from a tablet without reaching the server.
 
 - A tablet can admit visitors offline for up to 4 hours after it last connected. Exits
   are always allowed.
-- After 30 minutes in the background the app signs the guard out, and they cannot sign in
-  again offline. Keep Mana Gate open on the tablet.
-- Offline, guards cannot take photos, deny a pass, ask a resident for approval or use OTPs.
+- After 30 minutes in the background the app locks locally; guards unlock offline using their 4-digit PIN (set on first sign-in or in Profile > Offline Unlock PIN) or device lock, for up to 24 hours since last online sign-in.
+- Offline, guards cannot ask a resident for approval or look up a visitor by phone.
 - The remaining issues are in `KNOWN_ISSUES.md`.
 
 ## Builds

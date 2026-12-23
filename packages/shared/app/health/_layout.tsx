@@ -13,7 +13,7 @@ export default function HealthLayout() {
       <Stack.Screen name="labs/index" options={{ title: "🧪 Lab Tests & Packages" }} />
       <Stack.Screen name="camps/index" options={{ title: "⛺ Clubhouse Health Camps" }} />
       <Stack.Screen name="benefits/index" options={{ title: "💳 Health Wallet & Benefits" }} />
-      <Stack.Screen name="provider/index" options={{ title: "🏥 Provider Operations Workspace" }} />
+      <Stack.Screen name="provider/index" options={{ title: "Appointments" }} />
       <Stack.Screen name="homecare/index" options={{ title: "🏡 Home Healthcare" }} />
       <Stack.Screen name="emergency" options={{ title: "🚨 Medical Emergency Network" }} />
       <Stack.Screen name="ai-assistant" options={{ title: "🤖 AI Symptom Navigator" }} />

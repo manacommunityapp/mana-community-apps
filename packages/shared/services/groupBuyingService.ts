@@ -422,9 +422,13 @@ export const groupBuyingService = {
     }
   },
 
+  /** The server makes and stores the PIN; clubhouse staff check it with verify-pickup. One collector per order. */
   authorizeCollector: async (orderNumber: string, payload: { name: string; relationship?: string; phone?: string }) => {
-    const res = await api.post<any>(`/group-buying/orders/${orderNumber}/authorize-collector`, payload);
-    return res.data;
+    const res = await api.post<any>(`/group-buying/orders/${encodeURIComponent(orderNumber)}/authorize-collector`, {
+      ...payload,
+      relation: payload.relationship,
+    });
+    return res.data as { orderNumber: string; collectorName: string; collectorRelation?: string; collectorPin: string; authorizedAt?: string };
   },
 
   raiseOrderDispute: async (payload: any): Promise<OrderDispute> => {

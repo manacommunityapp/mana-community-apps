@@ -1,5 +1,5 @@
-export type ConsultationMode = "IN_PERSON" | "VIDEO" | "PHONE";
-export type AppointmentStatus = "REQUESTED" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "RESCHEDULED" | "NO_SHOW";
+export type ConsultationMode = "IN_PERSON" | "VIDEO" | "PHONE" | "HOME_VISIT";
+export type AppointmentStatus = "REQUESTED" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "RESCHEDULED" | "NO_SHOW";
 export type DoctorVerificationStatus = "SUBMITTED" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED";
 export type FamilyRelationship = "SELF" | "SPOUSE" | "CHILD" | "PARENT" | "DEPENDENT";
 export type RecordType = "PRESCRIPTION" | "LAB_REPORT" | "VACCINATION" | "ALLERGY" | "CONDITION" | "DISCHARGE_SUMMARY";
@@ -50,6 +50,13 @@ export interface DoctorReview {
   date: string;
 }
 
+/** A free time, as the server sends it: YYYY-MM-DD and HH:mm:ss in Indian time. */
+export interface DoctorSlot {
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
 export interface DoctorDto {
   id: string;
   name: string;
@@ -57,10 +64,12 @@ export interface DoctorDto {
   category?: ProviderCategory;
   qualifications: string[];
   experienceYears: number;
-  rating: number;
+  /** Absent until residents can review doctors. */
+  rating?: number;
   reviewCount: number;
   consultationFee: number;
   consultationModes: ConsultationMode[];
+  slots: DoctorSlot[];
   availableSlots?: string[];
   nextAvailableSlot: string;
   verifiedBadge: boolean;
@@ -158,17 +167,12 @@ export interface CaregiverDelegationDto {
 
 export interface FamilyMemberDto {
   id: string;
-  residentUserId: string;
   fullName: string;
   relationship: FamilyRelationship;
-  age: number;
-  gender: "MALE" | "FEMALE" | "OTHER";
+  /** YYYY-MM-DD */
+  dateOfBirth?: string;
+  gender?: string;
   bloodGroup?: string;
-  allergies?: string[];
-  chronicConditions?: string[];
-  consentToShareRecords: boolean;
-  caregivers?: CaregiverDelegationDto[];
-  upcomingReminders?: HealthReminderDto[];
 }
 
 export type CareJourneyStage = 
@@ -215,17 +219,16 @@ export interface HealthAppointmentDto {
   doctorSpecialty: string;
   patientId: string;
   patientName: string;
-  patientRelationship: FamilyRelationship;
-  bookedByUserId: string;
+  /** For people, such as "Today, 10:30 AM". */
   slotTime: string;
+  /** For comparing, with its time zone. */
+  startsAt: string;
   mode: ConsultationMode;
   status: AppointmentStatus;
   fee: number;
-  meetingLink?: string;
-  clinicAddress?: string;
-  statusHistory: string[];
-  reviewSubmitted?: boolean;
-  careJourneyId?: string;
+  paid: boolean;
+  note?: string;
+  cancellationReason?: string;
 }
 
 export interface HealthAuditEntry {
@@ -252,6 +255,8 @@ export interface MedicalRecordDto {
 
 export interface LabPackageDto {
   id: string;
+  providerId?: number;
+  providerName?: string;
   name: string;
   price: number;
   originalPrice: number;
@@ -262,6 +267,55 @@ export interface LabPackageDto {
   fastingHours?: number;
   reportTurnaroundHours: number;
   category?: string;
+}
+
+export type LabCollectionStatus =
+  | "BOOKED"
+  | "PHLEBOTOMIST_ASSIGNED"
+  | "SAMPLE_COLLECTED"
+  | "PROCESSING"
+  | "REPORT_READY"
+  | "CANCELLED";
+
+export interface LabHomeCollectionDto {
+  id?: number;
+  bookingUuid: string;
+  patientId?: string;
+  packageName: string;
+  providerName?: string;
+  price?: number;
+  collectionDate: string;
+  collectionSlot: string;
+  phlebotomistName?: string;
+  phlebotomistPhone?: string;
+  status: LabCollectionStatus;
+  reportUrl?: string;
+  bookedAt?: string;
+}
+
+export type HomecareBookingStatus =
+  | "BOOKED"
+  | "CAREGIVER_ASSIGNED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export interface HomecareBookingDto {
+  bookingUuid: string;
+  providerId: number;
+  providerName?: string;
+  patientName: string;
+  serviceType: string;
+  shiftType: string;
+  serviceDate: string;
+  startTime: string;
+  address: string;
+  notes?: string;
+  fee: number;
+  status: HomecareBookingStatus;
+  caregiverName?: string;
+  caregiverPhone?: string;
+  createdAt?: string;
 }
 
 export interface HomecareProviderDto {

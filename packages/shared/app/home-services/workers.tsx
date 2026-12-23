@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, FlatList, ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { homeServicesService, HsWorker } from '../../services/homeServicesService';
+import { homeServicesService, HomeHelpWorkerDto } from '../../services/homeServicesService';
 
 function Stars({ rating }: { rating?: number }) {
   const r = Math.round(rating ?? 0);
@@ -13,11 +13,12 @@ function Stars({ rating }: { rating?: number }) {
 }
 
 export default function Workers() {
-  const [workers, setWorkers] = useState<HsWorker[]>([]);
+  const [workers, setWorkers] = useState<HomeHelpWorkerDto[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    homeServicesService.listWorkers().then(setWorkers).catch(() => {}).finally(() => setLoading(false));
+    // The verified technicians of the society, from the same list residents book from
+    homeServicesService.getWorkers().then(setWorkers).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
   if (loading) return <ActivityIndicator style={{ flex: 1 }} size="large" color="#10b981" />;
@@ -37,7 +38,7 @@ export default function Workers() {
             <Text style={styles.name}>{w.name}</Text>
             {w.phone ? <Text style={styles.phone}>{w.phone}</Text> : null}
             <Stars rating={w.rating} />
-            <Text style={styles.jobs}>{w.totalJobs} jobs</Text>
+            <Text style={styles.jobs}>{w.reviewCount} reviews</Text>
           </View>
         )}
       />

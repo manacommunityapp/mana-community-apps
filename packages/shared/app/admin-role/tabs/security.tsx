@@ -164,6 +164,12 @@ export default function AdminSecurityScreen() {
         <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
       </TouchableOpacity>
 
+      <TouchableOpacity accessibilityRole="button" style={s.reviewRow} onPress={() => router.push('/admin-role/devices' as never)}>
+        <Ionicons name="tv-outline" size={18} color={ADMIN_COLORS.accent} />
+        <Text style={s.reviewText}>Clubhouse and lobby tablets</Text>
+        <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+      </TouchableOpacity>
+
       {/* Quick stats */}
       <View style={s.quickStats}>
         <View style={s.quickStatItem}>

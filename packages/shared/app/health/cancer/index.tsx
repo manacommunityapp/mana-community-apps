@@ -123,14 +123,14 @@ export default function CancerCareScreen() {
                   <Text style={styles.doctorSpec}>{doc.specialty} · {doc.experienceYears} yrs</Text>
                   <Text style={styles.doctorHospital}>{doc.clinicName || "Community Health Network"}</Text>
                 </View>
-                <Text style={styles.ratingBadge}>⭐ {doc.rating}</Text>
+                {doc.rating != null && <Text style={styles.ratingBadge}>⭐ {doc.rating}</Text>}
               </View>
               <View style={styles.doctorBadges}>
                 <Text style={styles.nextSlot}>🕐 {doc.availableSlots?.[0] || "Check slots"}</Text>
               </View>
               <View style={styles.doctorFooter}>
                 <Text style={styles.feeText}>₹{doc.consultationFee} / consult</Text>
-                <TouchableOpacity onPress={() => router.push(`/health/book/${doc.id}` as any)} style={styles.bookBtn}>
+                <TouchableOpacity onPress={() => router.push(`/health/doctors/${doc.id}` as any)} style={styles.bookBtn}>
                   <Text style={styles.bookBtnText}>Book</Text>
                 </TouchableOpacity>
               </View>
@@ -216,9 +216,9 @@ export default function CancerCareScreen() {
                       <Text style={styles.doctorName}>{doc.name}</Text>
                       <Text style={styles.doctorSpec}>{doc.specialty} · {doc.clinicName || "Community Health Network"}</Text>
                     </View>
-                    <Text style={styles.ratingBadge}>⭐ {doc.rating}</Text>
+                    {doc.rating != null && <Text style={styles.ratingBadge}>⭐ {doc.rating}</Text>}
                   </View>
-                  <TouchableOpacity style={styles.soRequestBtn} onPress={() => router.push(`/health/book/${doc.id}` as any)} activeOpacity={0.85}>
+                  <TouchableOpacity style={styles.soRequestBtn} onPress={() => router.push(`/health/doctors/${doc.id}` as any)} activeOpacity={0.85}>
                     <Ionicons name="chatbubble-ellipses" size={16} color="#FFFFFF" />
                     <Text style={styles.soRequestBtnText}>Book Consultation</Text>
                   </TouchableOpacity>

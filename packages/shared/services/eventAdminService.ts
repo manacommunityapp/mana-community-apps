@@ -61,6 +61,12 @@ export interface EventAnalyticsData {
 // ── Service ─────────────────────────────────────────────────────
 
 export const eventAdminService = {
+  /** Printable A4 sheet of attendee name badges with each pass's QR code. */
+  async badgesPdf(eventId: number): Promise<ArrayBuffer> {
+    const res = await api.get<ArrayBuffer>(`/events/${eventId}/badges/pdf`, { responseType: 'arraybuffer' });
+    return res.data;
+  },
+
   async getDashboardStats(): Promise<EventAdminDashboardStats> {
     const [eventsRes, venuesRes] = await Promise.all([
       api.get<any[]>('/events/all'),

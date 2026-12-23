@@ -27,6 +27,7 @@ for (const id of Object.keys(apps)) {
       'start:cloud': 'node ../../tools/start.mjs cloud', android: 'expo run:android', ios: 'expo run:ios',
       web: 'expo start --web', typecheck: 'tsc --noEmit', 'expo:check': 'expo install --check',
       'build:check': 'expo export --platform android --output-dir dist-ci',
+      'build:check:ios': 'expo export --platform ios --output-dir dist-ci-ios',
     },
     dependencies: { '@mana/shared': '*', ...shared.dependencies },
   }));

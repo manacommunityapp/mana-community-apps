@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator
-} from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -96,15 +94,14 @@ export default function DentalScreen() {
                   </View>
                   <Text style={styles.dentistSpec}>{doc.specialty} · {doc.experienceYears} yrs</Text>
                 </View>
-                <Text style={styles.ratingBadge}>⭐ {doc.rating}</Text>
+                {doc.rating != null && <Text style={styles.ratingBadge}>⭐ {doc.rating}</Text>}
               </View>
               <View style={styles.dentistMetaRow}>
-                <Text style={styles.metaText}>{doc.reviewCount ?? 0} reviews</Text>
                 <Text style={styles.nextSlot}>🕐 {doc.availableSlots?.[0] || "Check slots"}</Text>
               </View>
               <View style={styles.dentistFooter}>
                 <Text style={styles.feeText}>₹{doc.consultationFee} / visit</Text>
-                <TouchableOpacity onPress={() => router.push(`/health/book/${doc.id}` as any)} style={styles.bookBtn}>
+                <TouchableOpacity onPress={() => router.push(`/health/doctors/${doc.id}` as any)} style={styles.bookBtn}>
                   <Text style={styles.bookBtnText}>Book Now</Text>
                 </TouchableOpacity>
               </View>
@@ -175,27 +172,12 @@ const styles = StyleSheet.create({
   dentistSpec: { fontSize: 12, color: "#64748B", marginTop: 2 },
   ratingBadge: { fontSize: 12, fontWeight: "700", color: "#92400E", backgroundColor: "#FEF3C7", paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.sm },
   dentistMetaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  metaText: { fontSize: 11, color: "#94A3B8" },
   nextSlot: { fontSize: 12, fontWeight: "600", color: "#2563EB" },
   dentistFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, borderTopColor: "#F1F5F9", paddingTop: 10 },
   feeText: { fontSize: 13, fontWeight: "700", color: "#334155" },
   bookBtn: { backgroundColor: "#2563EB", paddingHorizontal: 20, paddingVertical: 9, borderRadius: RADIUS.sm, alignItems: "center" },
   bookBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
 
-  pkgCard: { backgroundColor: "#FFFFFF", borderRadius: RADIUS.squircle, padding: 16, borderWidth: 1, borderColor: "#E2E8F0", gap: 12, ...SHADOWS.card },
-  pkgHeader: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  pkgIcon: { width: 42, height: 42, borderRadius: 12, justifyContent: "center", alignItems: "center" },
-  pkgTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  pkgName: { fontSize: 14, fontWeight: "700", color: "#1E293B" },
-  popularBadge: { backgroundColor: "#FEF3C7", paddingHorizontal: 6, paddingVertical: 2, borderRadius: RADIUS.xs },
-  popularText: { fontSize: 10, fontWeight: "700", color: "#B45309" },
-  pkgDesc: { fontSize: 12, color: "#64748B", marginTop: 3 },
-  pkgFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, borderTopColor: "#F1F5F9", paddingTop: 10 },
-  pkgFree: { fontSize: 18, fontWeight: "900", color: "#059669" },
-  pkgPrice: { fontSize: 18, fontWeight: "900", color: "#2563EB" },
-  pkgOriginal: { fontSize: 12, color: "#94A3B8", textDecorationLine: "line-through" },
-  pkgSeeMore: {},
-  pkgSeeMoreText: { color: "#2563EB", fontSize: 13, fontWeight: "700" },
 
   vaultBanner: { backgroundColor: "#DBEAFE", borderRadius: RADIUS.lg, padding: 14, flexDirection: "row", alignItems: "center", gap: 12 },
   vaultTitle: { fontSize: 14, fontWeight: "700", color: "#1D4ED8" },
@@ -208,23 +190,8 @@ const styles = StyleSheet.create({
   findingDentist: { fontSize: 12, fontWeight: "700", color: "#2563EB" },
   findingLabel: { fontSize: 11, fontWeight: "700", color: "#64748B", textTransform: "uppercase", letterSpacing: 0.5 },
   findingText: { fontSize: 13, color: "#1E293B" },
-  nextVisitRow: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#EFF6FF", borderRadius: RADIUS.sm, padding: 8 },
-  nextVisitText: { fontSize: 12, fontWeight: "600", color: "#1D4ED8" },
 
   addRecordBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#DBEAFE", borderRadius: RADIUS.lg, padding: 14, borderWidth: 1, borderColor: "#BFDBFE" },
   addRecordText: { fontSize: 14, fontWeight: "700", color: "#2563EB" },
 
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" },
-  modalSheet: { backgroundColor: "#FFFFFF", borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12, paddingBottom: 32 },
-  modalDrag: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#E2E8F0", alignSelf: "center", marginBottom: 8 },
-  modalHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
-  modalTitle: { fontSize: 18, fontWeight: "800", color: "#0F172A", flex: 1 },
-  modalDesc: { fontSize: 13, color: "#64748B" },
-  modalIncludesTitle: { fontSize: 13, fontWeight: "700", color: "#374151", marginTop: 4 },
-  includeRow: { flexDirection: "row", gap: 8, alignItems: "center" },
-  includeText: { fontSize: 13, color: "#1E293B", flex: 1 },
-  modalPriceRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  modalFree: { fontSize: 24, fontWeight: "900", color: "#059669" },
-  modalPrice: { fontSize: 24, fontWeight: "900", color: "#2563EB" },
-  modalOriginal: { fontSize: 14, color: "#94A3B8", textDecorationLine: "line-through" },
 });

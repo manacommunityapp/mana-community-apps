@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { subscriptionSkipText } from '@/utils/freshNotices';
 import { COLORS, SHADOWS } from '@/constants/config';
 import { freshVendorService } from '@/services/freshVendorService';
 
@@ -243,21 +244,21 @@ export default function ManaFreshScreen() {
   }, [serviceability, cartSubtotal]);
   const cartTotalAmount = cartSubtotal + (cartItemsList.length > 0 ? effectiveDeliveryFee : 0);
 
-  const initiatePendingGatewayPayment = async (orderNumber: string, totalAmount?: number) => {
-    try {
-      const init = await freshVendorService.initiateCommercePayment(orderNumber);
-      Alert.alert(
-        'Payment Initiated',
-        `Order ${init.orderNumber} (₹${Number(init.amount || totalAmount || 0).toFixed(2)}) created gateway order ${init.razorpayOrderId}.\n\nIn-app UPI/Card checkout requires the native Razorpay SDK build. You can also cancel and reorder with Wallet or COD.`
-      );
-    } catch (err: any) {
-      Alert.alert(
-        'Gateway Unavailable',
-        err?.response?.data?.message ||
-          err?.message ||
-          `Order ${orderNumber} is reserved as PENDING. Configure Razorpay keys on the server or reorder using Wallet / COD.`
-      );
-    }
+  // Card and UPI orders are paid on the shared checkout (Cashfree, Mana Pay…), priced by the server.
+  const initiatePendingGatewayPayment = (orderId: number, orderNumber: string, totalAmount?: number) => {
+    setOrdersModalVisible(false);
+    router.push({
+      pathname: '/payments/checkout',
+      params: {
+        referenceType: 'MARKETPLACE_ORDER',
+        referenceId: String(orderId),
+        title: `Mana Fresh order ${orderNumber}`,
+        amount: String(Number(totalAmount ?? 0)),
+        doneRoute: '/fresh',
+        doneLabel: 'Back to Mana Fresh',
+        successText: 'Your order is confirmed. You will get the handover OTP before delivery.',
+      },
+    } as never);
   };
 
   const handleCheckout = async () => {
@@ -286,7 +287,7 @@ export default function ManaFreshScreen() {
       setCart({});
       setCartModalVisible(false);
       if (res.paymentRequired) {
-        await initiatePendingGatewayPayment(res.orderNumber, res.totalAmount);
+        initiatePendingGatewayPayment(res.orderId, res.orderNumber, res.totalAmount);
       } else {
         Alert.alert(
           'Order Confirmed!',
@@ -924,7 +925,7 @@ export default function ManaFreshScreen() {
                     ) : null}
                     <View style={{ flexDirection: 'row', gap: 16, marginTop: 10 }}>
                       {order.status === 'PENDING' && order.paymentStatus === 'PENDING' && order.paymentMethod !== 'COD' && (
-                        <TouchableOpacity onPress={() => initiatePendingGatewayPayment(order.orderNumber, order.totalAmount)}>
+                        <TouchableOpacity onPress={() => initiatePendingGatewayPayment(order.orderId, order.orderNumber, order.totalAmount)}>
                           <Text style={{ color: '#059669', fontSize: 12, fontWeight: '700' }}>Complete Payment</Text>
                         </TouchableOpacity>
                       )}
@@ -986,6 +987,14 @@ export default function ManaFreshScreen() {
                     <Text style={styles.orderItemsCount}>
                       ₹{Number(sub.dailyTotalAmount || 0).toFixed(2)} / delivery · {sub.items?.length || 0} item(s)
                     </Text>
+                    {sub.lastSkippedOn && sub.status === 'ACTIVE' && (
+                      <View style={styles.skipNotice}>
+                        <Ionicons name="alert-circle-outline" size={16} color="#B45309" />
+                        <Text style={styles.skipNoticeText}>
+                          {subscriptionSkipText(sub.lastSkippedOn, sub.lastSkipReason)}
+                        </Text>
+                      </View>
+                    )}
                     <View style={{ flexDirection: 'row', gap: 12, marginTop: 10 }}>
                       {sub.status === 'ACTIVE' && (
                         <TouchableOpacity
@@ -1030,6 +1039,17 @@ export default function ManaFreshScreen() {
 }
 
 const styles = StyleSheet.create({
+  skipNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 8,
+  },
+  skipNoticeText: { flex: 1, color: '#92400E', fontSize: 12, lineHeight: 17 },
+
   container: { flex: 1, backgroundColor: '#F8FAFC' },
   header: {
     flexDirection: 'row',

@@ -1,8 +1,10 @@
 import NetInfo from '@react-native-community/netinfo';
 import api from './apiClient';
 import { useAuth } from '@/hooks/useAuth';
+import { currentAppId } from '@/platform/currentApp';
 import { requestQueue, QueuedRequest, QueueIdentity } from './requestQueue';
 import { offlineGateEngine, type BatchSyncResponse } from './offlineGateEngine';
+import { durableStorageAdapter } from './storageAdapter';
 
 export type SyncStatus = 'IDLE' | 'SYNCING' | 'ERROR';
 
@@ -38,10 +40,19 @@ function clearRetryTimer(): void {
   retryTimer = null;
 }
 
+function sameQueueIdentity(a: QueueIdentity, b: QueueIdentity): boolean {
+  return (
+    a.userId === b.userId &&
+    a.communityId === b.communityId &&
+    (a.appId ?? 'community') === (b.appId ?? currentAppId) &&
+    (a.workspaceId ?? null) === (b.workspaceId ?? null)
+  );
+}
+
 function scheduleRetry(identity: QueueIdentity, queue: QueuedRequest[]): void {
   clearRetryTimer();
   const pending = queue
-    .filter((item) => item.status === 'PENDING' && item.identity.userId === identity.userId && item.identity.communityId === identity.communityId)
+    .filter((item) => item.status === 'PENDING' && sameQueueIdentity(item.identity, identity))
     .sort((a, b) => a.seqId - b.seqId);
   if (pending.length === 0) return;
 
@@ -51,7 +62,7 @@ function scheduleRetry(identity: QueueIdentity, queue: QueuedRequest[]): void {
   retryTimer = setTimeout(() => {
     retryTimer = null;
     const activeIdentity = currentIdentity();
-    if (!activeIdentity || activeIdentity.userId !== identity.userId || activeIdentity.communityId !== identity.communityId) return;
+    if (!activeIdentity || !sameQueueIdentity(activeIdentity, identity)) return;
     void backgroundSync.run().catch(() => undefined);
   }, delay);
 }
@@ -61,9 +72,14 @@ function emit(pending: number) {
 }
 
 function currentIdentity(): QueueIdentity | null {
-  const user = useAuth.getState().user;
+  const { user, activePersona } = useAuth.getState();
   if (!user?.id) return null;
-  return { userId: Number(user.id), communityId: user.communityId ?? null };
+  return {
+    userId: Number(user.id),
+    communityId: user.communityId ?? null,
+    appId: currentAppId,
+    workspaceId: activePersona ?? null,
+  };
 }
 
 function operationEndpoint(op: QueuedRequest['operation']): string {
@@ -76,6 +92,10 @@ function operationEndpoint(op: QueuedRequest['operation']): string {
       return '/visitors/check-in';
     case 'VISITOR_CHECK_OUT':
       return '/visitors/check-out';
+    case 'VISITOR_DENY':
+      return `/visitors/${op.passId}/deny`;
+    case 'VISITOR_PHOTO':
+      return `/visitors/${op.passId}/photo`;
     case 'GATE_VISITOR_CHECK_IN':
     case 'GATE_SCHOOL_BUS_ENTRY':
     case 'GATE_DIGITAL_PASS_SCAN':
@@ -86,7 +106,7 @@ function operationEndpoint(op: QueuedRequest['operation']): string {
 async function refreshConflicts(identity: QueueIdentity): Promise<void> {
   const queue = await requestQueue.getAll();
   conflictLog = queue
-    .filter((item) => item.status === 'CONFLICT' && item.identity.userId === identity.userId && item.identity.communityId === identity.communityId)
+    .filter((item) => item.status === 'CONFLICT' && sameQueueIdentity(item.identity, identity))
     .map((item) => ({ requestId: item.id, url: operationEndpoint(item.operation), method: 'POST', detectedAt: item.conflictAt ?? item.createdAt }));
 }
 
@@ -100,7 +120,7 @@ export const backgroundSync = {
     }
     await refreshConflicts(identity);
     const queue = await requestQueue.getAll();
-    emit(queue.filter((item) => item.status === 'PENDING' && item.identity.userId === identity.userId && item.identity.communityId === identity.communityId).length);
+    emit(queue.filter((item) => item.status === 'PENDING' && sameQueueIdentity(item.identity, identity)).length);
   },
 
   addListener(listener: SyncListener): () => void {
@@ -115,7 +135,7 @@ export const backgroundSync = {
     await requestQueue.remove(requestId);
     conflictLog = conflictLog.filter((c) => c.requestId !== requestId);
     const identity = currentIdentity();
-    const pending = identity ? (await requestQueue.getAll()).filter((item) => item.identity.userId === identity.userId && item.identity.communityId === identity.communityId && item.status === 'PENDING').length : 0;
+    const pending = identity ? (await requestQueue.getAll()).filter((item) => sameQueueIdentity(item.identity, identity) && item.status === 'PENDING').length : 0;
     emit(pending);
   },
 
@@ -131,13 +151,13 @@ export const backgroundSync = {
     try {
       const netState = await NetInfo.fetch();
       if (!netState.isConnected || netState.isInternetReachable === false) {
-        const pending = (await requestQueue.getAll()).filter((item) => item.status === 'PENDING' && item.identity.userId === identity.userId && item.identity.communityId === identity.communityId);
+        const pending = (await requestQueue.getAll()).filter((item) => item.status === 'PENDING' && sameQueueIdentity(item.identity, identity));
         emit(pending.length);
         return { processed: 0, succeeded: 0, failed: 0, conflicts: [] };
       }
 
       currentStatus = 'SYNCING';
-      const queued = (await requestQueue.getAll()).filter((item) => item.identity.userId === identity.userId && item.identity.communityId === identity.communityId && item.status === 'PENDING');
+      const queued = (await requestQueue.getAll()).filter((item) => sameQueueIdentity(item.identity, identity) && item.status === 'PENDING');
       emit(queued.length);
 
       const result: SyncResult = { processed: 0, succeeded: 0, failed: 0, conflicts: [] };
@@ -207,6 +227,19 @@ export const backgroundSync = {
               // Quarantine conflict / replay rejection in DLQ while preserving other synced items
               await requestQueue.remove(req.id);
               result.failed++;
+              if (
+                (ack.status === 'REJECTED_REPLAY' || ack.status === 'REJECTED') &&
+                req.operation.type === 'GATE_VISITOR_CHECK_IN' &&
+                req.operation.entityId != null
+              ) {
+                const rejectedPassId = req.operation.entityId;
+                const stalePhotos = queued.filter(
+                  (q) => q.operation.type === 'VISITOR_PHOTO' && q.operation.passId === rejectedPassId,
+                );
+                for (const photoReq of stalePhotos) {
+                  await requestQueue.remove(photoReq.id);
+                }
+              }
               batchConflicts.push({
                 requestId: req.id,
                 url: '/v1/sync/push',
@@ -239,6 +272,13 @@ export const backgroundSync = {
         } else if (req.operation.type === 'VISITOR_CHECK_IN') {
           // Legacy v1 SQLite migration drain handler (new gate scans use GATE_* signed batch sync below).
           await api.post('/visitors/check-in', { passCode: req.operation.passCode, gate: req.operation.gate, visitorName: req.operation.visitorName }, { headers: { 'Idempotency-Key': req.id } });
+        } else if (req.operation.type === 'VISITOR_DENY') {
+          await api.put(`/visitors/${req.operation.passId}/deny`, {}, { headers: { 'Idempotency-Key': req.id } });
+        } else if (req.operation.type === 'VISITOR_PHOTO') {
+          const photoUrl = await durableStorageAdapter.getItem(req.operation.photoKey);
+          if (photoUrl) {
+            await api.put(`/visitors/${req.operation.passId}/photo`, { photoUrl }, { headers: { 'Idempotency-Key': req.id } });
+          }
         } else if (req.operation.type === 'VISITOR_CHECK_OUT') {
           // Legacy v1 SQLite migration drain handler (new gate scans use GATE_* signed batch sync below).
           await api.post('/visitors/check-out', { passCode: req.operation.passCode, gate: req.operation.gate }, { headers: { 'Idempotency-Key': req.id } });

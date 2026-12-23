@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator,
-  Alert, Switch, RefreshControl,
+  Alert, Platform, Switch, RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,20 +11,9 @@ import {
   ConsentRecord,
   RightsRequest,
   HealthAccessEntry,
-  ConsentPurposeCode,
 } from '@/services/privacyService';
 
 type Tab = 'consents' | 'rights' | 'health-log';
-
-const PURPOSE_LABELS: Record<ConsentPurposeCode, string> = {
-  HEALTH_TREATMENT: 'Health Treatment',
-  HEALTH_RESEARCH: 'Health Research',
-  COMMUNITY_SERVICES: 'Community Services',
-  MARKETING: 'Marketing Communications',
-  ANALYTICS: 'Usage Analytics',
-  LOCATION_SERVICES: 'Location Services',
-  THIRD_PARTY_SHARING: 'Third-Party Sharing',
-};
 
 const RIGHTS_LABELS: Record<RightsRequest['requestType'], string> = {
   ACCESS: 'Access My Data',
@@ -32,10 +21,12 @@ const RIGHTS_LABELS: Record<RightsRequest['requestType'], string> = {
   ERASURE: 'Delete My Data',
   PORTABILITY: 'Export My Data',
   GRIEVANCE: 'File a Grievance',
+  NOMINATION: 'Nominate Someone',
 };
 
 const STATUS_COLOR: Record<RightsRequest['status'], string> = {
   PENDING: '#f59e0b',
+  ACKNOWLEDGED: '#3b82f6',
   IN_PROGRESS: '#3b82f6',
   COMPLETED: '#10b981',
   REJECTED: '#ef4444',
@@ -50,6 +41,8 @@ function ConsentsTab() {
     if (!silent) setLoading(true);
     try {
       setRecords(await privacyService.getConsents());
+    } catch {
+      Alert.alert('Error', 'Could not load your consents. Please try again.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -86,15 +79,16 @@ function ConsentsTab() {
         Under DPDP 2023, you control how your personal data is used. Toggle any non-mandatory consent below.
       </Text>
       {records.map(r => (
-        <View key={r.id} style={styles.consentRow}>
+        <View key={r.purposeCode} style={styles.consentRow}>
           <View style={styles.consentInfo}>
-            <Text style={styles.consentName}>{PURPOSE_LABELS[r.purposeCode] ?? r.purposeName}</Text>
+            <Text style={styles.consentName}>{r.purposeName}</Text>
+            <Text style={styles.consentDescription}>{r.description}</Text>
             {r.isMandatory && <Text style={styles.mandatoryBadge}>Required</Text>}
-            {r.grantedAt && r.action === 'GRANTED' && (
-              <Text style={styles.consentDate}>Granted {new Date(r.grantedAt).toLocaleDateString()}</Text>
+            {r.updatedAt && r.action === 'GRANTED' && (
+              <Text style={styles.consentDate}>Granted {new Date(r.updatedAt).toLocaleDateString()}</Text>
             )}
-            {r.revokedAt && r.action === 'REVOKED' && (
-              <Text style={styles.consentDateRevoked}>Revoked {new Date(r.revokedAt).toLocaleDateString()}</Text>
+            {r.updatedAt && r.action === 'REVOKED' && (
+              <Text style={styles.consentDateRevoked}>Revoked {new Date(r.updatedAt).toLocaleDateString()}</Text>
             )}
           </View>
           <Switch
@@ -121,6 +115,8 @@ function RightsTab() {
     setLoading(true);
     try {
       setRequests(await privacyService.getRightsRequests());
+    } catch {
+      Alert.alert('Error', 'Could not load your requests. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -129,20 +125,24 @@ function RightsTab() {
   useEffect(() => { load(); }, [load]);
 
   const submitRequest = (type: RightsRequest['requestType']) => {
-    Alert.prompt(
-      RIGHTS_LABELS[type],
-      'Provide additional details (optional):',
-      async (details = '') => {
-        try {
-          await privacyService.submitRightsRequest(type, details);
-          Alert.alert('Submitted', 'Your request will be processed within 72 hours as required by DPDP 2023.');
-          load();
-        } catch {
-          Alert.alert('Error', 'Could not submit request. Please try again.');
-        }
-      },
-      'plain-text',
-    );
+    const submit = async (details = '') => {
+      try {
+        await privacyService.submitRightsRequest(type, details);
+        Alert.alert('Submitted', 'You can follow your request below.');
+        load();
+      } catch {
+        Alert.alert('Error', 'Could not submit request. Please try again.');
+      }
+    };
+    // Alert.prompt exists only on iOS.
+    if (Platform.OS === 'ios') {
+      Alert.prompt(RIGHTS_LABELS[type], 'Provide additional details (optional):', submit, 'plain-text');
+    } else {
+      Alert.alert(RIGHTS_LABELS[type], 'Send this request?', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Send', onPress: () => submit() },
+      ]);
+    }
   };
 
   if (loading) return <ActivityIndicator style={{ marginTop: 40 }} size="large" color="#2563eb" />;
@@ -150,7 +150,7 @@ function RightsTab() {
   return (
     <ScrollView contentContainerStyle={styles.tabContent}>
       <Text style={styles.sectionNote}>
-        DPDP 2023 grants you the right to access, correct, erase, or export your personal data. All requests are processed within 72 hours.
+        DPDP 2023 grants you the right to access, correct, erase, or export your personal data.
       </Text>
       <View style={styles.rightsGrid}>
         {(Object.keys(RIGHTS_LABELS) as RightsRequest['requestType'][]).map(type => (
@@ -199,6 +199,7 @@ function HealthLogTab() {
   useEffect(() => {
     privacyService.getHealthAccessLog()
       .then(setEntries)
+      .catch(() => Alert.alert('Error', 'Could not load the access log. Please try again.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -212,11 +213,9 @@ function HealthLogTab() {
       {entries.map(e => (
         <View key={e.id} style={styles.logCard}>
           <View style={styles.logHeader}>
-            <Text style={styles.logAccessor}>{e.accessorName ?? e.accessorType}</Text>
-            <Text style={styles.logType}>{e.accessType}</Text>
+            <Text style={styles.logAccessor}>{e.byPatient ? 'You' : e.accessorName}</Text>
           </View>
-          <Text style={styles.logRecord}>{e.recordType}</Text>
-          {e.purpose && <Text style={styles.logPurpose}>Purpose: {e.purpose}</Text>}
+          <Text style={styles.logRecord}>{e.recordType.replaceAll('_', ' ').toLowerCase()}</Text>
           <Text style={styles.logDate}>{new Date(e.accessedAt).toLocaleString()}</Text>
         </View>
       ))}
@@ -275,6 +274,7 @@ const styles = StyleSheet.create({
   consentRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 10, padding: 14, marginBottom: 8, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 4, elevation: 1 },
   consentInfo: { flex: 1 },
   consentName: { fontSize: 14, fontWeight: '600', color: '#111827' },
+  consentDescription: { fontSize: 12, color: '#6b7280', marginTop: 2, lineHeight: 17 },
   mandatoryBadge: { fontSize: 10, color: '#6b7280', marginTop: 2 },
   consentDate: { fontSize: 11, color: '#10b981', marginTop: 2 },
   consentDateRevoked: { fontSize: 11, color: '#ef4444', marginTop: 2 },
