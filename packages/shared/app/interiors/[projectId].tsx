@@ -146,7 +146,8 @@ export default function InteriorProjectScreen() {
       });
 
       CFPaymentGatewayService.doWebPayment(
-        new CFSession(order.paymentSessionId, order.orderId, CFEnvironment.PRODUCTION)
+        new CFSession(order.paymentSessionId, order.orderId,
+          (order.appId ?? '').startsWith('TEST') ? CFEnvironment.SANDBOX : CFEnvironment.PRODUCTION)
       );
     } catch (e: any) {
       Alert.alert('Checkout Error', e?.response?.data?.message || e?.message || 'Payment failed to initiate.');
@@ -634,9 +635,26 @@ export default function InteriorProjectScreen() {
           onPress={async () => {
             try {
               const order = await service.checkoutBoq(id);
-              Alert.alert('Procurement Order Created', `${order.orderNumber || 'Order'} generated from BOQ materials.`);
+              const total = Number(order?.totalAmount ?? 0);
+              if (order?.id && total > 0 && order.paymentStatus !== 'PAID') {
+                // The materials order is a marketplace order; pay for it like any other.
+                router.push({
+                  pathname: '/payments/checkout',
+                  params: {
+                    referenceType: 'MARKETPLACE_ORDER',
+                    referenceId: String(order.id),
+                    title: `Materials for this project · ${order.orderNumber ?? ''}`.trim(),
+                    amount: String(total),
+                    doneRoute: `/interiors/${id}`,
+                    doneLabel: 'Back to project',
+                    successText: 'Your materials order is confirmed. The suppliers will deliver to your home.',
+                  },
+                } as never);
+              } else {
+                Alert.alert('Materials ordered', `${order?.orderNumber || 'Your order'} was created from the project's bill of quantities.`);
+              }
             } catch (e: any) {
-              Alert.alert('Notice', e?.response?.data?.message || 'BOQ catalog products synced.');
+              Alert.alert('Could not order materials', e?.response?.data?.message || 'Please try again.');
             }
           }}
         >
