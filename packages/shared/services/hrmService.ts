@@ -39,6 +39,7 @@ import type {
   Recognition,
   PageResponse,
   Payslip,
+  TaxDeclaration,
   ExpenseClaim,
   ExpenseItem,
   TravelRequest,
@@ -307,6 +308,15 @@ export const hrmService = {
   // ── Payroll ──
   getMyPayslips: (orgId: number) =>
     api.get<Payslip[]>(`${BASE}/payroll/my-payslips?orgId=${orgId}`).then(r => r.data),
+  /** PDF of one of the caller's published payslips. */
+  downloadPayslipPdf: (orgId: number, payslipId: number) =>
+    api.get<ArrayBuffer>(`${BASE}/payroll/payslips/${payslipId}/pdf?orgId=${orgId}`, { responseType: 'arraybuffer' })
+      .then(r => r.data),
+  getMyTaxDeclaration: (orgId: number, financialYear?: string) =>
+    api.get<TaxDeclaration>(`${BASE}/payroll/my-tax-declaration?orgId=${orgId}${financialYear ? `&financialYear=${encodeURIComponent(financialYear)}` : ''}`)
+      .then(r => r.data),
+  saveMyTaxDeclaration: (orgId: number, data: Partial<TaxDeclaration>) =>
+    api.put<TaxDeclaration>(`${BASE}/payroll/my-tax-declaration?orgId=${orgId}`, data).then(r => r.data),
 
   // ── Expenses ──
   getMyClaims: (orgId: number) =>

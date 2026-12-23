@@ -1,7 +1,11 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useHrmOrg } from '@/hooks/useHrmOrg';
-import { View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Pressable, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { sharePdf } from '@/utils/sharePdf';
+import { errorMessage } from '@/utils/taxDeclaration';
 import { useQuery } from '@tanstack/react-query';
 import { Header } from '@/components/common/Header';
 import { hrmService } from '@/services/hrmService';
@@ -12,7 +16,7 @@ const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov
 
 function fmt(n: number) { return `₹${Math.round(n).toLocaleString('en-IN')}`; }
 
-function PayslipCard({ item }: { item: Payslip }) {
+function PayslipCard({ item, onShare, sharing }: { item: Payslip; onShare: (p: Payslip) => void; sharing: boolean }) {
   const run = item.payrollRun;
   return (
     <View style={styles.card}>
@@ -41,6 +45,21 @@ function PayslipCard({ item }: { item: Payslip }) {
           </View>
         ))}
       </View>
+      {item.tdsBasis === 'COMPUTED' && item.projectedAnnualTax != null && (
+        <Text style={styles.note}>
+          TDS is based on {item.taxRegime === 'OLD' ? 'the old' : 'the new'} regime and a projected tax of {fmt(Number(item.projectedAnnualTax))} for the year.
+        </Text>
+      )}
+      <Pressable
+        onPress={() => onShare(item)}
+        disabled={sharing}
+        style={({ pressed }) => [styles.shareBtn, (pressed || sharing) && { opacity: 0.6 }]}
+        accessibilityRole="button"
+        accessibilityLabel={`Share payslip PDF for ${MONTHS[(run.payrollMonth ?? 1) - 1]} ${run.payrollYear}`}
+      >
+        {sharing ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="share-outline" size={18} color={COLORS.primary} />}
+        <Text style={styles.shareText}>{sharing ? 'Preparing PDF…' : 'Share PDF'}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -56,17 +75,42 @@ export default function PayslipsScreen() {
   });
 
   const onRefresh = useCallback(() => { refetch(); }, [refetch]);
+  const router = useRouter();
+  const [sharingId, setSharingId] = useState<number | null>(null);
+
+  const share = useCallback(async (p: Payslip) => {
+    if (!orgId) return;
+    setSharingId(p.id);
+    try {
+      const pdf = await hrmService.downloadPayslipPdf(orgId, p.id);
+      const period = `${p.payrollRun.payrollYear}-${String(p.payrollRun.payrollMonth).padStart(2, '0')}`;
+      await sharePdf(pdf, `payslip-${period}.pdf`, `Payslip ${period}`);
+    } catch (err) {
+      Alert.alert('Payslip not available', errorMessage(err, 'Could not get the payslip PDF. Please try again.'));
+    } finally {
+      setSharingId(null);
+    }
+  }, [orgId]);
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <Header title="My Payslips" showBack />
+      <Pressable
+        onPress={() => router.push('/hrm/tax-declaration')}
+        style={({ pressed }) => [styles.taxLink, pressed && { opacity: 0.7 }]}
+        accessibilityRole="button"
+      >
+        <Ionicons name="calculator-outline" size={18} color={COLORS.primary} />
+        <Text style={styles.taxLinkText}>Tax regime and declarations</Text>
+        <Ionicons name="chevron-forward" size={16} color={COLORS.textSecondary} />
+      </Pressable>
       {isLoading ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={COLORS.primary} />
       ) : (
         <FlatList
           data={payslips ?? []}
           keyExtractor={item => String(item.id)}
-          renderItem={({ item }) => <PayslipCard item={item} />}
+          renderItem={({ item }) => <PayslipCard item={item} onShare={share} sharing={sharingId === item.id} />}
           contentContainerStyle={{ padding: 16, gap: 12 }}
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={COLORS.primary} />}
           ListEmptyComponent={<Text style={styles.empty}>No payslips available yet.</Text>}
@@ -91,4 +135,9 @@ const styles = StyleSheet.create({
   breakdownLabel: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.textSecondary },
   breakdownVal: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.text },
   empty: { textAlign: 'center', color: COLORS.textSecondary, marginTop: 40, fontFamily: FONTS.regular },
+  note: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.textSecondary, marginTop: 8 },
+  shareBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12, minHeight: 44, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.primary },
+  shareText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.primary },
+  taxLink: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 12, padding: 14, minHeight: 48, backgroundColor: COLORS.white, borderRadius: RADIUS.md, ...SHADOWS.sm },
+  taxLinkText: { flex: 1, fontFamily: FONTS.medium, fontSize: 14, color: COLORS.text },
 });

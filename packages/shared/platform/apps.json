@@ -73,7 +73,7 @@
     "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
     "workforceGate": true,
-    "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/face-setup", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/shifts", "hrm/profile", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
+    "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/face-setup", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/tax-declaration", "hrm/shifts", "hrm/profile", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
@@ -184,6 +184,7 @@
       { "title": "My shifts", "subtitle": "Weekly schedule and shift swaps", "icon": "repeat-outline", "route": "/hrm/shifts" },
       { "title": "Timesheets", "subtitle": "Hours worked on each task", "icon": "time-outline", "route": "/hrm/timesheets" },
       { "title": "Payslips", "subtitle": "Salary slips and deductions", "icon": "document-text-outline", "route": "/hrm/payslips" },
+      { "title": "Tax declaration", "subtitle": "Tax regime and deductions for TDS", "icon": "calculator-outline", "route": "/hrm/tax-declaration" },
       { "title": "Expenses", "subtitle": "Claims and reimbursements", "icon": "receipt-outline", "route": "/hrm/expenses" },
       { "title": "Tasks", "subtitle": "Work assigned to you", "icon": "list-outline", "route": "/hrm/tasks" },
       { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile" },
