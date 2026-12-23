@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
 import { groupBuyingService } from '@/services/groupBuyingService';
 import QRPickupPass from '@/components/group-buying/QRPickupPass';
@@ -36,6 +36,14 @@ export default function PickupPassScreen() {
   const order = useMemo(() => {
     return orders.find(o => o.id === id) ?? (orders.length > 0 ? orders[0] : null);
   }, [orders, id]);
+  const queryClient = useQueryClient();
+  const [savingCollector, setSavingCollector] = useState(false);
+
+  // Show the collector the server already has for this order.
+  useEffect(() => {
+    const saved = (order as any)?.authorizedCollectors as AuthorizedCollector[] | undefined;
+    setCollectors(saved && saved.length ? saved : []);
+  }, [order]);
 
   const handleSharePass = async () => {
     if (!order) return;
@@ -54,29 +62,37 @@ QR Code Reference: ${order.qrCode}`,
     }
   };
 
-  const handleCreateCollectorPin = () => {
+  const handleCreateCollectorPin = async () => {
     if (!collectorName.trim()) {
       Alert.alert('Required', 'Please enter collector name.');
       return;
     }
-
-    const pin = Math.floor(1000 + Math.random() * 9000).toString();
-    const newCollector: AuthorizedCollector = {
-      id: `col-${Date.now()}`,
-      name: collectorName.trim(),
-      relationship: collectorRelation,
-      authPin: pin,
-      expiresAt: 'Expires at pickup close (7:00 PM)',
-    };
-
-    setCollectors(prev => [...prev, newCollector]);
-    setShowAddCollectorModal(false);
-    setCollectorName('');
-
-    Alert.alert(
-      'Pickup PIN Generated',
-      `Temporary PIN ${pin} generated for ${newCollector.name}. They can show this PIN to the clubhouse staff to collect your items.`
-    );
+    if (!order) return;
+    setSavingCollector(true);
+    try {
+      const res = await groupBuyingService.authorizeCollector(order.id, {
+        name: collectorName.trim(),
+        relationship: collectorRelation,
+      });
+      setCollectors([{
+        id: res.orderNumber,
+        name: res.collectorName,
+        relationship: res.collectorRelation ?? collectorRelation,
+        authPin: res.collectorPin,
+        expiresAt: 'Valid until the order is collected',
+      }]);
+      setShowAddCollectorModal(false);
+      setCollectorName('');
+      queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      Alert.alert(
+        'Pickup PIN ready',
+        `Share PIN ${res.collectorPin} with ${res.collectorName}. Clubhouse staff will check it when they collect. Adding someone else replaces this person.`
+      );
+    } catch (err: any) {
+      Alert.alert('Collector not added', err?.response?.data?.message || err?.message || 'Please try again.');
+    } finally {
+      setSavingCollector(false);
+    }
   };
 
   const handleShareCollectorPin = async (col: AuthorizedCollector) => {
@@ -266,8 +282,9 @@ Location: ${order.pickupPoint ?? 'Clubhouse Desk'}`,
             </View>
 
             <TouchableOpacity
-              style={s.generatePinBtn}
+              style={[s.generatePinBtn, savingCollector && { opacity: 0.6 }]}
               onPress={handleCreateCollectorPin}
+              disabled={savingCollector}
               activeOpacity={0.85}
             >
               <Ionicons name="key-outline" size={18} color="#FFFFFF" />
