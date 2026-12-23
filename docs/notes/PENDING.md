@@ -53,3 +53,14 @@ Decided (no action): committee admins do **not** see every property CRM lead (on
 - **Field > School bus:** the driver or attendant starts a trip to school or home, the bus location is shared while it runs, and each child is marked boarded, dropped (or at school) or absent. Parents see it on their school-bus screen and get a push. Endpoints: `/api/school-bus/crew/*`.
 - **Security fixes:** property CRM leads limited to their assigned agent; residents see and unlock only their own gate parcels; a bus's passenger list (children, stops, parents' phones) is limited to society staff and that bus's crew.
 - **Gate parcels now work end to end:** guards' parcels are saved with flat and courier, appear under Pending, and reach the resident's Package Room.
+
+## 5. Added 23 Dec — things to know
+
+- **App calls that hit missing server addresses (fixed):** Khatabook, vendor bookings, CPOS CRM, HR self-service/compliance/analytics, sports challenges (were kept on one phone) and race heats, Bazaar (now on the market-stall API), domestic-staff gate entry by SMS code (V737). Sports challenges are V738.
+- **Wellness:** goals, weekly trend, provider slots and booking (V741, one booking per slot); water and daily summary use `/wellness/water` and `/wellness/summary`.
+- **Attendance (Truein-style):** face matching and the work zone already existed on the server. New: `GET /api/v1/hr/attendance/face-check`, a **Register my face** screen (needs BIOMETRIC consent) and a **Work zone** screen for admins. Face matching runs only when `mana.biometric.verifier.enabled` and a vision-service URL are set; until then selfies are stored but not compared. Staff who never register are not face-checked.
+- **Events (Eventify-style):** organisers print attendee badges (PDF with each pass's QR) from the event admin; each sponsor stall gets a QR; attendees scan it and choose whether to share their phone (V742).
+- **Group buying:** the pickup PIN for someone collecting on your behalf is now made and stored by the server (was made on the phone and never saved).
+- **Split bill:** the old `/api/v1/split` was demo data and off in production. Replaced with real split bills (V743): the creator adds an optional UPI ID for per-person payment links and marks shares received; members are linked only to residents of the same society.
+- **Still mock or switched off in production (needs a provider):** recharge, BBPS bills, FD, loans, gold, mutual funds, movies, flight booking. Video consults (100ms) and lab partners still open.
+- **Still to build (no provider needed):** CRM "lost" stage and leases on the server, GST invoices for vendors, order status timeline (Zepto-style), vendor self-cancel for bazaar stalls.
