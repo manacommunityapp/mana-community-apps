@@ -180,6 +180,14 @@ export default function InteriorDesignerWorkspace() {
             <Text style={s.headerTitle}>Designer Workspace</Text>
             <Text style={s.headerSub}>Manage invited leads, site measurements & active execution</Text>
           </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Professional credentials"
+            onPress={() => router.push('/interiors/credentials' as never)}
+            style={s.backBtn}
+          >
+            <Ionicons name="ribbon-outline" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
       </View>
 
