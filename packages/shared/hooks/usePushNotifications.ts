@@ -233,6 +233,15 @@ export function resolveRoute(data: Record<string, unknown>): string | null {
     case 'HR_DOCUMENT_EXPIRY_REVIEW':
       return '/hrm/compliance-alerts';
 
+    // Mana Fresh: unpaid or skipped deliveries
+    case 'DAILY_BASKET_UNPAID':
+    case 'DAILY_BASKET_CANCELLED_UNPAID':
+    case 'DAILY_BASKET_LOW_BALANCE':
+    case 'DAILY_BASKET_REMINDER':
+      return '/daily-basket';
+    case 'FRESH_SUBSCRIPTION_SKIPPED':
+      return '/fresh';
+
     // Helpdesk
     case 'TICKET_UPDATE':
     case 'TICKET_ASSIGNED':
