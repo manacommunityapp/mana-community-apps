@@ -42,6 +42,22 @@ const STAGE_TO_SERVER: Partial<Record<CrmLeadStage, string>> = {
 };
 const LAKH = 100000;
 
+export function toLease(raw: any): import('@/types/cpos').LeaseAgreementDto {
+  return {
+    id: raw?.id,
+    unitNumber: String(raw?.unitNumber ?? ''),
+    tenantName: String(raw?.tenantName ?? 'Tenant'),
+    tenantPhone: String(raw?.tenantPhone ?? ''),
+    monthlyRent: Number(raw?.monthlyRent ?? 0),
+    depositAmount: Number(raw?.depositAmount ?? 0),
+    startDate: raw?.startDate ?? '',
+    endDate: raw?.endDate ?? '',
+    daysToExpiry: raw?.daysToExpiry == null ? Number.POSITIVE_INFINITY : Number(raw.daysToExpiry),
+    renewalStatus: raw?.renewalStatus ?? 'ACTIVE',
+    policeVerification: !!raw?.policeVerification,
+  };
+}
+
 export function toCrmLead(raw: any): CrmLead {
   const lakhs = raw?.budgetLakhs != null ? Number(raw.budgetLakhs) : undefined;
   const rental = String(raw?.leadType ?? '').toUpperCase() === 'RENTAL';
@@ -228,8 +244,20 @@ export const cposService = {
       : [];
   },
 
-  /** Lease agreements have no server endpoint yet. */
+  /** Current tenants' leases (dates, rent, deposit, police verification) from the tenancy records. */
   async getLeaseAgreements(): Promise<import('@/types/cpos').LeaseAgreementDto[]> {
-    return [];
+    const res = await api.get<any[]>('/cpos/leases');
+    return Array.isArray(res.data) ? res.data.map(toLease) : [];
+  },
+
+  /** Extend a lease by whole months from its current end (or today, if it has ended). */
+  async renewLease(tenantId: string | number, months = 11, monthlyRent?: number): Promise<import('@/types/cpos').LeaseAgreementDto> {
+    const res = await api.post<any>(`/cpos/leases/${tenantId}/renew`, { months, monthlyRent });
+    return toLease(res.data);
+  },
+
+  async updateLease(tenantId: string | number, data: { monthlyRent?: number; depositAmount?: number; startDate?: string; endDate?: string }): Promise<import('@/types/cpos').LeaseAgreementDto> {
+    const res = await api.put<any>(`/cpos/leases/${tenantId}`, data);
+    return toLease(res.data);
   },
 };

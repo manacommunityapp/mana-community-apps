@@ -12,6 +12,8 @@ import {
   TextInput,
   FlatList,
   BackHandler,
+  Linking,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -1234,7 +1236,7 @@ export default function CPOSScreen() {
                     </View>
                     <View style={[s.badge, { backgroundColor: isUrgent ? '#FEF3C7' : '#D1FAE5' }]}>
                       <Text style={[s.badgeText, { color: isUrgent ? '#D97706' : '#059669' }]}>
-                        {lease.daysToExpiry} Days Left
+                        {Number.isFinite(lease.daysToExpiry) ? (lease.daysToExpiry < 0 ? 'Expired' : `${lease.daysToExpiry} Days Left`) : 'No end date'}
                       </Text>
                     </View>
                   </View>
@@ -1243,13 +1245,13 @@ export default function CPOSScreen() {
                     <View>
                       <Text style={{ fontSize: 10, color: COLORS.textMuted, fontWeight: '700' }}>MONTHLY RENT</Text>
                       <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.text }}>
-                        ₹{lease.monthlyRent.toLocaleString()}
+                        {lease.monthlyRent ? `₹${lease.monthlyRent.toLocaleString()}` : 'Not set'}
                       </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={{ fontSize: 10, color: COLORS.textMuted, fontWeight: '700' }}>SECURITY DEPOSIT</Text>
                       <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.primary }}>
-                        ₹{lease.depositAmount.toLocaleString()}
+                        {lease.depositAmount ? `₹${lease.depositAmount.toLocaleString()}` : 'Not set'}
                       </Text>
                     </View>
                   </View>
@@ -1269,17 +1271,29 @@ export default function CPOSScreen() {
                   <View style={[s.cardRow, { marginTop: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 8 }]}>
                     <TouchableOpacity
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                      onPress={() => Alert.alert('Agreement', `Viewing signed agreement for Unit ${lease.unitNumber}`)}
+                      disabled={!lease.tenantPhone}
+                      onPress={() => Linking.openURL(
+                        `sms:${lease.tenantPhone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(
+                          `Hello ${lease.tenantName}, your lease for ${lease.unitNumber} ends on ${lease.endDate || 'soon'}. Please contact the society office about renewal.`)}`,
+                      ).catch(() => Alert.alert('Messages unavailable', 'Could not open the messaging app.'))}
                     >
-                      <Ionicons name="document-text-outline" size={14} color={COLORS.primary} />
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>View PDF</Text>
+                      <Ionicons name="chatbubble-ellipses-outline" size={14} color={COLORS.primary} />
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>Remind by SMS</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       style={{ backgroundColor: '#EEF2FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}
-                      onPress={() => Alert.alert('Renewal Notice', `Sent lease renewal notice to ${lease.tenantName} (${lease.tenantPhone})`)}
+                      onPress={() => Alert.alert('Renew lease', `Extend ${lease.tenantName}'s lease by 11 months?`, [
+                        { text: 'Cancel' },
+                        {
+                          text: 'Renew',
+                          onPress: () => cposService.renewLease(lease.id, 11)
+                            .then(() => refetchLeases())
+                            .catch((e: any) => Alert.alert('Not renewed', e?.response?.data?.message || e?.message || 'Please try again.')),
+                        },
+                      ])}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#4F46E5' }}>Send Renewal Notice</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#4F46E5' }}>Renew 11 months</Text>
                     </TouchableOpacity>
                   </View>
                 </View>

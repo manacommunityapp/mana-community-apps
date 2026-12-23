@@ -71,3 +71,17 @@ describe('split bill', () => {
     expect(Math.round(shares.reduce((a, b) => a + b, 0) * 100)).toBe(10000);
   });
 });
+
+describe('lease manager', () => {
+  it('reads /cpos/leases and renews by months', async () => {
+    const { cposService, toLease } = require('@/services/cposService');
+    const get = jest.spyOn(api, 'get').mockResolvedValue({ data: [{ id: 4, unitNumber: 'A-101', tenantName: 'Ravi', monthlyRent: null, daysToExpiry: 12, renewalStatus: 'RENEWAL_DUE' }] } as never);
+    const post = jest.spyOn(api, 'post').mockResolvedValue({ data: { id: 4 } } as never);
+    const [lease] = await cposService.getLeaseAgreements();
+    await cposService.renewLease(4, 11);
+    expect(get).toHaveBeenCalledWith('/cpos/leases');
+    expect(post).toHaveBeenCalledWith('/cpos/leases/4/renew', { months: 11, monthlyRent: undefined });
+    expect(lease).toMatchObject({ monthlyRent: 0, daysToExpiry: 12, renewalStatus: 'RENEWAL_DUE' });
+    expect(toLease({}).daysToExpiry).toBe(Number.POSITIVE_INFINITY);
+  });
+});
