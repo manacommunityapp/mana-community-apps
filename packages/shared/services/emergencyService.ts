@@ -75,7 +75,7 @@ export const emergencyService = {
 
   async resolveAlert(alertId: string, resolutionNotes?: string): Promise<void> {
     try {
-      await api.post(`/emergency/${alertId}/resolve`, { resolutionNotes });
+      await api.post(`/emergency/sos/${alertId}/resolve`, { status: 'RESOLVED', resolutionNotes });
     } catch (err) {
       throw new Error('Could not resolve alert — please try again or contact the security desk directly.');
     }

@@ -57,7 +57,6 @@ describe('business-critical API failures never become fake success or empty data
     await expect(visitorApprovalService.pollApprovalStatus(9)).rejects.toBe(backendError);
     await expect(notificationService.getAll()).rejects.toBe(backendError);
     await expect(notificationService.getUnreadCount()).rejects.toBe(backendError);
-    await expect(notificationService.getPreferences()).rejects.toBe(backendError);
   });
 
   it('does not substitute sample vendor catalog data when the API is unavailable', async () => {

@@ -81,11 +81,11 @@ describe('gateOpsService', () => {
     const get = jest.spyOn(api, 'get').mockResolvedValue({ data: [{ id: 3 }] } as never);
     const put = jest.spyOn(api, 'put').mockResolvedValue({ data: { id: 3 } } as never);
     expect(await gateOpsService.awaitingTower(' A- ')).toHaveLength(1);
-    expect(get).toHaveBeenCalledWith('/visitor-passes/awaiting-tower?flatPrefix=A-');
+    expect(get).toHaveBeenCalledWith('/visitors/awaiting-tower?flatPrefix=A-');
     await gateOpsService.awaitingTower();
-    expect(get).toHaveBeenLastCalledWith('/visitor-passes/awaiting-tower');
+    expect(get).toHaveBeenLastCalledWith('/visitors/awaiting-tower');
     await gateOpsService.confirmAtTower(3);
-    expect(put).toHaveBeenCalledWith('/visitor-passes/3/tower-arrival', {});
+    expect(put).toHaveBeenCalledWith('/visitors/3/tower-arrival', {});
   });
 
   it('searches plates by the last digits', async () => {
