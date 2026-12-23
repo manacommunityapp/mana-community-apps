@@ -28,19 +28,20 @@ export interface DeliveryAssignment {
 
 export const fulfillmentService = {
   async getTimeline(orderId: string): Promise<FulfillmentEvent[]> {
-    const res = await api.get<FulfillmentEvent[]>(`/orders/${orderId}/timeline`);
+    const res = await api.get<FulfillmentEvent[]>(`/fulfillment/${encodeURIComponent(orderId)}/timeline`);
     return Array.isArray(res.data) ? res.data : [];
   },
 
   async getCurrentStatus(orderId: string): Promise<FulfillmentEventType> {
-    const res = await api.get<{ status: FulfillmentEventType }>(`/orders/${orderId}/status`);
+    const res = await api.get<{ status: FulfillmentEventType }>(`/fulfillment/${encodeURIComponent(orderId)}/status`);
     return res.data?.status ?? 'PLACED';
   },
 
   async getDeliveryAssignment(orderId: string): Promise<DeliveryAssignment | null> {
     try {
-      const res = await api.get<DeliveryAssignment>(`/orders/${orderId}/delivery-assignment`);
-      return res.data ?? null;
+      // 204 (no delivery person yet) comes back with an empty body.
+      const res = await api.get<DeliveryAssignment>(`/fulfillment/${encodeURIComponent(orderId)}/delivery`);
+      return res.data && (res.data as any).status ? res.data : null;
     } catch {
       return null;
     }

@@ -85,3 +85,17 @@ describe('lease manager', () => {
     expect(toLease({}).daysToExpiry).toBe(Number.POSITIVE_INFINITY);
   });
 });
+
+describe('order tracking', () => {
+  it('reads the fulfillment timeline and treats "no delivery person yet" as none', async () => {
+    const { fulfillmentService } = require('@/services/fulfillmentService');
+    const get = jest.spyOn(api, 'get').mockImplementation(async (url: string) =>
+      (url.endsWith('/delivery') ? { data: '' } : { data: [{ id: 1, eventType: 'PLACED' }] }) as never);
+    const events = await fulfillmentService.getTimeline('CO-1');
+    const delivery = await fulfillmentService.getDeliveryAssignment('CO-1');
+    expect(get).toHaveBeenCalledWith('/fulfillment/CO-1/timeline');
+    expect(get).toHaveBeenCalledWith('/fulfillment/CO-1/delivery');
+    expect(events).toHaveLength(1);
+    expect(delivery).toBeNull();
+  });
+});

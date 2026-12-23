@@ -151,6 +151,13 @@ export default function ManaCommerceScreen() {
                   {ord.fulfillmentType === 'DELIVERY' ? '🚚 Doorstep' : '🏢 Lobby Pickup'}
                 </Text>
               </View>
+              <TouchableOpacity
+                style={styles.trackBtn}
+                onPress={() => router.push({ pathname: '/orders/[orderId]/track', params: { orderId: ord.orderNumber } } as any)}
+                accessibilityLabel={`Track order ${ord.orderNumber}`}
+              >
+                <Text style={styles.trackText}>Track order</Text>
+              </TouchableOpacity>
             </View>
           ))
         )}
@@ -270,6 +277,8 @@ const styles = StyleSheet.create({
   channelText: { fontSize: 10, fontWeight: '800', color: '#065F46' },
   statusText: { fontSize: 10, fontWeight: '700', color: '#64748B' },
   orderNumber: { fontSize: 14, fontWeight: '700', color: '#0F172A', marginTop: 2 },
+  trackBtn: { marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: '#EEF2FF' },
+  trackText: { fontSize: 12, fontWeight: '700', color: '#4338CA' },
   sellerName: { fontSize: 11, color: '#64748B', marginBottom: 6 },
   itemsBox: { backgroundColor: '#F8FAFC', padding: 8, borderRadius: RADIUS.sm, marginBottom: 8 },
   itemRow: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 2 },
