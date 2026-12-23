@@ -44,8 +44,10 @@ describe('app calls match the server', () => {
 
     const put = jest.spyOn(api, 'put').mockResolvedValue({ data: { id: 1, stage: 'NEGOTIATION' } } as never);
     await cposService.updateCrmLeadStage('1', 'AGREEMENT');
-    expect(put).toHaveBeenCalledWith('/v1/cpos/crm/leads/1/stage', null, { params: { stage: 'NEGOTIATION' } });
-    await expect(cposService.updateCrmLeadStage('1', 'CLOSED_LOST')).rejects.toThrow('not available');
+    expect(put).toHaveBeenCalledWith('/v1/cpos/crm/leads/1/stage', { stage: 'NEGOTIATION', reason: undefined });
+    await cposService.updateCrmLeadStage('1', 'CLOSED_LOST', 'Bought elsewhere');
+    expect(put).toHaveBeenCalledWith('/v1/cpos/crm/leads/1/stage', { stage: 'LOST', reason: 'Bought elsewhere' });
+    expect(toCrmLead({ leadName: 'L', stage: 'LOST' }).stage).toBe('CLOSED_LOST');
     expect(toCrmLead({ leadName: 'X', stage: 'NEW' }).name).toBe('X');
   });
 

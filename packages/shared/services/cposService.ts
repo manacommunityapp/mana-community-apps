@@ -30,14 +30,15 @@ export interface CPOSOccupancyDto {
 }
 
 // The CRM lives at /v1/cpos/crm on the server, with its own field names and stages
-// (NEW, CONTACTED, QUALIFIED, SITE_VISIT, NEGOTIATION, CLOSED). Translate here so the screens keep theirs.
+// (NEW, CONTACTED, QUALIFIED, SITE_VISIT, NEGOTIATION, CLOSED, LOST). Translate here so the screens keep theirs.
+// The server has no separate agreement stage: it is part of NEGOTIATION.
 const CRM = '/v1/cpos/crm';
 const SERVER_TO_STAGE: Record<string, CrmLeadStage> = {
   NEW: 'INQUIRY', CONTACTED: 'INQUIRY', QUALIFIED: 'INQUIRY',
-  SITE_VISIT: 'SITE_VISIT', NEGOTIATION: 'NEGOTIATION', CLOSED: 'CLOSED_WON',
+  SITE_VISIT: 'SITE_VISIT', NEGOTIATION: 'NEGOTIATION', CLOSED: 'CLOSED_WON', LOST: 'CLOSED_LOST',
 };
 const STAGE_TO_SERVER: Partial<Record<CrmLeadStage, string>> = {
-  INQUIRY: 'CONTACTED', SITE_VISIT: 'SITE_VISIT', NEGOTIATION: 'NEGOTIATION', AGREEMENT: 'NEGOTIATION', CLOSED_WON: 'CLOSED',
+  INQUIRY: 'CONTACTED', SITE_VISIT: 'SITE_VISIT', NEGOTIATION: 'NEGOTIATION', AGREEMENT: 'NEGOTIATION', CLOSED_WON: 'CLOSED', CLOSED_LOST: 'LOST',
 };
 const LAKH = 100000;
 
@@ -174,11 +175,11 @@ export const cposService = {
     }
   },
 
-  async updateCrmLeadStage(id: string, stage: string): Promise<CrmLead> {
+  async updateCrmLeadStage(id: string, stage: string, reason?: string): Promise<CrmLead> {
     const serverStage = STAGE_TO_SERVER[stage as CrmLeadStage];
-    if (!serverStage) throw new Error('Marking a lead lost is not available yet.');
+    if (!serverStage) throw new Error('That stage is not available.');
     try {
-      const res = await api.put(`${CRM}/leads/${id}/stage`, null, { params: { stage: serverStage } });
+      const res = await api.put(`${CRM}/leads/${id}/stage`, { stage: serverStage, reason });
       return toCrmLead(res.data);
     } catch (e) {
       throw crmError(e, 'Could not move the lead.');

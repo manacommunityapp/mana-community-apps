@@ -982,23 +982,45 @@ export default function CPOSScreen() {
                         <Text style={[s.tenantActionText, { color: '#D97706' }]}>Approval</Text>
                       </TouchableOpacity>
                     )}
-                    {lead.stage !== 'AGREEMENT' && (
+                    {lead.stage !== 'CLOSED_WON' && lead.stage !== 'CLOSED_LOST' && (
                       <TouchableOpacity
                         style={s.tenantActionBtn}
                         onPress={() => {
-                          const stages: CrmLeadStage[] = ['INQUIRY', 'SITE_VISIT', 'NEGOTIATION', 'AGREEMENT', 'CLOSED_WON'];
-                          const idx = stages.indexOf(lead.stage);
-                          if (idx < stages.length - 1) {
-                            const next = stages[idx + 1];
-                            Alert.alert('Move Stage', `Advance to "${CRM_STAGE_CONFIG[next].label}"?`, [
-                              { text: 'Cancel' },
-                              { text: 'Move', onPress: () => cposService.updateCrmLeadStage(lead.id, next).then(() => { refetchCrm(); refetchCrmSummary(); }) },
-                            ]);
-                          }
+                          // The server keeps agreement inside negotiation, so negotiation advances straight to closed.
+                          const stages: CrmLeadStage[] = ['INQUIRY', 'SITE_VISIT', 'NEGOTIATION', 'CLOSED_WON'];
+                          const idx = Math.max(stages.indexOf(lead.stage === 'AGREEMENT' ? 'NEGOTIATION' : lead.stage), 0);
+                          const next = stages[Math.min(idx + 1, stages.length - 1)];
+                          Alert.alert('Move Stage', `Advance to "${CRM_STAGE_CONFIG[next].label}"?`, [
+                            { text: 'Cancel' },
+                            {
+                              text: 'Move',
+                              onPress: () => cposService.updateCrmLeadStage(lead.id, next)
+                                .then(() => { refetchCrm(); refetchCrmSummary(); })
+                                .catch((e: any) => Alert.alert('Not moved', e?.message || 'Please try again.')),
+                            },
+                          ]);
                         }}
                       >
                         <Ionicons name="arrow-forward" size={13} color="#059669" />
                         <Text style={[s.tenantActionText, { color: '#059669' }]}>Advance</Text>
+                      </TouchableOpacity>
+                    )}
+                    {lead.stage !== 'CLOSED_WON' && lead.stage !== 'CLOSED_LOST' && (
+                      <TouchableOpacity
+                        style={s.tenantActionBtn}
+                        onPress={() => Alert.alert('Mark lost', `Mark ${lead.name} as lost? You can reopen it later.`, [
+                          { text: 'Cancel' },
+                          {
+                            text: 'Mark lost',
+                            style: 'destructive',
+                            onPress: () => cposService.updateCrmLeadStage(lead.id, 'CLOSED_LOST')
+                              .then(() => { refetchCrm(); refetchCrmSummary(); })
+                              .catch((e: any) => Alert.alert('Not updated', e?.message || 'Please try again.')),
+                          },
+                        ])}
+                      >
+                        <Ionicons name="close-circle-outline" size={13} color="#DC2626" />
+                        <Text style={[s.tenantActionText, { color: '#DC2626' }]}>Lost</Text>
                       </TouchableOpacity>
                     )}
                   </View>
