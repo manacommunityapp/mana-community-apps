@@ -25,6 +25,13 @@ import {
   CareJourneyStage,
   CampCategory,
   RecordType,
+  HealthProviderDto,
+  IpdAdmissionDto,
+  IpdAdmissionStatus,
+  MedicineOrderDto,
+  MedicineOrderStatus,
+  ProviderCategory,
+  WardType,
 } from "../types/health";
 
 const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -59,6 +66,26 @@ const STATUS_LABELS: Record<AppointmentStatus, string> = {
   CANCELLED: "Cancelled", RESCHEDULED: "Rescheduled", NO_SHOW: "Missed",
 };
 export const appointmentStatusLabel = (status: AppointmentStatus) => STATUS_LABELS[status] ?? status;
+
+// The first status only means the society's admins were told: no pharmacy or hospital has answered.
+const MEDICINE_STATUS: Record<MedicineOrderStatus, string> = {
+  PLACED: "Sent to society office", PROCESSING: "Being arranged", DISPATCHED: "On the way", DELIVERED: "Delivered", CANCELLED: "Cancelled",
+};
+export const medicineStatusLabel = (status: MedicineOrderStatus) => MEDICINE_STATUS[status] ?? status;
+
+const ADMISSION_STATUS: Record<IpdAdmissionStatus, string> = {
+  REQUESTED: "Sent to society office", CONFIRMED: "Confirmed", ADMITTED: "Admitted", DISCHARGED: "Discharged", CANCELLED: "Cancelled",
+};
+export const admissionStatusLabel = (status: IpdAdmissionStatus) => ADMISSION_STATUS[status] ?? status;
+
+/** "2027-01-05" for "05/01/2027", or null when it is not a real date. */
+export function isoFromIndianDate(text: string): string | null {
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text.trim());
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const day = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === iso ? iso : null;
+}
 
 interface ServerDoctor {
   id: number;
@@ -354,6 +381,44 @@ export const healthService = {
 
   async getMyLabCollections(): Promise<LabHomeCollectionDto[]> {
     const res = await api.get<LabHomeCollectionDto[]>("/health/labs/home-collection/my");
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async getProviders(category: ProviderCategory): Promise<HealthProviderDto[]> {
+    const res = await api.get<HealthProviderDto[]>("/health/providers", { params: { category } });
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  /** Asks the society's admins for medicines. The server refuses it when there is nobody to tell. */
+  async requestMedicines(request: {
+    items: { medicineName: string; quantity: number }[];
+    deliverySlot: string;
+    deliveryAddress: string;
+  }): Promise<MedicineOrderDto> {
+    return (await withServerMessage(api.post<MedicineOrderDto>("/health/pharmacy/orders", request))).data;
+  },
+
+  async getMyMedicineOrders(): Promise<MedicineOrderDto[]> {
+    const res = await api.get<MedicineOrderDto[]>("/health/pharmacy/orders/my");
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  /** Asks the society's admins for help with a hospital admission. It does not reserve a bed. */
+  async requestAdmission(request: {
+    patientName: string;
+    hospitalName: string;
+    department: string;
+    admissionReason?: string;
+    wardPreference: WardType;
+    expectedAdmissionDate?: string;
+    attendingDoctorName?: string;
+    contactPhone: string;
+  }): Promise<IpdAdmissionDto> {
+    return (await withServerMessage(api.post<IpdAdmissionDto>("/health/ipd/book", request))).data;
+  },
+
+  async getMyAdmissions(): Promise<IpdAdmissionDto[]> {
+    const res = await api.get<IpdAdmissionDto[]>("/health/ipd/my");
     return Array.isArray(res.data) ? res.data : [];
   },
 

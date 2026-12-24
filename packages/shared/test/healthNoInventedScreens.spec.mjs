@@ -11,19 +11,40 @@ const screens = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: t
   return entry.isDirectory() ? screens(file) : file.endsWith('.tsx') ? [file] : [];
 });
 
-// The server answers "not available yet" for all of these. A screen may come back only with a real service behind it.
-const NOT_BUILT = ['gold', 'abha', 'surgery', 'hospitals', 'ipd', 'cancer', 'radiology', 'pharmacy', 'ai-assistant'];
+const RESTORED = ['gold', 'abha', 'surgery', 'hospitals', 'ipd', 'cancer', 'radiology', 'pharmacy', 'ai-assistant'];
+const COMING_SOON = ['gold', 'abha', 'surgery'];
+const screenFile = (name) => (name === 'ai-assistant' ? 'app/health/ai-assistant.tsx' : `app/health/${name}/index.tsx`);
 
 describe('Health and insurance screens do not invent data', () => {
   const files = [...screens('app/health'), ...screens('app/healthcare'), ...screens('app/insurance')];
 
-  it('has no screen or link for services that do not exist', () => {
-    for (const file of files) {
-      for (const name of NOT_BUILT) {
-        assert.ok(!file.startsWith(`app/health/${name}`), `${file} has no service behind it`);
-        assert.ok(!read(file).includes(`/health/${name}`), `${file} links to /health/${name}`);
-      }
+  it('keeps every health service on the Health Hub', () => {
+    const hub = read('app/health/index.tsx');
+    for (const name of RESTORED) {
+      assert.ok(fs.existsSync(path.join(root, screenFile(name))), `${name} screen is missing`);
+      assert.ok(hub.includes(`"/health/${name}"`), `the hub does not link to ${name}`);
     }
+  });
+
+  it('shows no invented price, discount or promise on the restored screens', () => {
+    for (const name of RESTORED) {
+      const found = read(screenFile(name)).match(/₹\s?\d|\d+% off|No-Cost|now active|Consent Granted|OTP Resent|within \d|will call you|Mana AI|1800-180-4104|trained in this/i);
+      assert.equal(found, null, `${name} contains "${found}"`);
+    }
+  });
+
+  it('says "coming soon" and asks for nothing where nothing is behind the screen', () => {
+    for (const name of COMING_SOON) {
+      const screen = read(screenFile(name));
+      assert.match(screen, /<ComingSoon/);
+      assert.doesNotMatch(screen, /TextInput|Alert\.alert/, `${name} must not collect details or claim success`);
+    }
+    assert.match(read('components/health/ComingSoon.tsx'), /Coming soon/);
+  });
+
+  it('says a request was sent only after the server has taken it', () => {
+    assert.match(read('app/health/ipd/index.tsx'), /setAdmission\(await healthService\.requestAdmission\(/);
+    assert.match(read('app/health/pharmacy/index.tsx'), /await healthService\.requestMedicines\([\s\S]*?setSent\(true\)/);
   });
 
   it('shows no sample people, policies, blood stock or shared helpline', () => {

@@ -147,6 +147,25 @@ export interface IpdAdmissionDto {
   requestedAt: string;
 }
 
+export type MedicineOrderStatus = "PLACED" | "PROCESSING" | "DISPATCHED" | "DELIVERED" | "CANCELLED";
+
+export interface MedicineOrderDto {
+  orderUuid: string;
+  items: { medicineName: string; quantity: number }[];
+  deliverySlot?: string | null;
+  status: MedicineOrderStatus;
+  placedAt?: string | null;
+}
+
+/** A pharmacy, clinic, hospital or scan center the society has added. */
+export interface HealthProviderDto {
+  providerUuid: string;
+  name: string;
+  primaryPhone?: string | null;
+  emergencyPhone?: string | null;
+  bioSummary?: string | null;
+}
+
 export interface HealthReminderDto {
   id: string;
   patientId: string;
