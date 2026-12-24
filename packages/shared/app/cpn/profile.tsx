@@ -41,11 +41,11 @@ export default function CPNProfileScreen() {
     if (profile) {
       setHeadline(profile.headline || '');
       setCompany(profile.company || '');
-      setExperienceYears(String(profile.experienceYears || '5'));
+      setExperienceYears(profile.experienceYears ? String(profile.experienceYears) : '');
       setSkills(profile.skills || []);
       setIsDiscoverable(profile.isDiscoverable ?? true);
-      setIsAvailableForMentorship(profile.isAvailableForMentorship ?? true);
-      setIsHiringOrReferring(profile.isHiringOrReferring ?? true);
+      setIsAvailableForMentorship(profile.isAvailableForMentorship ?? false);
+      setIsHiringOrReferring(profile.isHiringOrReferring ?? false);
       setShowPhone(profile.showPhone ?? false);
       setShowEmail(profile.showEmail ?? true);
     }
