@@ -4,6 +4,7 @@ import {
   FlatList, RefreshControl, Alert, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SHADOWS, RADIUS } from '@/constants/config';
 import { EVENT_ADMIN_COLORS } from '@/constants/eventAdminTheme';
@@ -16,6 +17,7 @@ type IoniconsName = keyof typeof Ionicons.glyphMap;
 const FILTERS = ['All', 'PUBLISHED', 'DRAFT', 'COMPLETED', 'CANCELLED'] as const;
 
 export default function EventsListScreen() {
+  const router = useRouter();
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [filter, setFilter] = useState<string>('All');
   const [failed, setFailed] = useState(false);
@@ -124,6 +126,14 @@ export default function EventsListScreen() {
             <Ionicons name={item.priceType === 'PAID' ? 'cash-outline' : 'gift-outline'} size={10} color={item.priceType === 'PAID' ? '#D97706' : '#059669'} />
             <Text style={[s.priceText, { color: item.priceType === 'PAID' ? '#D97706' : '#059669' }]}>{item.priceType}</Text>
           </View>
+          <TouchableOpacity
+            style={s.badgeBtn}
+            onPress={() => router.push(`/events/stream/manage/${item.id}` as never)}
+            accessibilityLabel={`Manage live stream for ${item.title}`}
+          >
+            <Ionicons name="videocam-outline" size={14} color={EVENT_ADMIN_COLORS.accent} />
+            <Text style={[s.priceText, { color: EVENT_ADMIN_COLORS.accent }]}>Stream</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             style={s.badgeBtn}
             disabled={printing === Number(item.id)}

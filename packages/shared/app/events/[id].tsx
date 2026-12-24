@@ -27,6 +27,7 @@ const TYPE_THEME: Record<string, { color: string; bg: string; gradient: [string,
 };
 
 const HUB_ITEMS = [
+  { title: 'Live Stream', sub: 'Watch the event', emoji: '📺', color: '#DC2626', bg: '#FEF2F2', routeKey: 'stream' },
   { title: 'Pooja & Seva',sub: 'Rituals & sankalp', emoji: '🪔', color: '#DC2626', bg: '#FEF2F2', routeKey: 'pooja' },
   { title: 'Programs',    sub: 'Schedule & acts', emoji: '📋', color: '#4F46E5', bg: '#EEF2FF', routeKey: 'programs' },
   { title: 'Gate Pass',   sub: 'QR Entry',        emoji: '🎫', color: '#059669', bg: '#ECFDF5', routeKey: 'gatepass' },
@@ -324,6 +325,8 @@ export default function EventDetailScreen() {
                   onPress={() => {
                     if (item.routeKey === 'auction') {
                       router.push('/auction' as any);
+                    } else if (item.routeKey === 'stream') {
+                      router.push(`/events/stream/${id}` as any);
                     } else {
                       router.push(`/events/${item.routeKey}?id=${id}` as any);
                     }
