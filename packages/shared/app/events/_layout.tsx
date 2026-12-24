@@ -20,6 +20,7 @@ export default function EventsLayout() {
       <Stack.Screen name="volunteers" />
       <Stack.Screen name="donations" />
       <Stack.Screen name="expenses" />
+      <Stack.Screen name="stream" />
     </Stack>
   );
 }

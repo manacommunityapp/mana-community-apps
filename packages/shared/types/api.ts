@@ -1637,24 +1637,28 @@ export interface StreamMessageDto {
   postedAt: string;
 }
 
-export interface SportsStreamResponse {
-  matchId: number;
+/** A live stream belongs to either a match or a community event. */
+export interface LiveStreamResponse {
+  matchId?: number | null;
+  eventId?: number | null;
   status: StreamStatus;
-  title?: string;
-  startedAt?: string;
-  endedAt?: string;
+  title?: string | null;
+  startedAt?: string | null;
+  endedAt?: string | null;
   cameras: StreamCameraDto[];
   messages: StreamMessageDto[];
+}
+
+/** Sent to a stream's live topic: STATE has everything but the chat, MESSAGE has one chat line. */
+export interface LiveStreamUpdate {
+  type: 'STATE' | 'MESSAGE';
+  stream: (Omit<LiveStreamResponse, 'messages'> & { messages: null }) | null;
+  message: StreamMessageDto | null;
 }
 
 export interface StreamCameraRequest {
   label: string;
   url: string;
-}
-
-export interface StreamChatRequest {
-  text: string;
-  commentary: boolean;
 }
 
 // ── Sports Player Auction ───────────────────────────────────────
