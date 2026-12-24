@@ -3,9 +3,14 @@ import api from './apiClient';
 export type ShiftType = 'MORNING' | 'AFTERNOON' | 'NIGHT';
 export type HandoverStatus = 'PENDING' | 'ACKNOWLEDGED';
 
+/** The last three are the names the Operations portal uses for its items. */
+export type HandoverCategory =
+  | 'VISITOR' | 'VEHICLE' | 'INCIDENT' | 'MAINTENANCE' | 'OTHER'
+  | 'OPEN_VISITOR' | 'UNCOLLECTED_PARCEL' | 'OFFLINE_HARDWARE';
+
 export interface HandoverItem {
   id: number;
-  category: 'VISITOR' | 'VEHICLE' | 'INCIDENT' | 'MAINTENANCE' | 'OTHER';
+  category: HandoverCategory;
   description: string;
   resolvedBefore: boolean;
   priority: 'LOW' | 'MEDIUM' | 'HIGH';
@@ -15,9 +20,9 @@ export interface ShiftHandover {
   id: number;
   shiftType: ShiftType;
   date: string;
-  outgoingGuardName: string;
+  outgoingGuardName?: string;
   incomingGuardName?: string;
-  handoverTime: string;
+  handoverTime?: string;
   items: HandoverItem[];
   notes?: string;
   status: HandoverStatus;
@@ -28,6 +33,11 @@ export interface CreateHandoverRequest {
   shiftType: ShiftType;
   items: Omit<HandoverItem, 'id'>[];
   notes?: string;
+}
+
+/** Items the incoming guard has to take over: everything not already resolved. */
+export function openHandoverItems(handover: Pick<ShiftHandover, 'items'>): HandoverItem[] {
+  return (handover.items ?? []).filter((item) => !item.resolvedBefore);
 }
 
 export const shiftHandoverService = {
@@ -50,9 +60,13 @@ export const shiftHandoverService = {
     }
   },
 
-  async acknowledgeHandover(id: number): Promise<ShiftHandover> {
+  /**
+   * Accept a handover. The server refuses it unless every open item is listed,
+   * so pass only the items the guard actually ticked, never the whole list.
+   */
+  async acknowledgeHandover(id: number, acknowledgedOpenItemIds: number[]): Promise<ShiftHandover> {
     try {
-      const res = await api.patch<ShiftHandover>(`/guard/handovers/${id}/acknowledge`);
+      const res = await api.patch<ShiftHandover>(`/guard/handovers/${id}/acknowledge`, { acknowledgedOpenItemIds });
       return res.data;
     } catch (err: any) {
       throw new Error(err?.response?.data?.message || 'Failed to acknowledge handover.');
