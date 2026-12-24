@@ -54,6 +54,7 @@ import type {
   MwPassportWorkHistory,
   MwPoolListing,
   MwPoolApplication,
+  MwEngagementContract,
   MwJobListing,
   MwJobApplication,
   MwDutyHandover,
@@ -393,8 +394,11 @@ export const hrmService = {
     api.put<void>(`/api/v1/mw/pool/${orgId}/listings/${listingId}/close`).then(r => r.data),
   getListingApplications: (orgId: number, listingId: number) =>
     api.get<MwPoolApplication[]>(`/api/v1/mw/pool/${orgId}/listings/${listingId}/applications`).then(r => r.data),
-  respondToPoolApplication: (orgId: number, listingId: number, appId: number, action: 'accept' | 'reject', employerNote?: string) =>
-    api.put<MwPoolApplication>(`/api/v1/mw/pool/${orgId}/listings/${listingId}/applications/${appId}`, { action, employerNote }).then(r => r.data),
+  respondToPoolApplication: (orgId: number, _listingId: number, appId: number, action: 'accept' | 'reject', employerNote?: string) =>
+    api.post<MwPoolApplication>(`/api/v1/mw/pool/orgs/${orgId}/applications/${appId}/respond`, {
+      decision: action === 'accept' ? 'ACCEPTED' : 'REJECTED',
+      employerNote,
+    }).then(r => r.data),
 
   // ── Workforce Pool — Worker ──
   getOpenPoolListings: () =>
@@ -405,22 +409,28 @@ export const hrmService = {
     api.delete<void>(`/api/v1/mw/pool/listings/${listingId}/apply`).then(r => r.data),
   getMyPoolApplications: () =>
     api.get<MwPoolApplication[]>('/api/v1/mw/pool/my-applications').then(r => r.data),
-  consentToContract: (appId: number) =>
-    api.put<void>(`/api/v1/mw/pool/my-applications/${appId}/consent`).then(r => r.data),
+  getContractByApplication: (appId: number) =>
+    api.get<MwEngagementContract>(`/api/v1/mw/pool/applications/${appId}/contract`).then(r => r.data),
+  consentToContract: (contractId: number, idempotencyKey?: string) =>
+    api.post<MwEngagementContract>(
+      `/api/v1/mw/pool/contracts/${contractId}/consent`,
+      {},
+      idempotencyKey ? { headers: { 'X-Idempotency-Key': idempotencyKey } } : undefined,
+    ).then(r => r.data),
 
   // ── Mana Jobs — Employer ──
   getOrgJobListings: (orgId: number) =>
-    api.get<MwJobListing[]>(`/api/v1/mw/jobs/${orgId}/listings`).then(r => r.data),
+    api.get<MwJobListing[]>(`/api/v1/mw/jobs/orgs/${orgId}/listings`).then(r => r.data),
   createJobListing: (orgId: number, data: Partial<MwJobListing>) =>
-    api.post<MwJobListing>(`/api/v1/mw/jobs/${orgId}/listings`, data).then(r => r.data),
+    api.post<MwJobListing>(`/api/v1/mw/jobs/orgs/${orgId}/listings`, data).then(r => r.data),
   pauseJobListing: (orgId: number, jobId: number) =>
-    api.put<void>(`/api/v1/mw/jobs/${orgId}/listings/${jobId}/pause`).then(r => r.data),
+    api.patch<MwJobListing>(`/api/v1/mw/jobs/orgs/${orgId}/listings/${jobId}/pause`).then(r => r.data),
   closeJobListing: (orgId: number, jobId: number) =>
-    api.put<void>(`/api/v1/mw/jobs/${orgId}/listings/${jobId}/close`).then(r => r.data),
+    api.patch<MwJobListing>(`/api/v1/mw/jobs/orgs/${orgId}/listings/${jobId}/close`).then(r => r.data),
   getJobApplications: (orgId: number, jobId: number) =>
-    api.get<MwJobApplication[]>(`/api/v1/mw/jobs/${orgId}/listings/${jobId}/applications`).then(r => r.data),
+    api.get<MwJobApplication[]>(`/api/v1/mw/jobs/orgs/${orgId}/listings/${jobId}/applications`).then(r => r.data),
   respondToJobApplication: (orgId: number, jobId: number, appId: number, status: string, employerNote?: string) =>
-    api.put<MwJobApplication>(`/api/v1/mw/jobs/${orgId}/listings/${jobId}/applications/${appId}`, { status, employerNote }).then(r => r.data),
+    api.post<MwJobApplication>(`/api/v1/mw/jobs/orgs/${orgId}/listings/${jobId}/applications/${appId}/respond`, { status, employerNote }).then(r => r.data),
 
   // ── Mana Jobs — Worker ──
   getCommunityJobs: (search?: string) =>
@@ -432,11 +442,11 @@ export const hrmService = {
 
   // ── Duty Handover ──
   createHandover: (orgId: number, data: Partial<MwDutyHandover> & { handoverFromEmployeeId?: number; handoverToEmployeeId?: number }) =>
-    api.post<MwDutyHandover>(`/api/v1/mw/handover/${orgId}/handovers`, data).then(r => r.data),
+    api.post<MwDutyHandover>(`/api/v1/mw/handover/orgs/${orgId}/handovers`, data).then(r => r.data),
   acknowledgeHandover: (orgId: number, handoverId: number) =>
-    api.put<MwDutyHandover>(`/api/v1/mw/handover/${orgId}/handovers/${handoverId}/acknowledge`).then(r => r.data),
+    api.put<MwDutyHandover>(`/api/v1/mw/handover/orgs/${orgId}/handovers/${handoverId}/acknowledge`).then(r => r.data),
   getHandovers: (orgId: number, date?: string) =>
-    api.get<MwDutyHandover[]>(`/api/v1/mw/handover/${orgId}/handovers${date ? `?date=${date}` : ''}`).then(r => r.data),
+    api.get<MwDutyHandover[]>(`/api/v1/mw/handover/orgs/${orgId}/handovers${date ? `?date=${date}` : ''}`).then(r => r.data),
 
   // ── Operational Assignments ──
   getOrgAssignments: (orgId: number, module?: string, status?: string) => {
@@ -444,12 +454,12 @@ export const hrmService = {
     if (module) params.set('module', module);
     if (status) params.set('status', status);
     const qs = params.toString();
-    return api.get<MwOperationalAssignment[]>(`/api/v1/mw/operational/${orgId}/assignments${qs ? `?${qs}` : ''}`).then(r => r.data);
+    return api.get<MwOperationalAssignment[]>(`/api/v1/mw/operational/orgs/${orgId}/assignments${qs ? `?${qs}` : ''}`).then(r => r.data);
   },
   startAssignment: (orgId: number, assignmentId: number) =>
-    api.put<MwOperationalAssignment>(`/api/v1/mw/operational/${orgId}/assignments/${assignmentId}/start`).then(r => r.data),
+    api.put<MwOperationalAssignment>(`/api/v1/mw/operational/orgs/${orgId}/assignments/${assignmentId}/start`).then(r => r.data),
   completeAssignment: (orgId: number, assignmentId: number, performanceScore?: number, notes?: string) =>
-    api.put<MwOperationalAssignment>(`/api/v1/mw/operational/${orgId}/assignments/${assignmentId}/complete`, { performanceScore, notes }).then(r => r.data),
+    api.put<MwOperationalAssignment>(`/api/v1/mw/operational/orgs/${orgId}/assignments/${assignmentId}/complete`, { performanceScore, notes }).then(r => r.data),
 
   // ── Integration Config ──
   getIntegrationConfig: (orgId: number) =>
@@ -462,6 +472,16 @@ export const hrmService = {
     api.get<MwFreshAssignment[]>(`/api/v1/mw/integrations/fresh/${orgId}/deliveries`).then(r => r.data),
   completeFreshDelivery: (orgId: number, id: number, actualKm: number, onTime: boolean, performanceScore?: number) =>
     api.put<MwFreshAssignment>(`/api/v1/mw/integrations/fresh/${orgId}/deliveries/${id}/complete`, { actualKm, onTime, performanceScore }).then(r => r.data),
+
+  // ── Mana Homes & Sports Integrations ──
+  getHomesAssignments: (orgId: number) =>
+    api.get<MwOperationalAssignment[]>(`/api/v1/mw/integrations/homes/${orgId}/assignments`).then(r => r.data),
+  completeHomesAssignment: (orgId: number, id: number, performanceScore?: number, notes?: string) =>
+    api.put<MwOperationalAssignment>(`/api/v1/mw/integrations/homes/${orgId}/assignments/${id}/complete`, { performanceScore, notes }).then(r => r.data),
+  getSportsAssignments: (orgId: number) =>
+    api.get<MwOperationalAssignment[]>(`/api/v1/mw/integrations/sports/${orgId}/assignments`).then(r => r.data),
+  completeSportsAssignment: (orgId: number, id: number, performanceScore?: number, notes?: string) =>
+    api.put<MwOperationalAssignment>(`/api/v1/mw/integrations/sports/${orgId}/assignments/${id}/complete`, { performanceScore, notes }).then(r => r.data),
 
   // ── Workforce Forecasting ──
   getForecastSummary: (orgId: number) =>

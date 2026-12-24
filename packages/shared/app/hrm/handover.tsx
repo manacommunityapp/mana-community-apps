@@ -118,8 +118,12 @@ function HandoverCard({ item, orgId }: { item: MwDutyHandover; orgId: number }) 
     mutationFn: () => hrmService.acknowledgeHandover(orgId, item.id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['handovers'] }),
   });
-  const fromName = item.handoverFrom ? `${item.handoverFrom.firstName} ${item.handoverFrom.lastName}` : '?';
-  const toName = item.handoverTo ? `${item.handoverTo.firstName} ${item.handoverTo.lastName}` : '?';
+  const fromName = item.handoverFrom
+    ? `${item.handoverFrom.firstName} ${item.handoverFrom.lastName}`
+    : (item.handoverFromId != null ? `Employee #${item.handoverFromId}` : '?');
+  const toName = item.handoverTo
+    ? `${item.handoverTo.firstName} ${item.handoverTo.lastName}`
+    : (item.handoverToId != null ? `Employee #${item.handoverToId}` : '?');
 
   return (
     <View style={[styles.card, SHADOWS.sm, item.incidentFlag && { borderColor: '#FCA5A5', borderWidth: 1.5 }]}>

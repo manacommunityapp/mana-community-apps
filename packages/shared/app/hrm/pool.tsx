@@ -356,7 +356,10 @@ function MyBoardTab() {
   });
 
   const consentMut = useMutation({
-    mutationFn: (appId: number) => hrmService.consentToContract(appId),
+    mutationFn: async (appId: number) => {
+      const contract = await hrmService.getContractByApplication(appId);
+      return hrmService.consentToContract(contract.id, `consent-${contract.id}-${appId}`);
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['my-pool-applications'] }); Alert.alert('Done', 'Consent recorded.'); },
     onError: () => Alert.alert('Error', 'Failed to record consent'),
   });

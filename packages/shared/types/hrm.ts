@@ -767,6 +767,8 @@ export interface MwDutyHandover {
   id: number;
   organizationId: number;
   shiftAssignmentId?: number;
+  handoverFromId?: number;
+  handoverToId?: number;
   handoverFrom?: { id: number; firstName: string; lastName: string };
   handoverTo?: { id: number; firstName: string; lastName: string };
   location?: string;
