@@ -30,17 +30,8 @@ export const eventGalleryService = {
     try {
       const res = await api.post<EventGalleryItemResponse>(`/events/${data.eventId}/gallery`, data);
       return res.data;
-    } catch {
-      return {
-        id: Date.now(),
-        eventId: data.eventId,
-        url: data.url,
-        mediaUrl: data.url,
-        caption: data.caption,
-        albumName: data.albumName,
-        uploadedBy: data.uploadedBy || 'User',
-        createdAt: new Date().toISOString(),
-      };
+    } catch (e: any) {
+      throw new Error(e?.response?.data?.message || 'The photo was uploaded but not added to the gallery.');
     }
   },
 

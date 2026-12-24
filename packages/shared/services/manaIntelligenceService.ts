@@ -15,34 +15,8 @@ export const manaIntelligenceService = {
       try {
         const res2 = await api.get('/community-graph/recommendations/feed');
         return (res2.data as any)?.data || res2.data;
-      } catch {
-        return {
-          recommendations: [
-            {
-              id: 'rec-1',
-              type: 'GROUP_BUY_DEAL',
-              title: 'Royal Basmati Rice 5kg (Tier 3 Unlocked)',
-              subtitle: '₹340 / unit (saved 24%) • 8 bags left',
-              badge: '🔥 Hot Deal',
-              score: 0.96,
-              reason: 'High demand in your tower (Tower A)',
-              targetRoute: '/deals/1',
-              actionLabel: 'Join Deal',
-            },
-            {
-              id: 'rec-2',
-              type: 'SKILL_MATCH',
-              title: 'Dr. Anita Nair (Pediatrician)',
-              subtitle: 'Tower A • 12 years exp',
-              badge: 'Neighbor Pro',
-              score: 0.91,
-              reason: 'Verified resident in your building',
-              targetRoute: '/intelligence/discover',
-              actionLabel: 'Connect',
-            }
-          ],
-          total: 2,
-        };
+      } catch (e: any) {
+        throw new Error(e?.response?.data?.message || 'Could not load your recommendations.');
       }
     }
   },

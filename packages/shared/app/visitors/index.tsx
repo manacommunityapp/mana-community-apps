@@ -94,7 +94,7 @@ export default function VisitorsScreen() {
           autoApproveZepto: pref.autoApproveZepto ?? true,
           autoApproveAmazon: pref.autoApproveAmazon ?? true,
           defaultLeaveAtGate: Boolean(pref.defaultLeaveAtGate),
-          deliveryInstructions: pref.deliveryInstructions || 'Leave parcel outside door and ring bell once.',
+          deliveryInstructions: pref.deliveryInstructions || '',
         });
       })
       .catch(() => {});
@@ -114,10 +114,9 @@ export default function VisitorsScreen() {
         ...deliveryPref,
         autoApproveOther: true,
       });
-    } catch {
-      // safe fallback
-    } finally {
       setShowDeliveryPrefModal(false);
+    } catch (e: any) {
+      Alert.alert('Not saved', e?.message || 'Your delivery preferences were not saved.');
     }
   };
 
