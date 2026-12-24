@@ -55,19 +55,8 @@ export const expressDeliveryService = {
         `/api/v1/partners/delivery/preferences/${communityId}/${encodeURIComponent(flatNumber)}`
       );
       return res.data;
-    } catch {
-      return {
-        communityId,
-        flatNumber,
-        autoApproveSwiggy: true,
-        autoApproveZomato: true,
-        autoApproveBlinkit: true,
-        autoApproveZepto: true,
-        autoApproveAmazon: true,
-        autoApproveOther: true,
-        defaultLeaveAtGate: false,
-        deliveryInstructions: 'Leave parcel outside door and ring bell once.',
-      };
+    } catch (e: any) {
+      throw new Error(e?.response?.data?.message || 'Could not load your delivery preferences.');
     }
   },
 
@@ -78,8 +67,8 @@ export const expressDeliveryService = {
         pref
       );
       return res.data;
-    } catch {
-      return pref;
+    } catch (e: any) {
+      throw new Error(e?.response?.data?.message || 'Your delivery preferences were not saved.');
     }
   },
 
@@ -90,12 +79,12 @@ export const expressDeliveryService = {
         gateId,
       });
       return res.data;
-    } catch {
-      const isExp = entryCode.toUpperCase().startsWith('EXP-') || entryCode.length === 4;
+    } catch (e: any) {
+      // Never approve at the gate without the server: the guard must check by hand.
       return {
-        allowed: isExp,
-        message: isExp ? 'PRE-APPROVED: Express delivery authorized (Offline Cache)' : 'Code not found',
-        barrierAction: isExp ? 'OPEN_BOOM_BARRIER' : 'HOLD',
+        allowed: false,
+        message: e?.response?.data?.message || 'Could not check this code. Check with the resident before letting them in.',
+        barrierAction: 'HOLD',
         timestamp: new Date().toISOString(),
       };
     }
@@ -112,15 +101,14 @@ export const expressDeliveryService = {
         gateId,
       });
       return res.data;
-    } catch {
-      const valid = this.isBatchManifestCode(entryCode);
+    } catch (e: any) {
       return {
-        success: valid,
-        allowed: valid,
+        success: false,
+        allowed: false,
         manifestCode: entryCode.trim().toUpperCase(),
-        status: valid ? 'CHECKED_IN' : 'DENIED',
-        barrierAction: valid ? 'OPEN_BOOM_BARRIER' : 'HOLD',
-        message: valid ? '1-TAP BATCH CLEARANCE (Offline Cache)' : 'Batch manifest not found',
+        status: 'DENIED',
+        barrierAction: 'HOLD',
+        message: e?.response?.data?.message || 'Could not check this batch. Check each parcel by hand.',
       };
     }
   },
@@ -129,19 +117,8 @@ export const expressDeliveryService = {
     try {
       const res = await apiClient.post<ExpressBatchManifestResponse>('/api/v1/partners/delivery/batch/checkout', req);
       return res.data;
-    } catch {
-      const pending = req.undeliveredOrderIds?.length ?? 0;
-      const delivered = req.deliveredOrderIds?.length ?? 0;
-      return {
-        success: true,
-        allowed: true,
-        manifestCode: req.manifestCode,
-        status: pending > 0 ? 'RTO_CARRIED_OUT' : 'COMPLETED',
-        deliveredPackages: delivered,
-        pendingPackages: pending,
-        barrierAction: 'OPEN_EXIT_BARRIER',
-        message: `Exit queued offline (${delivered} delivered, ${pending} RTO)`,
-      };
+    } catch (e: any) {
+      throw new Error(e?.response?.data?.message || 'The exit was not recorded. Try again.');
     }
   },
 };

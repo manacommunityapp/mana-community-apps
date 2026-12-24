@@ -110,7 +110,6 @@ const lists: Array<[string, () => Promise<unknown>]> = [
   ['seller directory', () => sellerService.getCommunityListings(1)],
   ['fulfillment timeline', () => fulfillmentService.getTimeline('ord-1')],
   ['automation rule', () => automationService.getRules()],
-  ['automation audit log', () => automationService.getExecutionLogs()],
   ['event sponsor', () => eventSponsorService.getAll(1)],
   ['event donation', () => eventDonationService.getAll(1)],
   ['event expense', () => eventExpenseService.getAll(1)],

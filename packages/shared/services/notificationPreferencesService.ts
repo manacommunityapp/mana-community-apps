@@ -63,15 +63,8 @@ export const notificationPreferencesService = {
         request,
       );
       return res.data;
-    } catch (err) {
-      secureLog.warn(`NotificationPreferencesService: Update pref for ${request.notificationType} failed locally fallback`, err);
-      return {
-        notificationType: request.notificationType,
-        smsEnabled: request.smsEnabled,
-        whatsappEnabled: request.whatsappEnabled,
-        pushEnabled: true,
-        preferredLanguage: request.preferredLanguage || 'en',
-      };
+    } catch (err: any) {
+      throw new Error(err?.response?.data?.message || 'Your notification settings were not saved.');
     }
   },
 
@@ -82,13 +75,19 @@ export const notificationPreferencesService = {
     requests: UserSmsPreferenceRequest[],
   ): Promise<NotificationPreferenceDto[]> {
     const results: NotificationPreferenceDto[] = [];
+    let failed = 0;
     for (const req of requests) {
       try {
-        const updated = await this.updatePreference(req);
-        results.push(updated);
+        results.push(await this.updatePreference(req));
       } catch (err) {
+        failed++;
         secureLog.warn(`NotificationPreferencesService: Failed to update pref for ${req.notificationType}`, err);
       }
+    }
+    if (failed > 0) {
+      throw new Error(failed === requests.length
+        ? 'Your notification settings were not saved.'
+        : `${failed} of ${requests.length} settings were not saved. Please try again.`);
     }
     return results;
   },

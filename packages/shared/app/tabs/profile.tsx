@@ -396,7 +396,7 @@ export default function ProfileScreen() {
       showHomeServices:   (adm || p(VIEW_HOME_SERVICE)) && m('HOME_SERVICES'),
       showParking:        (adm || p(VIEW_VISITORS) || p(VIEW_AMENITIES)) && m('PARKING'),
       showFood:           (adm || p(VIEW_FOOD_MENU)) && m('FOOD_OS'),
-      showSmartHome:      (adm || p(VIEW_AMENITIES)) && m('IOT_MGMT'),
+      showSmartHome:      adm,
       showNotices:        p(VIEW_NOTICES) && m('NOTICES'),
       showGovernance:     (adm || p(VIEW_NOTICES) || p(VIEW_POLLS)) && m('GOVERNANCE'),
       showProcurement:    (adm || p(VIEW_HOME_SERVICE) || p(VIEW_MARKETPLACE)) && m('COMMUNITY_MGMT'),
@@ -941,7 +941,7 @@ export default function ProfileScreen() {
             { key: 'intercom', visible: showVisitors, icon: 'videocam-outline', label: 'Resident Intercom', sublabel: 'Call the gate guard before entry', onPress: () => router.push('/visitors/intercom'), iconColor: '#4F46E5', iconBg: '#E0E7FF' },
             { key: 'helpdesk', visible: showHelpdesk, icon: 'headset-outline', label: 'Smart Helpdesk', sublabel: 'Society maintenance complaints & support', onPress: () => router.push('/helpdesk'), iconColor: '#D97706', iconBg: '#FEF3C7', badge: totalTicketsCount > 0 ? `${totalTicketsCount} Open` : undefined, badgeBg: '#FEF3C7', badgeColor: '#D97706' },
             { key: 'food', visible: showFood, icon: 'restaurant-outline', label: 'Community Kitchen', sublabel: 'Home chefs, catering & daily meal orders', onPress: () => router.push('/food'), iconColor: '#E11D48', iconBg: '#FFE4E6' },
-            { key: 'automation', visible: showSmartHome && currentAppOwns('/automation'), icon: 'hardware-chip-outline', label: 'Smart Home & IoT', sublabel: 'Automations, scenes & smart device schedules', onPress: () => router.push('/automation'), iconColor: '#7C3AED', iconBg: '#EDE9FE', badge: 'IoT', badgeBg: '#EDE9FE', badgeColor: '#7C3AED' },
+            { key: 'automation', visible: showSmartHome && currentAppOwns('/automation'), icon: 'notifications-outline', label: 'Society Rules', sublabel: 'Dues reminders, visitor alerts and helpdesk escalation', onPress: () => router.push('/automation'), iconColor: '#7C3AED', iconBg: '#EDE9FE' },
           ]}
         />
 

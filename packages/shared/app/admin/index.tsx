@@ -48,6 +48,10 @@ export default function AdminDashboard() {
       badge: stats?.pendingApprovals,      color: COLORS.primary,
     },
     {
+      emoji: '🔑', label: 'Join requests', sub: 'People joining with the invite code',
+      route: '/admin/join-requests',       color: COLORS.primary,
+    },
+    {
       emoji: '🚨', label: 'Moderation',    sub: 'Review reports',
       route: '/admin/moderation',
       badge: stats?.pendingReports,        color: COLORS.error,

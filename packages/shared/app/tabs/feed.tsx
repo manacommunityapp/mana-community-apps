@@ -100,7 +100,7 @@ const HOME_ACTIONS: HomeAction[] = [
   { id: 'projects',          icon: 'hammer-outline',           label: 'Projects',          color: '#7C3AED', cat: 'Facilities',      badge: 'NEW', route: '/projects', module: 'COMMUNITY_MGMT' },
   { id: 'property_os',       icon: 'home-outline',             label: 'Property OS',       color: '#059669', cat: 'Facilities',      badge: 'NEW', route: '/cpos', module: 'CPOS' },
   { id: 'inventory',         icon: 'cube-outline',             label: 'Inventory',         color: '#D97706', cat: 'Facilities',      badge: 'NEW', route: '/inventory', module: 'COMMUNITY_MGMT' },
-  { id: 'automation',        icon: 'hardware-chip-outline',    label: 'Smart Home',        color: '#7C3AED', cat: 'Facilities',      badge: 'IoT', route: '/automation', module: 'IOT_MGMT' },
+  { id: 'automation',        icon: 'notifications-outline',    label: 'Society Rules',     color: '#7C3AED', cat: 'Facilities',      route: '/automation' },
   { id: 'iot_hub',           icon: 'pulse-outline',            label: 'IoT Hub',           color: '#0D9488', cat: 'Facilities',      route: '/iot', module: 'IOT' },
 
   // ── Social & Sports ───────────────────────────────────────────────────────
