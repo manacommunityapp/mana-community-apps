@@ -8,7 +8,6 @@ import {
   Platform,
   Modal,
   TextInput,
-  Linking,
   ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -20,10 +19,10 @@ import { FONTS, COLORS, SHADOWS } from '@/constants/config';
 import type { ClaimCaseView } from '@/types/insurance';
 
 const ASSISTANCE_STATUS_CONFIG: Record<ClaimCaseView['assistanceStatus'], { label: string; bg: string; text: string; step: number }> = {
-  OPEN:          { label: 'Intimation Submitted', bg: '#EFF6FF', text: '#1D4ED8', step: 1 },
+  OPEN:          { label: 'Request sent', bg: '#EFF6FF', text: '#1D4ED8', step: 1 },
   IN_REVIEW:     { label: 'In Review by Mana Desk', bg: '#FEF3C7', text: '#D97706', step: 2 },
   AWAITING_USER: { label: 'Action Required', bg: '#FEE2E2', text: '#DC2626', step: 2 },
-  CLOSED:        { label: 'Settlement Completed', bg: '#ECFDF5', text: '#059669', step: 4 },
+  CLOSED:        { label: 'Closed', bg: '#ECFDF5', text: '#059669', step: 4 },
 };
 
 const CLAIM_TYPES = [
@@ -93,13 +92,6 @@ export default function ClaimsScreen() {
           <Text style={s.topNavSubtitle}>Cashless Pre-Auth & Reimbursement Tracking</Text>
         </View>
 
-        <TouchableOpacity
-          onPress={() => Linking.openURL('tel:18002666400')}
-          style={s.callBtn}
-          accessibilityLabel="Call TPA Helpline"
-        >
-          <Ionicons name="call" size={17} color={COLORS.primary} />
-        </TouchableOpacity>
       </View>
 
       <ScrollView contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false}>
@@ -114,20 +106,13 @@ export default function ClaimsScreen() {
           <View style={s.emergencyBannerTop}>
             <View style={s.emergencyBadge}>
               <Ionicons name="flash" size={11} color="#FEF08A" />
-              <Text style={s.emergencyBadgeText}>24X7 CASHLESS HOSPITAL DESK</Text>
+              <Text style={s.emergencyBadgeText}>CASHLESS ADMISSION</Text>
             </View>
-            <TouchableOpacity
-              onPress={() => Linking.openURL('tel:18002666400')}
-              style={s.emergencyCallTag}
-            >
-              <Ionicons name="call" size={12} color="#DC2626" />
-              <Text style={s.emergencyCallTagText}>1800-2666-400</Text>
-            </TouchableOpacity>
           </View>
 
           <Text style={s.emergencyHeading}>Admitted to a Network Hospital?</Text>
           <Text style={s.emergencySub}>
-            Show your Health Card at the hospital TPA insurance desk. The hospital initiates Pre-Auth directly with your insurer.
+            Show the health card your insurer gave you at the hospital's insurance desk. The hospital asks your insurer for approval. You can also call the number printed on your policy.
           </Text>
 
           <View style={s.stepsMiniRow}>
@@ -143,7 +128,7 @@ export default function ClaimsScreen() {
             <Ionicons name="arrow-forward" size={12} color="rgba(255,255,255,0.6)" />
             <View style={s.stepMini}>
               <Text style={s.stepMiniNum}>3</Text>
-              <Text style={s.stepMiniLabel}>Cashless Grant</Text>
+              <Text style={s.stepMiniLabel}>Insurer decides</Text>
             </View>
           </View>
         </LinearGradient>
@@ -254,13 +239,6 @@ export default function ClaimsScreen() {
                     <Ionicons name="shield-outline" size={13} color={COLORS.textSecondary} />
                     <Text style={s.teamMeta}>Handled by: {c.assignedTeam || 'Mana Claims Assistance'}</Text>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => Linking.openURL('tel:18002666400')}
-                    style={s.trackHelpBtn}
-                  >
-                    <Text style={s.trackHelpText}>Follow Up</Text>
-                    <Ionicons name="call" size={11} color={COLORS.primary} />
-                  </TouchableOpacity>
                 </View>
               </View>
             );
@@ -439,14 +417,6 @@ const s = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 1,
   },
-  callBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primaryLight,
-  },
   scrollContent: {
     padding: 16,
     gap: 16,
@@ -476,20 +446,6 @@ const s = StyleSheet.create({
     fontFamily: FONTS.bold,
     color: '#FFFFFF',
     letterSpacing: 0.5,
-  },
-  emergencyCallTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  emergencyCallTagText: {
-    fontSize: 11,
-    fontFamily: FONTS.bold,
-    color: '#DC2626',
   },
   emergencyHeading: {
     fontSize: 16,
@@ -711,20 +667,6 @@ const s = StyleSheet.create({
     fontSize: 11,
     fontFamily: FONTS.regular,
     color: COLORS.textSecondary,
-  },
-  trackHelpBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
-    backgroundColor: COLORS.primaryLight,
-  },
-  trackHelpText: {
-    fontSize: 11,
-    fontFamily: FONTS.bold,
-    color: COLORS.primary,
   },
   checklistCard: {
     backgroundColor: '#FFFFFF',

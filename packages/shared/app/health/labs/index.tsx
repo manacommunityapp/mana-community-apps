@@ -71,7 +71,7 @@ export default function LabsScreen() {
         <Ionicons name="flask" size={28} color="#D97706" />
         <View style={{ flex: 1 }}>
           <Text style={styles.heroTitle}>Lab Tests & Health Checks</Text>
-          <Text style={styles.heroSub}>Home collection · Reports in 8–72 hrs · NABL certified labs</Text>
+          <Text style={styles.heroSub}>Home collection from your society's lab partners</Text>
         </View>
       </View>
 
@@ -127,10 +127,14 @@ export default function LabsScreen() {
                   </View>
                   <View style={{ alignItems: "flex-end" }}>
                     <Text style={styles.price}>₹{pkg.price}/-</Text>
-                    <Text style={styles.origPrice}>₹{pkg.originalPrice}</Text>
-                    <View style={styles.discountBadge}>
-                      <Text style={styles.discountText}>{discountPct(pkg.originalPrice, pkg.price)}% OFF</Text>
-                    </View>
+                    {pkg.originalPrice > pkg.price && (
+                      <>
+                        <Text style={styles.origPrice}>₹{pkg.originalPrice}</Text>
+                        <View style={styles.discountBadge}>
+                          <Text style={styles.discountText}>{discountPct(pkg.originalPrice, pkg.price)}% OFF</Text>
+                        </View>
+                      </>
+                    )}
                   </View>
                 </View>
 
@@ -153,10 +157,6 @@ export default function LabsScreen() {
                       <Ionicons name="home" size={13} color="#059669" />
                       <Text style={styles.perkText}>Home Collection</Text>
                     </View>
-                    <View style={styles.perk}>
-                      <Ionicons name="shield-checkmark" size={13} color="#0D9488" />
-                      <Text style={styles.perkText}>NABL Certified</Text>
-                    </View>
                   </View>
                   <TouchableOpacity style={styles.bookBtn} onPress={() => handleBook(pkg)}>
                     <Text style={styles.bookBtnText}>Book Slot</Text>
@@ -167,21 +167,6 @@ export default function LabsScreen() {
           </>
         )}
 
-        {/* Trust Indicators */}
-        <View style={styles.trustRow}>
-          <View style={styles.trustItem}>
-            <Ionicons name="shield-checkmark" size={20} color="#059669" />
-            <Text style={styles.trustLabel}>Govt. Approved Labs</Text>
-          </View>
-          <View style={styles.trustItem}>
-            <Ionicons name="home" size={20} color="#0D9488" />
-            <Text style={styles.trustLabel}>Home Collection</Text>
-          </View>
-          <View style={styles.trustItem}>
-            <Ionicons name="document-text" size={20} color="#4F46E5" />
-            <Text style={styles.trustLabel}>Reports in App</Text>
-          </View>
-        </View>
       </ScrollView>
     </View>
   );
@@ -230,7 +215,4 @@ const styles = StyleSheet.create({
   availText: { fontSize: 10, color: "#059669", fontWeight: "600" },
   addBtn: { backgroundColor: "#D97706", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8 },
   addBtnText: { color: "#FFFFFF", fontWeight: "bold", fontSize: 12 },
-  trustRow: { flexDirection: "row", justifyContent: "space-around", backgroundColor: "#FFFFFF", paddingVertical: 16, borderRadius: 14, borderWidth: 1, borderColor: "#E5E7EB", marginTop: 4 },
-  trustItem: { alignItems: "center", gap: 6 },
-  trustLabel: { fontSize: 10, color: "#374151", fontWeight: "600", textAlign: "center" },
 });

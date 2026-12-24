@@ -70,7 +70,6 @@ const CONDITION_GROUPS = [
   { id: "child", label: "Child & Infant", icon: "happy", color: "#0D9488", search: "Pediatrics" },
   { id: "lab-report", label: "Report Analysis", icon: "document-text", color: "#4F46E5", search: "Lab Report" },
   { id: "weight", label: "Weight Loss", icon: "fitness", color: "#059669", search: "Nutrition" },
-  { id: "not-sure", label: "I Don't Know", icon: "help-circle", color: "#6B7280", search: "" },
 ] as const;
 
 const LANGUAGES = ["Any Language", "Hindi", "English", "Telugu", "Tamil", "Kannada", "Marathi", "Bengali", "Malayalam", "Gujarati"];
@@ -244,8 +243,7 @@ export default function HealthcareDirectoryScreen() {
                 if (isActive) { setSelectedCondition(null); setSearchQuery(""); }
                 else {
                   setSelectedCondition(cg.id);
-                  if (cg.id === "not-sure") { router.push("/health/ai-assistant" as any); }
-                  else { setSearchQuery(cg.search); }
+                  setSearchQuery(cg.search);
                 }
               }}
             >

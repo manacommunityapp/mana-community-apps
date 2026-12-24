@@ -127,7 +127,7 @@ export default function AppointmentDetailScreen() {
             <View style={styles.stepperContainer}>
               {[
                 { stage: "APPOINTMENT_BOOKED", label: "1. Booked", done: true, icon: "calendar" },
-                { stage: "CONSULTATION_COMPLETED", label: "2. Consult", done: true, icon: "medkit" },
+                { stage: "CONSULTATION_COMPLETED", label: "2. Consult", done: appointment.status === "COMPLETED", icon: "medkit" },
                 { stage: "PRESCRIPTION_ISSUED", label: "3. Prescription", done: !!journey.prescriptionId, icon: "document-text" },
                 { stage: "LAB_TEST_ORDERED", label: "4. Lab Test", done: !!journey.labPackageName, icon: "flask" },
                 { stage: "RESULTS_READY", label: "5. Results", done: journey.resultsAvailable, icon: "analytics" },
@@ -156,7 +156,7 @@ export default function AppointmentDetailScreen() {
               <View style={[styles.journeyDetailBox, { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" }]}>
                 <Text style={[styles.journeyDetailHeading, { color: "#166534" }]}>🧪 Diagnostic Tests:</Text>
                 <Text style={[styles.journeyDetailText, { color: "#14532D" }]}>
-                  {journey.labPackageName} • {journey.resultsAvailable ? "Verified Results Ready in Vault" : "Sample In Transit"}
+                  {journey.labPackageName} • {journey.resultsAvailable ? "Results are in Health Vault" : "Waiting for results"}
                 </Text>
               </View>
             )}
@@ -217,16 +217,16 @@ export default function AppointmentDetailScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.cardTitle}>Get a Second Opinion</Text>
-                <Text style={styles.soSubText}>Not 100% sure about your diagnosis? Ask another specialist.</Text>
+                <Text style={styles.soSubText}>Not sure about your diagnosis? Book a visit with another doctor.</Text>
               </View>
             </View>
             <TouchableOpacity
               style={styles.soBtn}
-              onPress={() => router.push("/health/cancer" as any)}
+              onPress={() => router.push("/health/doctors" as any)}
               activeOpacity={0.85}
             >
               <Ionicons name="people" size={16} color="#FFFFFF" />
-              <Text style={styles.soBtnText}>Find Second Opinion Specialist</Text>
+              <Text style={styles.soBtnText}>See other doctors</Text>
             </TouchableOpacity>
           </View>
         )}

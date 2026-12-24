@@ -342,14 +342,6 @@ export interface HealthEmergencyContactDto {
   address: string;
 }
 
-export interface AiTriageResponse {
-  isEmergency: boolean;
-  recommendedSpecialty: string;
-  guidanceText: string;
-  redFlags: string[];
-  suggestedQuestions: string[];
-}
-
 export type CampCategory = "DIABETES_CARDIAC" | "DENTAL_EYE" | "VACCINATION" | "KIDS_NUTRITION" | "SENIOR_SCREENING" | "GENERAL_HEALTH";
 
 export interface HealthCampDto {
