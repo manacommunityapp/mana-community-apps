@@ -1,4 +1,6 @@
 /** Builds an app's Expo config from the shared base (packages/shared/app.json) and apps.json. */
+const fs = require('node:fs');
+const path = require('node:path');
 const { URL } = require('node:url');
 const base = require('../packages/shared/app.json').expo;
 const apps = require('../packages/shared/platform/apps.json');
@@ -25,12 +27,38 @@ function allowsLocalCleartext() {
   } catch { return false; }
 }
 
+/**
+ * Firebase config for Android push. One file holds every app's package. On EAS it comes from the
+ * GOOGLE_SERVICES_JSON file variable; locally from packages/shared/google-services.json (git-ignored).
+ */
+function googleServicesFile() {
+  if (process.env.GOOGLE_SERVICES_JSON) return process.env.GOOGLE_SERVICES_JSON;
+  const local = path.join(__dirname, '../packages/shared/google-services.json');
+  return fs.existsSync(local) ? SHARED + 'google-services.json' : undefined;
+}
+
+/** Push needs both an Expo project and Firebase. A store build without them fails here, not on phones. */
+function checkPush(id, app, firebase) {
+  const profile = process.env.EAS_BUILD_PROFILE;
+  if (!profile || profile === 'development') return;
+  const missing = [
+    !app.easProjectId && 'no easProjectId in apps.json',
+    !firebase && 'no Firebase file (set the EAS file variable GOOGLE_SERVICES_JSON)',
+  ].filter(Boolean);
+  if (!missing.length) return;
+  const message = `${app.name} (${id}) has ${missing.join(' and ')}, so push notifications will not work.`;
+  if (profile === 'production') throw new Error(message);
+  console.warn(`[app-config] ${message}`);
+}
+
 module.exports = function createAppConfig(id) {
   const app = apps[id];
   if (!app) throw new Error(`Unknown app "${id}" in apps.json`);
   const tracks = Boolean(app.backgroundLocation);
   const uses = (pkg) => Boolean(require(`../apps/${id}/package.json`).dependencies[pkg]);
   const linked = id === 'community'; // only Community is verified for app.manacommunity.com
+  const firebase = googleServicesFile();
+  checkPush(id, app, firebase);
 
   const plugins = base.plugins.filter((p) => p[0] !== 'expo-location' || uses('expo-location')).map((plugin) => {
     const [name, options] = Array.isArray(plugin) ? plugin : [plugin];
@@ -82,6 +110,7 @@ module.exports = function createAppConfig(id) {
       adaptiveIcon: { ...base.android.adaptiveIcon, foregroundImage: asset(base.android.adaptiveIcon.foregroundImage) },
       package: app.identifier,
       allowBackup: base.android.allowBackup,
+      ...(firebase ? { googleServicesFile: firebase } : {}),
       permissions: [...BASE_PERMISSIONS, ...(uses('expo-location') ? LOCATION : []), ...(tracks ? BACKGROUND_LOCATION : [])],
       ...(linked ? { intentFilters: base.android.intentFilters } : {}),
     },
