@@ -1,4 +1,5 @@
 import apiClient from './apiClient';
+import { withServerMessage } from './homeServicesService';
 import type {
   HealthProfileDto,
   EmergencyContactDto,
@@ -106,7 +107,7 @@ export const healthGuardService = {
     pickupAddress: string; destinationAddress: string;
     patientName: string; patientPhone: string; emergencyDescription: string; incidentId?: number;
   }): Promise<any> {
-    const res = await apiClient.post(`${BASE}/ambulance`, req);
+    const res = await withServerMessage(apiClient.post(`${BASE}/ambulance`, req));
     return res.data;
   },
 

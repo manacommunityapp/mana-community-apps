@@ -296,7 +296,7 @@ export default function EmergencyHealthScreen() {
               <Ionicons name="call" size={22} color="#2563EB" />
             </View>
             <Text style={styles.quickLabel}>Request Callback</Text>
-            <Text style={styles.quickSub}>24/7 Health Desk</Text>
+            <Text style={styles.quickSub}>From society staff</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -378,9 +378,13 @@ export default function EmergencyHealthScreen() {
             {callbackSubmitted ? (
               <View style={styles.callbackSuccess}>
                 <Ionicons name="checkmark-circle" size={48} color="#0D9488" />
-                <Text style={styles.callbackSuccessTitle}>Callback Requested!</Text>
-                <Text style={styles.callbackSuccessDesc}>Our 24/7 health desk will call you within 5–10 minutes.</Text>
-                <Text style={styles.callbackAgent}>Agent: Community Health Desk</Text>
+                <Text style={styles.callbackSuccessTitle}>Request sent</Text>
+                <Text style={styles.callbackSuccessDesc}>
+                  Your request went to your society's security and admins, with your number. If this is urgent, don't wait for the call: phone 108.
+                </Text>
+                <TouchableOpacity onPress={() => Linking.openURL("tel:108")}>
+                  <Text style={styles.callbackAgent}>Call 108 — Ambulance</Text>
+                </TouchableOpacity>
                 <TouchableOpacity style={styles.callbackDoneBtn} onPress={() => { setShowCallbackModal(false); setCallbackSubmitted(false); }}>
                   <Text style={styles.callbackDoneBtnText}>Done</Text>
                 </TouchableOpacity>

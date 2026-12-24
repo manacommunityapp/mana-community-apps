@@ -6,6 +6,7 @@ import { profileService } from '@/services/profileService';
 import { tokenStore } from '@/services/apiClient';
 import Constants from 'expo-constants';
 import { secureLog } from '@/security';
+import { currentAppOwns } from '@/platform/currentApp';
 
 let Notifications: typeof import('expo-notifications') | null = null;
 
@@ -186,6 +187,8 @@ export function resolveRoute(data: Record<string, unknown>): string | null {
       return '/parking';
 
     // Safety & Emergency
+    case 'SOS':
+      return ['/guard/tabs/sos', '/safety'].find((path) => currentAppOwns(path)) ?? null;
     case 'SOS_ALERT':
     case 'INCIDENT_REPORT':
       return '/healthguard';

@@ -4,12 +4,12 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { RADIUS, SHADOWS, FONTS } from "@/constants/config";
 import { healthGuardService } from "@/services/healthGuardService";
-import { AmbulanceVehicleType, AmbulanceBookingDto } from "@/types/health";
+import type { AmbulanceVehicleType } from "@/types/health";
 
-const VEHICLES: { type: AmbulanceVehicleType; title: string; desc: string; icon: string; color: string; bg: string; eta: string }[] = [
-  { type: "BASIC", title: "Basic Ambulance", desc: "First aid, oxygen, stretcher. For stable patients.", icon: "car-outline", color: "#0D9488", bg: "#CCFBF1", eta: "8–12 min" },
-  { type: "ADVANCED", title: "Advanced Life Support", desc: "Cardiac monitor, IV access, paramedic on board.", icon: "medkit", color: "#2563EB", bg: "#DBEAFE", eta: "10–15 min" },
-  { type: "ICU", title: "ICU Mobile Unit", desc: "Full ICU setup for critical/ventilated patients.", icon: "pulse", color: "#DC2626", bg: "#FEE2E2", eta: "12–18 min" },
+const VEHICLES: { type: AmbulanceVehicleType; title: string; desc: string; icon: string; color: string; bg: string }[] = [
+  { type: "BASIC", title: "Basic Ambulance", desc: "First aid, oxygen, stretcher. For stable patients.", icon: "car-outline", color: "#0D9488", bg: "#CCFBF1" },
+  { type: "ADVANCED", title: "Advanced Life Support", desc: "Cardiac monitor, IV access, paramedic on board.", icon: "medkit", color: "#2563EB", bg: "#DBEAFE" },
+  { type: "ICU", title: "ICU Mobile Unit", desc: "Full ICU setup for critical/ventilated patients.", icon: "pulse", color: "#DC2626", bg: "#FEE2E2" },
 ];
 
 const EMERGENCY_SIGNS = [
@@ -29,7 +29,7 @@ export default function AmbulanceBookingScreen() {
   const [destinationAddress, setDestinationAddress] = useState("");
   const [emergencyNote, setEmergencyNote] = useState("");
   const [contactPhone, setContactPhone] = useState("");
-  const [booking, setBooking] = useState<AmbulanceBookingDto | null>(null);
+  const [requested, setRequested] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleBook = async () => {
@@ -44,86 +44,40 @@ export default function AmbulanceBookingScreen() {
         destinationAddress: destinationAddress.trim() || "Nearest Hospital",
         patientName: patientName.trim(),
         patientPhone: contactPhone.trim(),
-        emergencyDescription: emergencyNote.trim() || `${selectedVehicle} Ambulance requested`,
+        emergencyDescription: [`${VEHICLES.find(v => v.type === selectedVehicle)?.title} needed.`, emergencyNote.trim()].filter(Boolean).join(" "),
       });
       if (!res?.id) {
-        throw new Error("Dispatch server did not return a booking confirmation.");
+        throw new Error("Your request was not confirmed, so nobody may have been alerted. Call 108 now.");
       }
-      setBooking({
-        id: String(res.id),
-        bookingUuid: String(res.bookingUuid || res.id),
-        vehicleType: selectedVehicle,
-        status: res.status || "REQUESTED",
-        pickupAddress: res.pickupAddress || pickupAddress.trim(),
-        destinationAddress: res.destinationAddress || destinationAddress.trim(),
-        driverName: res.driverName || "Assigning dispatch driver",
-        driverPhone: res.driverPhone || "108",
-        vehicleNumber: res.vehicleNumber || "Pending allocation",
-        estimatedMinutes: res.estimatedMinutes ?? 12,
-        requestedAt: res.requestedAt || new Date().toISOString(),
-        dispatchedAt: res.dispatchedAt,
-      });
+      setRequested(true);
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "Could not dispatch ambulance. Call 112 immediately.");
+      Alert.alert("Nobody was alerted", err?.message || "We could not send your request. Call 108 for an ambulance now.", [
+        { text: "Call 108", onPress: () => Linking.openURL("tel:108") },
+        { text: "Close", style: "cancel" },
+      ]);
     } finally {
       setLoading(false);
     }
   };
 
-  if (booking) {
+  if (requested) {
     return (
       <View style={styles.container}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.dispatchCard}>
-            <Ionicons name="checkmark-circle" size={52} color="#FFFFFF" />
-            <Text style={styles.dispatchTitle}>Ambulance Dispatched!</Text>
-            <Text style={styles.dispatchSub}>ETA: ~{booking.estimatedMinutes} minutes</Text>
-          </View>
-
-          <View style={styles.infoCard}>
-            <Text style={styles.infoSectionTitle}>Driver Details</Text>
-            <View style={styles.infoRow}>
-              <Ionicons name="person" size={16} color="#0D9488" />
-              <Text style={styles.infoText}>{booking.driverName}</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Ionicons name="call" size={16} color="#0D9488" />
-              <Text style={styles.infoText}>{booking.driverPhone}</Text>
-              <TouchableOpacity
-                style={styles.callChip}
-                onPress={() => Linking.openURL(`tel:${booking.driverPhone}`)}
-              >
-                <Text style={styles.callChipText}>Call Now</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.infoRow}>
-              <Ionicons name="car" size={16} color="#0D9488" />
-              <Text style={styles.infoText}>{booking.vehicleNumber}</Text>
-            </View>
-          </View>
-
-          <View style={styles.statusTrack}>
-            {(["REQUESTED", "DISPATCHED", "EN_ROUTE", "ARRIVED"] as const).map((s, i) => {
-              const statusOrder = ["REQUESTED", "DISPATCHED", "EN_ROUTE", "ARRIVED", "COMPLETED"];
-              const done = statusOrder.indexOf(booking.status) >= i;
-              return (
-                <View key={s} style={styles.statusStep}>
-                  <View style={[styles.statusDot, done && styles.statusDotDone]} />
-                  <Text style={[styles.statusLabel, done && styles.statusLabelDone]}>
-                    {s.replace("_", " ")}
-                  </Text>
-                  {i < 3 && <View style={[styles.statusLine, done && styles.statusLineDone]} />}
-                </View>
-              );
-            })}
+            <Ionicons name="alert-circle" size={52} color="#FFFFFF" />
+            <Text style={styles.dispatchTitle}>Now call 108</Text>
+            <Text style={styles.dispatchSub}>
+              No ambulance has been called yet. Your request went to your society's security and admins so they can help you.
+            </Text>
           </View>
 
           <TouchableOpacity
             style={styles.callEmergencyBtn}
-            onPress={() => Linking.openURL("tel:112")}
+            onPress={() => Linking.openURL("tel:108")}
           >
             <Ionicons name="call" size={18} color="#FFFFFF" />
-            <Text style={styles.callEmergencyText}>Call 112 — National Emergency</Text>
+            <Text style={styles.callEmergencyText}>Call 108 — Ambulance</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
@@ -173,7 +127,6 @@ export default function AmbulanceBookingScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.vehicleTitle}>{v.title}</Text>
               <Text style={styles.vehicleDesc}>{v.desc}</Text>
-              <Text style={[styles.vehicleEta, { color: v.color }]}>ETA: {v.eta}</Text>
             </View>
             {selectedVehicle === v.type && (
               <Ionicons name="checkmark-circle" size={22} color="#0D9488" />
@@ -216,7 +169,7 @@ export default function AmbulanceBookingScreen() {
           activeOpacity={0.85}
         >
           <Ionicons name="car" size={18} color="#FFFFFF" />
-          <Text style={styles.dispatchBtnText}>{loading ? "Dispatching…" : "Dispatch Ambulance Now"}</Text>
+          <Text style={styles.dispatchBtnText}>{loading ? "Sending…" : "Alert Security & Admins"}</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>
@@ -240,7 +193,6 @@ const styles = StyleSheet.create({
   vehicleIcon: { width: 52, height: 52, borderRadius: 16, justifyContent: "center", alignItems: "center" },
   vehicleTitle: { fontSize: 14, fontWeight: "bold", color: "#0F172A", fontFamily: FONTS.bold },
   vehicleDesc: { fontSize: 12, color: "#475569", marginTop: 2, fontFamily: FONTS.regular },
-  vehicleEta: { fontSize: 11, fontWeight: "700", marginTop: 3, fontFamily: FONTS.semiBold },
   inputGroup: { gap: 4 },
   inputLabel: { fontSize: 13, fontWeight: "600", color: "#374151", fontFamily: FONTS.semiBold },
   input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: RADIUS.sm, padding: 12, fontSize: 13, color: "#0F172A", fontFamily: FONTS.regular },
@@ -251,21 +203,7 @@ const styles = StyleSheet.create({
   // dispatch success
   dispatchCard: { backgroundColor: "#DC2626", borderRadius: RADIUS.xl, padding: 28, alignItems: "center", gap: 8, ...SHADOWS.md },
   dispatchTitle: { color: "#FFFFFF", fontSize: 20, fontWeight: "bold", fontFamily: FONTS.displayBold },
-  dispatchSub: { color: "#FEE2E2", fontSize: 14, fontFamily: FONTS.medium },
-  infoCard: { backgroundColor: "#FFFFFF", borderRadius: RADIUS.squircle, padding: 16, gap: 10, ...SHADOWS.card },
-  infoSectionTitle: { fontSize: 14, fontWeight: "bold", color: "#0F172A", marginBottom: 4, fontFamily: FONTS.bold },
-  infoRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  infoText: { fontSize: 13, color: "#334155", flex: 1, fontFamily: FONTS.medium },
-  callChip: { backgroundColor: "#0D9488", paddingHorizontal: 12, paddingVertical: 5, borderRadius: RADIUS.full },
-  callChipText: { color: "#FFFFFF", fontWeight: "bold", fontSize: 11, fontFamily: FONTS.bold },
-  statusTrack: { flexDirection: "row", backgroundColor: "#FFFFFF", borderRadius: RADIUS.squircle, padding: 16, gap: 0, ...SHADOWS.card },
-  statusStep: { flex: 1, alignItems: "center", position: "relative" },
-  statusDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: "#E2E8F0", marginBottom: 4 },
-  statusDotDone: { backgroundColor: "#0D9488" },
-  statusLabel: { fontSize: 9, color: "#94A3B8", textAlign: "center", fontFamily: FONTS.regular },
-  statusLabelDone: { color: "#0D9488", fontWeight: "700" },
-  statusLine: { position: "absolute", top: 7, right: -30, width: 30, height: 2, backgroundColor: "#E2E8F0" },
-  statusLineDone: { backgroundColor: "#0D9488" },
+  dispatchSub: { color: "#FFFFFF", fontSize: 14, textAlign: "center", fontFamily: FONTS.medium },
   callEmergencyBtn: { backgroundColor: "#DC2626", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, padding: 14, borderRadius: RADIUS.squircle, ...SHADOWS.md },
   callEmergencyText: { color: "#FFFFFF", fontWeight: "bold", fontSize: 14, fontFamily: FONTS.bold },
   backBtn: { padding: 14, alignItems: "center" },

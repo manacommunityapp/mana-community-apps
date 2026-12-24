@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput,
   ScrollView, Modal, Vibration, ActivityIndicator, Animated,
-  KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Platform, Alert, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -186,6 +186,10 @@ function ActiveSosScreen({ incident, panicType, location, notes, resolving, send
   );
 }
 
+/** Where to go: the flat first, then whatever place the resident typed. */
+const alertPlace = (a: SosIncidentResponse) =>
+  [a.buildingBlock, a.flatNumber, a.locationDetails].filter(Boolean).join(', ') || 'Unknown';
+
 // ─────────────── Main Screen ───────────────
 
 export default function GuardSosScreen() {
@@ -198,6 +202,7 @@ export default function GuardSosScreen() {
   const [incident, setIncident] = useState<SosIncidentResponse | null>(null);
   const [activeAlerts, setActiveAlerts] = useState<SosIncidentResponse[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
+  const [alertsFailed, setAlertsFailed] = useState(false);
   const [triggering, setTriggering] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [confirmResolveVisible, setConfirmResolveVisible] = useState(false);
@@ -206,8 +211,12 @@ export default function GuardSosScreen() {
 
   const loadAlerts = useCallback(async () => {
     setLoadingAlerts(true);
-    const [alertsRes] = await Promise.allSettled([safetyService.getActiveAlerts()]);
-    if (alertsRes.status === 'fulfilled') setActiveAlerts(alertsRes.value);
+    try {
+      setActiveAlerts(await safetyService.loadActiveAlerts());
+      setAlertsFailed(false);
+    } catch {
+      setAlertsFailed(true);
+    }
     setLoadingAlerts(false);
   }, []);
 
@@ -265,6 +274,23 @@ export default function GuardSosScreen() {
     setPhase('idle');
     setCountdown(COUNTDOWN_SECS);
     Vibration.cancel();
+  };
+
+  const closeAlert = (alert: SosIncidentResponse) => {
+    Alert.alert(t('guardSos.closeAlert'), t('guardSos.closeAlertConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('guardSos.closeAlert'),
+        onPress: async () => {
+          try {
+            await safetyService.resolveAlert(alert.id, 'Closed by guard');
+          } catch {
+            Alert.alert(t('guardSos.closeAlertFailed'));
+          }
+          loadAlerts();
+        },
+      },
+    ]);
   };
 
   const handleResolve = () => {
@@ -349,6 +375,13 @@ export default function GuardSosScreen() {
             </View>
           )}
 
+          {alertsFailed && (
+            <TouchableOpacity style={s.alertsBanner} onPress={loadAlerts} accessibilityRole="alert">
+              <Text style={s.alertsBannerTitle}>{t('common.loadFailed')}</Text>
+              <Text style={s.alertNotes}>{t('common.retry')}</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Active alerts banner */}
           {activeAlerts.length > 0 && (
             <View style={s.alertsBanner}>
@@ -356,20 +389,30 @@ export default function GuardSosScreen() {
                 <Ionicons name="alert-circle" size={14} color="#EF4444" />
                 <Text style={s.alertsBannerTitle}>Active Alerts ({activeAlerts.length})</Text>
               </View>
-              {activeAlerts.slice(0, 3).map(a => (
-                <View key={a.id} style={s.alertRow}>
-                  <View style={s.alertDot} />
-                  <Text style={s.alertRowText} numberOfLines={1}>
-                    {a.emergencyType?.replace(/_/g, ' ') ?? 'SOS'} · {a.locationDetails ?? 'Unknown'}
-                  </Text>
-                  <Text style={s.alertTimeText}>
-                    {new Date(a.triggeredAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
-                  </Text>
+              {activeAlerts.map(a => (
+                <View key={a.id} style={s.alertItem}>
+                  <View style={s.alertRow}>
+                    <View style={s.alertDot} />
+                    <Text style={s.alertRowText}>
+                      {[a.emergencyType?.replace(/_/g, ' ') ?? 'SOS', a.residentName, alertPlace(a)].filter(Boolean).join(' · ')}
+                    </Text>
+                    <Text style={s.alertTimeText}>
+                      {new Date(a.triggeredAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                    </Text>
+                  </View>
+                  {!!a.notes && <Text style={s.alertNotes} selectable dataDetectorType="phoneNumber">{a.notes}</Text>}
+                  <View style={s.alertActions}>
+                    {!!a.residentPhone && (
+                      <TouchableOpacity style={s.alertBtn} onPress={() => Linking.openURL(`tel:${a.residentPhone}`)}>
+                        <Text style={s.alertBtnText}>{t('guardSos.callResident')}</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity style={s.alertBtn} onPress={() => closeAlert(a)}>
+                      <Text style={s.alertBtnText}>{t('guardSos.closeAlert')}</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ))}
-              {activeAlerts.length > 3 && (
-                <Text style={s.alertMoreText}>+{activeAlerts.length - 3} more active alerts</Text>
-              )}
             </View>
           )}
 
@@ -556,7 +599,11 @@ const s = StyleSheet.create({
   alertDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#EF4444' },
   alertRowText: { flex: 1, fontSize: 12, color: DARK_SUB },
   alertTimeText: { fontSize: 11, color: DARK_MUTED },
-  alertMoreText: { fontSize: 11, color: DARK_MUTED, marginTop: 2 },
+  alertItem: { gap: 6, paddingVertical: 4 },
+  alertNotes: { fontSize: 13, color: DARK_SUB, lineHeight: 18, marginLeft: 14 },
+  alertActions: { flexDirection: 'row', gap: 8, marginLeft: 14 },
+  alertBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 8, borderWidth: 1, borderColor: '#EF4444' },
+  alertBtnText: { fontSize: 13, fontWeight: '700', color: '#EF4444' },
 
   sectionLabel: {
     fontSize: 10, fontWeight: '800', color: DARK_MUTED,
