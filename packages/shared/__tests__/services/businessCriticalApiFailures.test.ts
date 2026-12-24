@@ -44,7 +44,8 @@ describe('business-critical API failures never become fake success or empty data
     const postSpy = jest.spyOn(api, 'post').mockRejectedValueOnce(backendError);
     const putSpy = jest.spyOn(api, 'put');
 
-    await expect(authService.joinCommunity({ inviteCode: 'JOIN7', flatNo: 'A-2' })).rejects.toBe(backendError);
+    // The failure reaches the screen (as a readable message); nothing is saved in its place.
+    await expect(authService.joinCommunity({ inviteCode: 'JOIN7', flatNo: 'A-2' })).rejects.toThrow('Your request was not sent.');
     expect(postSpy).toHaveBeenCalledWith('/communities/join', expect.objectContaining({ inviteCode: 'JOIN7' }));
     expect(putSpy).not.toHaveBeenCalled();
   });
