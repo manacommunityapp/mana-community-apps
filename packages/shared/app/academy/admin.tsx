@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
+import { currentAppOwns } from '@/platform/currentApp';
 import { academyService } from '@/services/academyService';
 
 type TabType = 'APPROVALS' | 'FACULTY' | 'FINANCIALS';
@@ -117,13 +118,15 @@ export default function AcademyAdminScreen() {
               <Text style={styles.headerRoleBadge}>🛡️ ACADEMY COMMITTEE</Text>
               <Text style={styles.headerTitle}>Learning & Skills Governance</Text>
             </View>
-            <TouchableOpacity
-              style={styles.catalogBtn}
-              onPress={() => router.push('/academy')}
-            >
-              <Ionicons name="book-outline" size={14} color="#FDE68A" />
-              <Text style={styles.catalogBtnText}>Catalog</Text>
-            </TouchableOpacity>
+            {currentAppOwns('/academy') && (
+              <TouchableOpacity
+                style={styles.catalogBtn}
+                onPress={() => router.push('/academy')}
+              >
+                <Ionicons name="book-outline" size={14} color="#FDE68A" />
+                <Text style={styles.catalogBtnText}>Catalog</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* 4-Stat KPI Grid */}
