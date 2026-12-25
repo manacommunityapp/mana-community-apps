@@ -61,7 +61,8 @@ export default function SocialGroupsScreen() {
 
   const { data: allGroups = [], isLoading: loadingAll } = useQuery({
     queryKey: ['social-groups-all', communityId],
-    queryFn: () => socialGroupService.getCommunityGroups(communityId ?? 1),
+    queryFn: () => socialGroupService.getCommunityGroups(communityId as number),
+    enabled: typeof communityId === 'number' && communityId > 0,
   });
 
   const { data: myGroups = [], isLoading: loadingMy } = useQuery({
@@ -78,8 +79,12 @@ export default function SocialGroupsScreen() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateGroupRequest) =>
-      socialGroupService.createGroup(communityId ?? 0, data),
+    mutationFn: (data: CreateGroupRequest) => {
+      if (typeof communityId !== 'number' || communityId <= 0) {
+        return Promise.reject(new Error('Community context is required'));
+      }
+      return socialGroupService.createGroup(communityId, data);
+    },
     onSuccess: (newGroup) => {
       qc.invalidateQueries({ queryKey: ['social-groups-all'] });
       qc.invalidateQueries({ queryKey: ['social-groups-my'] });
@@ -140,7 +145,9 @@ export default function SocialGroupsScreen() {
           ListEmptyComponent={
             <View style={styles.empty}>
               <Text style={styles.emptyText}>
-                {tab === 'my' ? 'You haven\'t joined any groups yet.' : 'No groups in this community.'}
+                {typeof communityId !== 'number' || communityId <= 0
+                  ? 'Community context is required to view social circles.'
+                  : tab === 'my' ? 'You haven\'t joined any groups yet.' : 'No groups in this community.'}
               </Text>
             </View>
           }
@@ -203,10 +210,15 @@ export default function SocialGroupsScreen() {
               />
             </View>
 
+            {!(typeof communityId === 'number' && communityId > 0) && (
+              <Text style={{ color: '#dc2626', fontSize: 12, marginBottom: 8 }}>
+                Community context is required to create a group.
+              </Text>
+            )}
             <TouchableOpacity
-              style={[styles.createBtn, (!createForm.name.trim() || createMutation.isPending) && styles.createBtnDisabled]}
+              style={[styles.createBtn, (!createForm.name.trim() || createMutation.isPending || typeof communityId !== 'number' || communityId <= 0) && styles.createBtnDisabled]}
               onPress={() => createMutation.mutate(createForm)}
-              disabled={!createForm.name.trim() || createMutation.isPending}
+              disabled={!createForm.name.trim() || createMutation.isPending || typeof communityId !== 'number' || communityId <= 0}
             >
               {createMutation.isPending ? (
                 <ActivityIndicator color="#fff" />

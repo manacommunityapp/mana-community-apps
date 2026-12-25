@@ -1,5 +1,6 @@
 import { communityJoinService } from './communityJoinService';
 import axios from 'axios';
+import { chatDeviceId } from '@/utils/chatDevice';
 import api, { tokenStore } from './apiClient';
 import { currentAppId } from '@/platform/currentApp';
 import { profileService } from './profileService';
@@ -129,6 +130,8 @@ export const authService = {
         axios.delete(`${baseURL}/users/push-token`, {
           data: { token: pushToken, app: currentAppId }, headers, timeout: 5_000,
         }),
+        // Otherwise this phone keeps receiving the signed-out person's private messages.
+        axios.delete(`${baseURL}/comm/devices/${chatDeviceId(pushToken)}`, { headers, timeout: 5_000 }),
       );
     }
     if (refreshToken) {

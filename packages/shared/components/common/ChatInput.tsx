@@ -5,6 +5,8 @@ import {
   Image, ScrollView, Alert,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Location from 'expo-location';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SHADOWS, RADIUS, FONTS } from '@/constants/config';
 import type { PickedFile } from '@/services/chatService';
@@ -12,7 +14,10 @@ import type { PickedFile } from '@/services/chatService';
 interface ChatInputProps {
   onSend: (text: string) => Promise<void>;
   onSendAttachments?: (files: PickedFile[], text?: string) => Promise<void>;
+  onSendLocation?: (lat: number, lng: number, label?: string) => Promise<void>;
   onTyping?: (isTyping: boolean) => void;
+  replyPreview?: { senderName: string; content: string } | null;
+  onCancelReply?: () => void;
   isSending?: boolean;
   disabled?: boolean;
 }
@@ -20,7 +25,9 @@ interface ChatInputProps {
 const MAX_ATTACHMENTS = 5;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-export function ChatInput({ onSend, onSendAttachments, onTyping, isSending = false, disabled = false }: ChatInputProps) {
+export function ChatInput({
+  onSend, onSendAttachments, onSendLocation, onTyping, replyPreview, onCancelReply, isSending = false, disabled = false,
+}: ChatInputProps) {
   const [text, setText]           = useState('');
   const [inputHeight, setHeight]  = useState(44);
   const [pickedFiles, setPickedFiles] = useState<PickedFile[]>([]);
@@ -98,6 +105,35 @@ export function ChatInput({ onSend, onSendAttachments, onTyping, isSending = fal
     setPickedFiles((prev) => [...prev, ...newFiles].slice(0, MAX_ATTACHMENTS));
   }, [pickedFiles.length]);
 
+  const pickDocument = useCallback(async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+      if (res.canceled || !res.assets?.length) return;
+      const doc = res.assets[0];
+      setPickedFiles((prev) => [
+        ...prev,
+        { uri: doc.uri, name: doc.name || `doc_${Date.now()}`, type: doc.mimeType || 'application/pdf' },
+      ].slice(0, MAX_ATTACHMENTS));
+    } catch {
+      Alert.alert('Document Picker', 'Could not open document picker.');
+    }
+  }, []);
+
+  const shareCurrentLocation = useCallback(async () => {
+    if (!onSendLocation) return;
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Location', 'Permission denied to share location.');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({});
+      await onSendLocation(pos.coords.latitude, pos.coords.longitude, 'Current Location');
+    } catch {
+      Alert.alert('Location', 'Could not determine current location.');
+    }
+  }, [onSendLocation]);
+
   const removeFile = useCallback((index: number) => {
     setPickedFiles((prev) => prev.filter((_, i) => i !== index));
   }, []);
@@ -106,6 +142,17 @@ export function ChatInput({ onSend, onSendAttachments, onTyping, isSending = fal
 
   return (
     <View>
+      {replyPreview && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 6, backgroundColor: '#EEF2FF', borderTopWidth: 1, borderTopColor: COLORS.border }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>Replying to {replyPreview.senderName}</Text>
+            <Text style={{ fontSize: 12, color: COLORS.textMuted }} numberOfLines={1}>{replyPreview.content}</Text>
+          </View>
+          <TouchableOpacity onPress={onCancelReply} hitSlop={8}>
+            <Text style={{ fontSize: 14, color: COLORS.textMuted, paddingLeft: 8 }}>✕</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       {/* Attachment preview strip */}
       {pickedFiles.length > 0 && (
         <ScrollView
@@ -132,15 +179,23 @@ export function ChatInput({ onSend, onSendAttachments, onTyping, isSending = fal
       )}
 
       <View style={st.container}>
-        {/* Attachment button */}
+        {/* Attachment buttons */}
         <TouchableOpacity style={st.iconBtn} onPress={pickImages} disabled={disabled || isSending}>
-          <Text style={st.iconEmoji}>📎</Text>
+          <Text style={st.iconEmoji}>📷</Text>
           {pickedFiles.length > 0 && (
             <View style={st.attachBadge}>
               <Text style={st.attachBadgeText}>{pickedFiles.length}</Text>
             </View>
           )}
         </TouchableOpacity>
+        <TouchableOpacity style={st.iconBtn} onPress={pickDocument} disabled={disabled || isSending}>
+          <Text style={st.iconEmoji}>📎</Text>
+        </TouchableOpacity>
+        {onSendLocation && (
+          <TouchableOpacity style={st.iconBtn} onPress={shareCurrentLocation} disabled={disabled || isSending}>
+            <Text style={st.iconEmoji}>📍</Text>
+          </TouchableOpacity>
+        )}
 
         {/* Text input */}
         <TextInput
