@@ -1,13 +1,13 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl,
   Dimensions, ActivityIndicator,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { COLORS, SHADOWS, RADIUS, FONTS, THEMES, SPACING } from "@/constants/config";
-import { wellnessService } from "@/services/wellnessService";
+import { mealTimeLabel, wellnessService } from "@/services/wellnessService";
 import { DailyNutritionSummary, WeeklyTrend, MealLogDto, WellnessChallengeDto } from "@/types/wellness";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -36,27 +36,27 @@ export default function WellnessDashboard() {
   const [meals, setMeals] = useState<MealLogDto[]>([]);
   const [challenges, setChallenges] = useState<WellnessChallengeDto[]>([]);
 
+  const [failed, setFailed] = useState(false);
+
+  // Each part loads on its own, so one failure does not blank the whole page.
   const loadData = useCallback(async () => {
-    try {
-      const [s, t, m, c] = await Promise.all([
-        wellnessService.getDailySummary(),
-        wellnessService.getWeeklyTrend(),
-        wellnessService.getMeals(),
-        wellnessService.getChallenges(),
-      ]);
-      setSummary(s);
-      setTrend(t);
-      setMeals(m);
-      setChallenges(c);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+    const [s, t, m, c] = await Promise.allSettled([
+      wellnessService.getDailySummary(),
+      wellnessService.getWeeklyTrend(),
+      wellnessService.getMeals(),
+      wellnessService.getChallenges(),
+    ]);
+    if (s.status === "fulfilled") setSummary(s.value);
+    if (t.status === "fulfilled") setTrend(t.value);
+    if (m.status === "fulfilled") setMeals(m.value);
+    if (c.status === "fulfilled") setChallenges(c.value);
+    setFailed([s, t, m, c].some((r) => r.status === "rejected"));
+    setLoading(false);
+    setRefreshing(false);
   }, []);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  // Runs again when the member comes back from logging a meal or water.
+  useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
 
   const onRefresh = () => { setRefreshing(true); loadData(); };
 
@@ -108,13 +108,20 @@ export default function WellnessDashboard() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEMES.wellness.primary} />}
       >
+        {failed && (
+          <TouchableOpacity style={styles.failed} onPress={onRefresh}>
+            <Ionicons name="cloud-offline-outline" size={18} color="#92400E" />
+            <Text style={styles.failedText}>Some of this could not be loaded. Tap to try again.</Text>
+          </TouchableOpacity>
+        )}
+
         {/* Quick Actions */}
         <View style={styles.quickActions}>
           <TouchableOpacity style={[styles.quickBtn, { backgroundColor: THEMES.wellness.bg }]} onPress={() => router.push("/wellness/log-meal")}>
             <View style={[styles.quickIcon, { backgroundColor: THEMES.wellness.accentLight }]}>
-              <Ionicons name="camera" size={22} color={THEMES.wellness.primary} />
+              <Ionicons name="add-circle" size={22} color={THEMES.wellness.primary} />
             </View>
-            <Text style={styles.quickLabel}>Scan Meal</Text>
+            <Text style={styles.quickLabel}>Log Meal</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.quickBtn, { backgroundColor: THEMES.wellness.orangeLight }]} onPress={() => router.push("/wellness/food-journal")}>
             <View style={[styles.quickIcon, { backgroundColor: "#FFEDD5" }]}>
@@ -231,7 +238,7 @@ export default function WellnessDashboard() {
                   </View>
                   <View style={styles.mealInfo}>
                     <Text style={styles.mealType}>{meal.mealType.charAt(0) + meal.mealType.slice(1).toLowerCase()}</Text>
-                    <Text style={styles.mealTime}>{formatTime(meal.mealTime)}</Text>
+                    <Text style={styles.mealTime}>{mealTimeLabel(meal.mealTime)}</Text>
                   </View>
                   <Text style={styles.mealCal}>{meal.totalCalories} kcal</Text>
                 </View>
@@ -312,8 +319,8 @@ export default function WellnessDashboard() {
           {[
             { title: "Dietitians", desc: "Book consultation", icon: "nutrition" as const, route: "/wellness/providers", color: THEMES.wellness.primary, bg: THEMES.wellness.accentLight },
             { title: "Challenges", desc: "Join community", icon: "trophy" as const, route: "/wellness/challenges", color: THEMES.wellness.purple, bg: THEMES.wellness.purpleLight },
-            { title: "Food Database", desc: "Search foods", icon: "search" as const, route: "/wellness/food-journal", color: THEMES.wellness.orange, bg: THEMES.wellness.orangeLight },
-            { title: "AI Coach", desc: "Personal guidance", icon: "sparkles" as const, route: "/wellness/profile", color: THEMES.wellness.blue, bg: THEMES.wellness.blueLight },
+            { title: "Food List", desc: "Look up calories", icon: "search" as const, route: "/wellness/log-meal", color: THEMES.wellness.orange, bg: THEMES.wellness.orangeLight },
+            { title: "My Goals", desc: "Profile & targets", icon: "flag" as const, route: "/wellness/profile", color: THEMES.wellness.blue, bg: THEMES.wellness.blueLight },
             { title: "Health Hub", desc: "Doctors & records", icon: "medkit" as const, route: "/health", color: "#0D9488", bg: "#CCFBF1" },
             { title: "Sports", desc: "Activities & events", icon: "football" as const, route: "/sports", color: THEMES.wellness.rose, bg: THEMES.wellness.roseLight },
           ].map((item, idx) => (
@@ -396,12 +403,9 @@ function getChallengeColor(type: string) {
   }
 }
 
-function formatTime(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-}
-
 const styles = StyleSheet.create({
+  failed: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#FFFBEB", borderRadius: RADIUS.md, padding: 12 },
+  failedText: { flex: 1, fontSize: 13, fontFamily: FONTS.medium, color: "#92400E" },
   container: { flex: 1, backgroundColor: "#F8FAFC" },
   loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" },
   header: { paddingHorizontal: 16, paddingTop: 52, paddingBottom: 20, borderBottomLeftRadius: RADIUS.xl, borderBottomRightRadius: RADIUS.xl, ...SHADOWS.md },
