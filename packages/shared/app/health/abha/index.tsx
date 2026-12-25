@@ -1,29 +1,22 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { Header } from '@/components/common/Header';
-import { COLORS } from '@/constants/config';
+import React from "react";
+import { useRouter } from "expo-router";
+import { ComingSoon } from "@/components/health/ComingSoon";
 
-/** Linking ABHA needs the government ABDM connection, which is not in place; the app must not show made-up health IDs or records. */
-export default function AbhaNotAvailable() {
+/** Linking ABHA needs the government ABDM connection. Until then this must not ask for an Aadhaar number or OTP. */
+export default function AbhaScreen() {
   const router = useRouter();
   return (
-    <SafeAreaView style={s.container} edges={['top']}>
-      <Header title="ABHA Health ID" leftIcon="arrow-back" onLeftPress={() => router.back()} />
-      <View style={s.body}>
-        <Ionicons name="card-outline" size={44} color={COLORS.textSecondary} />
-        <Text style={s.title}>Not available yet</Text>
-        <Text style={s.text}>Linking your ABHA Health ID is not available in the app yet. You can still use your ABHA through the ABHA app or your hospital.</Text>
-      </View>
-    </SafeAreaView>
+    <ComingSoon
+      icon="card"
+      color="#2563EB"
+      title="ABHA Health ID"
+      text="You can't link your ABHA Health ID here yet. You can still use it through the government's ABHA app or your hospital."
+      planned={[
+        "Create or link your ABHA number",
+        "See records from hospitals you have visited",
+        "Choose which doctors can see your records",
+      ]}
+      actions={[{ label: "Open Health Vault", onPress: () => router.push("/health/records" as any) }]}
+    />
   );
 }
-
-const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  body: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
-  title: { fontSize: 18, fontWeight: '600', color: COLORS.text },
-  text: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 20 },
-});

@@ -166,12 +166,12 @@ describe('App-Wide Route, Button & Functionality Audit Spec', () => {
     );
   });
 
-  it('7. Confirms health benefits hospital locator and health records viewer work properly', () => {
+  it('7. Confirms health benefits show only the real allowance and the records viewer works', () => {
     const benFile = path.join(rootDir, 'app/health/benefits/index.tsx');
     const benContent = fs.readFileSync(benFile, 'utf-8');
     assert.ok(
-      benContent.includes('Linking.openURL'),
-      'Find hospital button must open network locator link'
+      benContent.includes('getBenefitWallet') && !/Policy Number|Sum Insured|TPA/.test(benContent),
+      'Benefits must show the allowance from the server and no invented insurance card'
     );
 
     const recFile = path.join(rootDir, 'app/health/records/index.tsx');

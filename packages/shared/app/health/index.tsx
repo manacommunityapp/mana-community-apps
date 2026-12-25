@@ -72,22 +72,6 @@ export default function HealthHubScreen() {
       </LinearGradient>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* AI Symptom Guidance Banner */}
-        <TouchableOpacity
-          style={styles.aiBanner}
-          onPress={() => router.push("/health/ai-assistant")}
-          activeOpacity={0.85}
-        >
-          <View style={styles.aiIconWrap}>
-            <Ionicons name="sparkles" size={24} color="#0D9488" />
-          </View>
-          <View style={styles.aiTextWrap}>
-            <Text style={styles.aiTitle}>Not sure which doctor to see?</Text>
-            <Text style={styles.aiDesc}>Tell Mana AI your symptoms for instant safe guidance & specialty navigation.</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#0D9488" />
-        </TouchableOpacity>
-
         {/* Health Buddy Banner */}
         <TouchableOpacity
           style={styles.aiBanner}
@@ -104,6 +88,22 @@ export default function HealthHubScreen() {
           <Ionicons name="chevron-forward" size={18} color="#10B981" />
         </TouchableOpacity>
 
+        {/* Symptom guide */}
+        <TouchableOpacity
+          style={styles.aiBanner}
+          onPress={() => router.push("/health/ai-assistant")}
+          activeOpacity={0.85}
+        >
+          <View style={styles.aiIconWrap}>
+            <Ionicons name="help-buoy" size={24} color="#0D9488" />
+          </View>
+          <View style={styles.aiTextWrap}>
+            <Text style={styles.aiTitle}>Not sure which doctor to see?</Text>
+            <Text style={styles.aiDesc}>Tell us what is bothering you and we&apos;ll suggest the kind of doctor to look for.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#0D9488" />
+        </TouchableOpacity>
+
         {/* Quick Hub Grid */}
         <Text style={styles.sectionTitle}>Healthcare Services</Text>
         <View style={styles.grid}>
@@ -113,23 +113,25 @@ export default function HealthHubScreen() {
             { title: "Clubhouse Camps", desc: "Screening Drives", icon: "fitness", route: "/health/camps", color: "#059669", bg: "#D1FAE5" },
             { title: "Family Health", desc: "Manage Dependents", icon: "people", route: "/health/family", color: "#6366F1", bg: "#EEF2FF" },
             { title: "Referrals & Caregivers", desc: "Follow-ups · Lab Orders", icon: "git-merge", route: "/healthcare", color: "#059669", bg: "#D1FAE5" },
-            { title: "Health Wallet", desc: "Allowance & Claims", icon: "card", route: "/health/benefits", color: "#2563EB", bg: "#DBEAFE" },
+            { title: "Health Allowance", desc: "From your society", icon: "card", route: "/health/benefits", color: "#2563EB", bg: "#DBEAFE" },
             { title: "For Doctors", desc: "Your appointments", icon: "business", route: "/health/provider", color: "#4F46E5", bg: "#EEF2FF" },
             { title: "Health Vault", desc: "Prescriptions & Reports", icon: "shield-checkmark", route: "/health/records", color: "#0D9488", bg: "#DCFCE7" },
             ...(hasLabPartners ? [{ title: "Lab Packages", desc: "Home Collection", icon: "flask", route: "/health/labs", color: "#D97706", bg: "#FEF3C7" }] : []),
             ...(hasHomecarePartners ? [{ title: "Home Care", desc: "Nurses & Physio", icon: "home", route: "/health/homecare", color: "#DB2777", bg: "#FCE7F3" }] : []),
-            { title: "Pharmacy", desc: "Medicine Delivery", icon: "medkit", route: "/health/pharmacy", color: "#7C3AED", bg: "#EDE9FE" },
-            { title: "Emergency SOS", desc: "Ambulance & 24x7", icon: "warning", route: "/health/emergency", color: "#DC2626", bg: "#FEE2E2" },
+            { title: "Medicines", desc: "Ask your society office", icon: "medkit", route: "/health/pharmacy", color: "#7C3AED", bg: "#EDE9FE" },
+            { title: "Emergency SOS", desc: "Ambulance & numbers", icon: "warning", route: "/health/emergency", color: "#DC2626", bg: "#FEE2E2" },
           { title: "Ambulance", desc: "Basic / ALS / ICU", icon: "car", route: "/health/ambulance", color: "#DC2626", bg: "#FEE2E2" },
-          { title: "IPD Admission", desc: "Hospital Stay Booking", icon: "bed", route: "/health/ipd", color: "#7C3AED", bg: "#EDE9FE" },
-          { title: "Surgery Care", desc: "Cost Est · Care Buddy", icon: "cut", route: "/health/surgery", color: "#DC2626", bg: "#FEE2E2" },
-          { title: "Dental Care", desc: "Dentist · Packages", icon: "sad", route: "/health/dental", color: "#2563EB", bg: "#DBEAFE" },
+          { title: "Hospital Admission", desc: "Ask for help", icon: "bed", route: "/health/ipd", color: "#7C3AED", bg: "#EDE9FE" },
+          { title: "Hospitals", desc: "Find and call", icon: "business", route: "/health/hospitals", color: "#0D9488", bg: "#CCFBF1" },
+          { title: "Dental Care", desc: "Find a dentist", icon: "sad", route: "/health/dental", color: "#2563EB", bg: "#DBEAFE" },
           { title: "Physiotherapy", desc: "Rehab · Sports · Home", icon: "fitness", route: "/health/doctors?category=PHYSIOTHERAPIST", color: "#0D9488", bg: "#CCFBF1" },
           { title: "Gym Trainers", desc: "Clubhouse Gym · PT", icon: "barbell", route: "/health/doctors?category=FITNESS_TRAINER", color: "#D97706", bg: "#FEF3C7" },
-          { title: "Cancer Care", desc: "Oncology · 2nd Opinion", icon: "ribbon", route: "/health/cancer", color: "#7C3AED", bg: "#EDE9FE" },
-          { title: "Mental Health", desc: "Therapy · Psychiatry", icon: "heart", route: "/health/mental-health", color: "#7C3AED", bg: "#EDE9FE" },
-          { title: "Hospitals", desc: "Cashless · Network Finder", icon: "business", route: "/health/hospitals", color: "#0D9488", bg: "#CCFBF1" },
-          { title: "Radiology", desc: "X-Ray · CT · MRI · USG", icon: "scan", route: "/health/radiology", color: "#0891B2", bg: "#ECFEFF" },
+          { title: "Cancer Care", desc: "Specialists & helplines", icon: "ribbon", route: "/health/cancer", color: "#7C3AED", bg: "#EDE9FE" },
+          { title: "Radiology", desc: "Prepare for a scan", icon: "scan", route: "/health/radiology", color: "#0891B2", bg: "#ECFEFF" },
+          { title: "Mental Health", desc: "Helplines & doctors", icon: "heart", route: "/health/mental-health", color: "#7C3AED", bg: "#EDE9FE" },
+          { title: "Surgery Care", desc: "Coming soon", icon: "cut", route: "/health/surgery", color: "#DC2626", bg: "#FEE2E2" },
+          { title: "ABHA Health ID", desc: "Coming soon", icon: "card", route: "/health/abha", color: "#059669", bg: "#D1FAE5" },
+          { title: "Mana Gold", desc: "Coming soon", icon: "star", route: "/health/gold", color: "#B45309", bg: "#FEF3C7" },
           ].map((item, idx) => (
             <TouchableOpacity
               key={idx}

@@ -6,13 +6,13 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { healthService } from "@/services/healthService";
+import { healthService, indianDate } from "@/services/healthService";
 import { FamilyMemberDto } from "@/types/health";
 
 const COLLECTION_DATES = [
-  { label: "Tomorrow", sub: "6 AM – 9 AM collection window", dateKey: "tomorrow" },
-  { label: "Day After", sub: "6 AM – 9 AM collection window", dateKey: "day-after" },
-  { label: "In 3 Days", sub: "9 AM – 12 PM collection window", dateKey: "3-days" },
+  { label: "Tomorrow", sub: "6 AM – 9 AM collection window", dateKey: "tomorrow", daysAhead: 1 },
+  { label: "Day After", sub: "6 AM – 9 AM collection window", dateKey: "day-after", daysAhead: 2 },
+  { label: "In 3 Days", sub: "9 AM – 12 PM collection window", dateKey: "3-days", daysAhead: 3 },
 ];
 
 const TIME_SLOTS = [
@@ -70,7 +70,8 @@ export default function LabBookingScreen() {
       const booking = await healthService.bookLabHomeCollection({
         packageId: String(pkgId),
         patientId: selectedPatientId,
-        collectionDate: selectedDateInfo?.label ?? selectedDate,
+        // The lab reads this later, so it needs the day itself, not "Tomorrow".
+        collectionDate: indianDate(selectedDateInfo?.daysAhead ?? 1),
         collectionSlot: selectedSlotInfo?.time ?? selectedSlot,
         address: address.trim(),
         specialInstructions: notes.trim() || undefined,
