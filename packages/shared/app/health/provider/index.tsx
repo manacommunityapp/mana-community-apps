@@ -1,18 +1,25 @@
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useState } from "react";
+import { ActivityIndicator, Alert, FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadFailed } from "@/components/common/LoadFailed";
+import { healthIntelligenceService } from "@/services/healthIntelligenceService";
 import { appointmentStatusLabel, consultationModeLabel, healthService } from "@/services/healthService";
-import type { HealthAppointmentDto } from "@/types/health";
+import type { HealthAppointmentDto, SharedPatientRecordsDto } from "@/types/health";
 
 const QUERY_KEY = ["doctor-appointments"];
 type NextStatus = "CONFIRMED" | "COMPLETED" | "NO_SHOW" | "CANCELLED";
 
-/** A doctor's own appointments. The server only returns and changes those of the login's linked doctor. */
+/** A doctor's own appointments and explicitly consented shared patient records. */
 export default function ProviderOperationsScreen() {
+  const [providerTab, setProviderTab] = useState<"appointments" | "shared">("appointments");
   const queryClient = useQueryClient();
   const { data: appointments = [], isLoading, isError, isRefetching, refetch } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: () => healthService.getDoctorAppointments(),
+  });
+  const { data: sharedRecords = [], isLoading: sharedLoading, refetch: refetchShared } = useQuery({
+    queryKey: ["provider-shared-records"],
+    queryFn: () => healthIntelligenceService.listSharedWithMe(),
   });
   const update = useMutation({
     mutationFn: ({ id, status }: { id: string; status: NextStatus }) => healthService.setAppointmentStatus(id, status),
@@ -71,18 +78,69 @@ export default function ProviderOperationsScreen() {
   if (isError) return <LoadFailed onRetry={() => void refetch()} message="Could not load your appointments." />;
 
   return (
-    <FlatList
-      style={styles.container}
-      contentContainerStyle={styles.list}
-      data={appointments}
-      keyExtractor={a => a.id}
-      renderItem={renderItem}
-      refreshing={isRefetching}
-      onRefresh={() => void refetch()}
-      ListEmptyComponent={
-        <Text style={styles.empty}>No appointments. If you are a doctor and expect some, ask your society admin to link your login.</Text>
-      }
-    />
+    <View style={styles.container}>
+      <View style={styles.tabRow}>
+        <TouchableOpacity
+          style={[styles.tabBtn, providerTab === "appointments" && styles.tabBtnActive]}
+          onPress={() => setProviderTab("appointments")}
+        >
+          <Text style={[styles.tabText, providerTab === "appointments" && styles.tabTextActive]}>
+            Appointments ({appointments.length})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tabBtn, providerTab === "shared" && styles.tabBtnActive]}
+          onPress={() => { setProviderTab("shared"); void refetchShared(); }}
+        >
+          <Text style={[styles.tabText, providerTab === "shared" && styles.tabTextActive]}>
+            Consented Records ({sharedRecords.length})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {providerTab === "appointments" ? (
+        <FlatList
+          style={styles.container}
+          contentContainerStyle={styles.list}
+          data={appointments}
+          keyExtractor={a => a.id}
+          renderItem={renderItem}
+          refreshing={isRefetching}
+          onRefresh={() => void refetch()}
+          ListEmptyComponent={
+            <Text style={styles.empty}>No appointments. If you are a doctor and expect some, ask your society admin to link your login.</Text>
+          }
+        />
+      ) : sharedLoading ? (
+        <ActivityIndicator style={styles.center} size="large" color="#0D9488" />
+      ) : (
+        <ScrollView style={styles.container} contentContainerStyle={styles.list}>
+          {sharedRecords.length === 0 ? (
+            <Text style={styles.empty}>No consented patient records. Records appear only when a resident grants explicit access to your account.</Text>
+          ) : (
+            sharedRecords.map((sr: SharedPatientRecordsDto) => (
+              <View key={sr.grantUuid} style={styles.card}>
+                <View style={styles.top}>
+                  <Text style={styles.name}>{sr.patientName}</Text>
+                  <Text style={styles.status}>{sr.grantedScopes.join(", ")}</Text>
+                </View>
+                <Text style={styles.meta}>Purpose: {sr.purpose}{sr.validUntil ? ` · Expires ${sr.validUntil.slice(0, 10)}` : ""}</Text>
+                {sr.biomarkers.length > 0 && (
+                  <Text style={styles.note}>
+                    Biomarkers: {sr.biomarkers.map((b) => `${b.biomarkerName}: ${b.numericValue} ${b.unit}`).join(" · ")}
+                  </Text>
+                )}
+                {sr.medicalRecords.length > 0 && (
+                  <Text style={styles.note}>
+                    Records: {sr.medicalRecords.map((r) => `${r.title} (${r.recordDate})`).join(", ")}
+                  </Text>
+                )}
+              </View>
+            ))
+          )}
+        </ScrollView>
+      )}
+    </View>
   );
 }
 
@@ -103,4 +161,9 @@ const styles = StyleSheet.create({
   mainText: { color: "#FFFFFF" },
   disabled: { opacity: 0.5 },
   empty: { textAlign: "center", color: "#6B7280", fontSize: 14, marginTop: 48, paddingHorizontal: 24 },
+  tabRow: { flexDirection: "row", gap: 8, padding: 12, paddingBottom: 4 },
+  tabBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: "#E5E7EB", backgroundColor: "#FFFFFF", alignItems: "center" },
+  tabBtnActive: { backgroundColor: "#0F766E", borderColor: "#0F766E" },
+  tabText: { fontSize: 13, fontWeight: "700", color: "#374151" },
+  tabTextActive: { color: "#FFFFFF" },
 });

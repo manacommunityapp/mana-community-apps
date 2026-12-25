@@ -13,6 +13,7 @@ import type {
   HealthOverviewDto,
   MedicationSupplementDto,
   ReportExtractionDto,
+  SharedPatientRecordsDto,
 } from "../types/health";
 
 export const healthIntelligenceService = {
@@ -39,6 +40,33 @@ export const healthIntelligenceService = {
   }): Promise<ReportExtractionDto> {
     const { data } = await withServerMessage(
       api.post<ReportExtractionDto>("/health/intelligence/reports/extract", input),
+    );
+    return data;
+  },
+
+  async uploadAndExtractReport(input: {
+    patientId: string;
+    uri: string;
+    name: string;
+    mimeType?: string;
+    labName?: string;
+    reportDate?: string;
+  }): Promise<ReportExtractionDto> {
+    const form = new FormData();
+    form.append("file", {
+      uri: input.uri,
+      name: input.name,
+      type: input.mimeType || "application/pdf",
+    } as any);
+    const { data } = await withServerMessage(
+      api.post<ReportExtractionDto>("/health/intelligence/reports/upload-extract", form, {
+        params: {
+          patientId: input.patientId,
+          ...(input.labName ? { labName: input.labName } : {}),
+          ...(input.reportDate ? { reportDate: input.reportDate } : {}),
+        },
+        headers: { "Content-Type": "multipart/form-data" },
+      }),
     );
     return data;
   },
@@ -181,6 +209,11 @@ export const healthIntelligenceService = {
       api.delete<HealthConsentGrantDto>(`/health/intelligence/consents/${encodeURIComponent(grantUuid)}`),
     );
     return data;
+  },
+
+  async listSharedWithMe(): Promise<SharedPatientRecordsDto[]> {
+    const { data } = await api.get<SharedPatientRecordsDto[]>("/health/intelligence/consents/shared-with-me");
+    return Array.isArray(data) ? data : [];
   },
 
   async listAiSessions(): Promise<HealthAiSessionDto[]> {

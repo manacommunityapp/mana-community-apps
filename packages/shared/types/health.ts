@@ -610,6 +610,17 @@ export interface HealthConsentGrantDto {
   revokedAt?: string | null;
 }
 
+export interface ServerMedicalRecordItemDto {
+  id: number;
+  patientId: string;
+  doctorId?: number | null;
+  recordType: RecordType;
+  title: string;
+  recordDate: string;
+  clinicalNotes?: string | null;
+  documentFileUrl?: string | null;
+}
+
 export interface HealthOverviewDto {
   patientId: string;
   patientName: string;
@@ -619,7 +630,7 @@ export interface HealthOverviewDto {
   biomarkersTrackedCount: number;
   activeMedicationsCount: number;
   activeConsentsCount: number;
-  latestRecord?: MedicalRecordDto | null;
+  latestRecord?: ServerMedicalRecordItemDto | null;
   recentMeasurements: BiomarkerObservationDto[];
   nextSteps: { id: string; title: string; description: string; actionType: string }[];
 }
@@ -647,9 +658,21 @@ export interface HealthExportBundleDto {
   exportedAt: string;
   patientId: string;
   patientName: string;
-  medicalRecords: MedicalRecordDto[];
+  medicalRecords: ServerMedicalRecordItemDto[];
   biomarkerObservations: BiomarkerObservationDto[];
   medicationsAndSupplements: MedicationSupplementDto[];
   consentGrants: HealthConsentGrantDto[];
   accessLogs: { id: number; accessorId: number; accessorType: string; recordType: string; recordId: string; accessPurpose?: string | null; accessedAt?: string | null }[];
+}
+
+export interface SharedPatientRecordsDto {
+  grantUuid: string;
+  patientId: string;
+  patientName: string;
+  grantedScopes: string[];
+  purpose: string;
+  validUntil?: string | null;
+  biomarkers: BiomarkerObservationDto[];
+  medications: MedicationSupplementDto[];
+  medicalRecords: ServerMedicalRecordItemDto[];
 }

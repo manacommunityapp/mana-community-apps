@@ -12,11 +12,13 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import * as DocumentPicker from "expo-document-picker";
 import { healthIntelligenceService } from "@/services/healthIntelligenceService";
 import { healthService } from "@/services/healthService";
 import type {
   BiomarkerObservationDto,
   BiomarkerTrendDto,
+  CompareReportsResponseDto,
   ExtractedMeasurementDto,
   FamilyMemberDto,
   HealthConsentGrantDto,
@@ -48,6 +50,9 @@ export default function HealthIntelligenceScreen() {
   const [rawText, setRawText] = useState("");
   const [extraction, setExtraction] = useState<ReportExtractionDto | null>(null);
   const [measurements, setMeasurements] = useState<ExtractedMeasurementDto[]>([]);
+  const [baselineDate, setBaselineDate] = useState("");
+  const [comparisonDate, setComparisonDate] = useState("");
+  const [comparison, setComparison] = useState<CompareReportsResponseDto | null>(null);
 
   // Medication form
   const [medType, setMedType] = useState<"MEDICATION" | "SUPPLEMENT">("SUPPLEMENT");
@@ -108,6 +113,45 @@ export default function HealthIntelligenceScreen() {
       setMeasurements(res.extractedMeasurements);
     } catch (err) {
       Alert.alert("Extraction failed", err instanceof Error ? err.message : "Could not parse report.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePickDocument = async () => {
+    if (!patientId) return;
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ["application/pdf", "text/csv", "text/plain", "image/*"],
+        copyToCacheDirectory: true,
+      });
+      if (picked.canceled || !picked.assets[0]) return;
+      const asset = picked.assets[0];
+      setBusy(true);
+      const res = await healthIntelligenceService.uploadAndExtractReport({
+        patientId,
+        uri: asset.uri,
+        name: asset.name || "lab-report.pdf",
+        mimeType: asset.mimeType || undefined,
+        labName: labName.trim() || undefined,
+      });
+      setExtraction(res);
+      setMeasurements(res.extractedMeasurements);
+    } catch (err) {
+      Alert.alert("File upload failed", err instanceof Error ? err.message : "Could not extract file.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCompareReports = async () => {
+    if (!patientId || !baselineDate || !comparisonDate) return;
+    setBusy(true);
+    try {
+      const res = await healthIntelligenceService.compareReports(patientId, baselineDate, comparisonDate);
+      setComparison(res);
+    } catch (err) {
+      Alert.alert("Comparison failed", err instanceof Error ? err.message : "Unable to compare selected dates.");
     } finally {
       setBusy(false);
     }
@@ -284,8 +328,61 @@ export default function HealthIntelligenceScreen() {
                 <View style={styles.card}>
                   <Text style={styles.cardTitle}>{selectedTrend.definition.name} ({selectedTrend.trendDirection})</Text>
                   <Text style={styles.bodyText}>{selectedTrend.trendExplanation}</Text>
+                  {selectedTrend.points.length >= 2 && (
+                    <View style={{ gap: 4 }}>
+                      {selectedTrend.points.slice(-5).map((pt) => {
+                        const maxVal = Math.max(...selectedTrend.points.map((x) => Math.abs(x.numericValue)), 1);
+                        const pct = Math.max(8, Math.round((Math.abs(pt.numericValue) / maxVal) * 100));
+                        return (
+                          <View key={pt.observationUuid} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                            <Text style={[styles.muted, { width: 78 }]}>{pt.observedDate}</Text>
+                            <View style={{ flex: 1, height: 8, backgroundColor: "#E2E8F0", borderRadius: 4 }}>
+                              <View style={{ width: `${pct}%`, height: 8, backgroundColor: "#0D9488", borderRadius: 4 }} />
+                            </View>
+                            <Text style={[styles.muted, { width: 72, textAlign: "right" }]}>{pt.numericValue} {pt.unit}</Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
                   {selectedTrend.definition.referenceRanges.map((r, i) => (
                     <Text key={i} style={styles.muted}>Ref ({r.rangeTier}): {r.lowValue ?? "–"}–{r.highValue ?? "–"} {r.unit} · {r.sourceName}</Text>
+                  ))}
+                </View>
+              )}
+              {observations.length > 0 && (
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>Compare Two Report Dates</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                    {Array.from(new Set(observations.map((o) => o.observedDate))).sort().reverse().map((d) => (
+                      <TouchableOpacity
+                        key={`b-${d}`}
+                        style={[styles.chip, baselineDate === d && styles.chipActive]}
+                        onPress={() => setBaselineDate(d)}
+                      >
+                        <Text style={[styles.chipText, baselineDate === d && styles.chipTextActive]}>Base: {d}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                    {Array.from(new Set(observations.map((o) => o.observedDate))).sort().reverse().map((d) => (
+                      <TouchableOpacity
+                        key={`c-${d}`}
+                        style={[styles.chip, comparisonDate === d && styles.chipActive]}
+                        onPress={() => setComparisonDate(d)}
+                      >
+                        <Text style={[styles.chipText, comparisonDate === d && styles.chipTextActive]}>New: {d}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                  <TouchableOpacity style={styles.primaryBtn} onPress={handleCompareReports} disabled={busy || !baselineDate || !comparisonDate}>
+                    <Text style={styles.primaryBtnText}>Compare Reports</Text>
+                  </TouchableOpacity>
+                  {comparison && comparison.rows.map((r) => (
+                    <View key={r.biomarkerCode} style={styles.row}>
+                      <Text style={styles.rowTitle}>{r.biomarkerName}</Text>
+                      <Text style={styles.muted}>{r.baselineValue ?? "—"} → {r.comparisonValue ?? "—"} {r.unit}</Text>
+                    </View>
                   ))}
                 </View>
               )}
@@ -312,6 +409,10 @@ export default function HealthIntelligenceScreen() {
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Extract & Verify Lab Report</Text>
               <TextInput style={styles.input} placeholder="Lab name (optional)" value={labName} onChangeText={setLabName} />
+              <TouchableOpacity style={[styles.pillBtn, { justifyContent: "center", paddingVertical: 10 }]} onPress={handlePickDocument} disabled={busy}>
+                <Ionicons name="document-attach-outline" size={16} color="#0F766E" />
+                <Text style={styles.pillBtnText}>Pick PDF / CSV / Report File</Text>
+              </TouchableOpacity>
               <TextInput
                 style={[styles.input, { minHeight: 90, textAlignVertical: "top" }]}
                 multiline

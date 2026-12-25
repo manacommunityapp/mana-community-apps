@@ -90,4 +90,15 @@ describe('healthIntelligenceService', () => {
     const msg = await healthIntelligenceService.askAiAssistant('s-1', 'Explain my Vitamin D');
     expect(msg.sources).toHaveLength(1);
   });
+
+  it('compares two reports and fetches consented shared records', async () => {
+    api.get.mockResolvedValueOnce({
+      data: { patientId: 'p-1', baselineDate: '2026-09-01', comparisonDate: '2026-12-20', rows: [{ biomarkerCode: 'VITAMIN_D', delta: 8 }], missingInBaseline: [], missingInComparison: [] },
+    });
+    const cmp = await healthIntelligenceService.compareReports('p-1', '2026-09-01', '2026-12-20');
+    expect(cmp.rows).toHaveLength(1);
+
+    api.get.mockResolvedValueOnce({ data: [] });
+    await expect(healthIntelligenceService.listSharedWithMe()).resolves.toEqual([]);
+  });
 });
