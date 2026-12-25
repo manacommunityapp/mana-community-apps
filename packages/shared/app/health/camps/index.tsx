@@ -6,14 +6,12 @@ import { healthService } from "@/services/healthService";
 import { LoadFailed } from "@/components/common/LoadFailed";
 import { HealthCampDto } from "@/types/health";
 
-type MainTab = "camps" | "programs" | "coaching";
 
 export default function HealthCampsScreen() {
   const [camps, setCamps] = useState<HealthCampDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [registeredIds, setRegisteredIds] = useState<string[]>([]);
-  const [tab, setTab] = useState<MainTab>("camps");
 
   const loadCamps = useCallback(async () => {
     setLoading(true);
@@ -35,14 +33,14 @@ export default function HealthCampsScreen() {
   const handleRegister = async (camp: HealthCampDto) => {
     Alert.alert(
       "Reserve Private Slot",
-      `Reserve for "${camp.title}" at ${camp.venue} (${camp.date})? Results go privately to your Health Vault.`,
+      `Reserve for "${camp.title}" at ${camp.venue} (${camp.date})?`,
       [
         { text: "Cancel", style: "cancel" },
         {
           text: "Confirm Slot",
           onPress: async () => {
             try {
-              await healthService.registerForCamp(camp.id, "fam-1", camp.startTime);
+              await healthService.registerForCamp(camp.id, "", camp.startTime);
               setRegisteredIds(prev => [...prev, camp.id]);
               Alert.alert("Reserved! ✓", "Slot booked. Arrive on time at the Clubhouse venue.");
             } catch (err: any) {
@@ -57,84 +55,56 @@ export default function HealthCampsScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={["#0F766E", "#0D9488"]} style={styles.header}>
-        <Text style={styles.headerTitle}>⛺ Health & Wellness Hub</Text>
-        <Text style={styles.headerSub}>Camps · Disease programs · Coaching sessions</Text>
+        <Text style={styles.headerTitle}>⛺ Health camps</Text>
+        <Text style={styles.headerSub}>Screening camps in your society</Text>
       </LinearGradient>
-
-      {/* Main tabs */}
-      <View style={styles.tabRow}>
-        {(["camps", "programs", "coaching"] as MainTab[]).map(t => (
-          <TouchableOpacity key={t} style={[styles.tab, tab === t && styles.tabActive]} onPress={() => setTab(t)}>
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === "camps" ? "Clubhouse Camps" : t === "programs" ? "Disease Programs" : "Health Coaching"}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
 
         {/* ── CAMPS TAB ── */}
-        {tab === "camps" && (
-          loading ? (
-            <ActivityIndicator size="large" color="#0D9488" style={{ marginTop: 32 }} />
-          ) : failed ? (
-            <LoadFailed onRetry={loadCamps} message="Could not load clubhouse health camps." />
-          ) : camps.length === 0 ? (
-            <View style={styles.programsBanner}>
-              <Ionicons name="calendar-outline" size={16} color="#0D9488" />
-              <Text style={styles.programsBannerText}>No upcoming health camps scheduled for your community yet.</Text>
-            </View>
-          ) : camps.map(camp => {
-            const isRegistered = registeredIds.includes(camp.id);
-            return (
-              <View key={camp.id} style={styles.campCard}>
-                <View style={styles.campTopRow}>
-                  <View style={styles.campBadge}>
-                    <Text style={styles.campBadgeText}>{camp.campCategory.replace("_", " ")}</Text>
-                  </View>
-                  <View style={[styles.priceTag, camp.isFree ? styles.freeTag : styles.paidTag]}>
-                    <Text style={[styles.priceTagText, camp.isFree ? styles.freeText : styles.paidText]}>
-                      {camp.isFree ? "FREE DRIVE" : `₹${camp.feePerResident}`}
-                    </Text>
-                  </View>
+        {loading ? (
+          <ActivityIndicator size="large" color="#0D9488" style={{ marginTop: 32 }} />
+        ) : failed ? (
+          <LoadFailed onRetry={loadCamps} message="Could not load clubhouse health camps." />
+        ) : camps.length === 0 ? (
+          <View style={styles.programsBanner}>
+            <Ionicons name="calendar-outline" size={16} color="#0D9488" />
+            <Text style={styles.programsBannerText}>No upcoming health camps scheduled for your community yet.</Text>
+          </View>
+        ) : camps.map(camp => {
+          const isRegistered = registeredIds.includes(camp.id);
+          return (
+            <View key={camp.id} style={styles.campCard}>
+              <View style={styles.campTopRow}>
+                <View style={styles.campBadge}>
+                  <Text style={styles.campBadgeText}>{camp.campCategory.replace("_", " ")}</Text>
                 </View>
-                <Text style={styles.campTitle}>{camp.title}</Text>
-                <Text style={styles.campPartner}>Partner: <Text style={styles.campPartnerBold}>{camp.partnerProviderName}</Text></Text>
-                <Text style={styles.campDesc}>{camp.description}</Text>
-                <View style={styles.campInfoBox}>
-                  <View style={styles.infoRow}><Ionicons name="location-outline" size={13} color="#0D9488" /><Text style={styles.infoText}>{camp.venue}</Text></View>
-                  <View style={styles.infoRow}><Ionicons name="calendar-outline" size={13} color="#0D9488" /><Text style={styles.infoText}>{camp.date} • {camp.startTime}–{camp.endTime}</Text></View>
-                  <View style={styles.infoRow}><Ionicons name="people-outline" size={13} color="#0D9488" /><Text style={styles.infoText}>{camp.availableSlots}/{camp.totalSlots} slots available</Text></View>
+                <View style={[styles.priceTag, camp.isFree ? styles.freeTag : styles.paidTag]}>
+                  <Text style={[styles.priceTagText, camp.isFree ? styles.freeText : styles.paidText]}>
+                    {camp.isFree ? "FREE DRIVE" : `₹${camp.feePerResident}`}
+                  </Text>
                 </View>
-                <View style={styles.servicesWrap}>
-                  {camp.servicesIncluded.map((s, idx) => (
-                    <View key={idx} style={styles.serviceChip}><Text style={styles.serviceText}>✓ {s}</Text></View>
-                  ))}
-                </View>
-                <TouchableOpacity disabled={isRegistered} style={[styles.campBtn, isRegistered ? styles.campBtnDone : styles.campBtnActive]} onPress={() => handleRegister(camp)}>
-                  <Text style={[styles.campBtnText, isRegistered && { color: "#64748B" }]}>{isRegistered ? "Slot Reserved ✓" : "Reserve Private Slot"}</Text>
-                </TouchableOpacity>
               </View>
-            );
-          })
-        )}
+              <Text style={styles.campTitle}>{camp.title}</Text>
+              <Text style={styles.campPartner}>Partner: <Text style={styles.campPartnerBold}>{camp.partnerProviderName}</Text></Text>
+              <Text style={styles.campDesc}>{camp.description}</Text>
+              <View style={styles.campInfoBox}>
+                <View style={styles.infoRow}><Ionicons name="location-outline" size={13} color="#0D9488" /><Text style={styles.infoText}>{camp.venue}</Text></View>
+                <View style={styles.infoRow}><Ionicons name="calendar-outline" size={13} color="#0D9488" /><Text style={styles.infoText}>{camp.date} • {camp.startTime}–{camp.endTime}</Text></View>
+                <View style={styles.infoRow}><Ionicons name="people-outline" size={13} color="#0D9488" /><Text style={styles.infoText}>{camp.availableSlots}/{camp.totalSlots} slots available</Text></View>
+              </View>
+              <View style={styles.servicesWrap}>
+                {camp.servicesIncluded.map((s, idx) => (
+                  <View key={idx} style={styles.serviceChip}><Text style={styles.serviceText}>✓ {s}</Text></View>
+                ))}
+              </View>
+              <TouchableOpacity disabled={isRegistered} style={[styles.campBtn, isRegistered ? styles.campBtnDone : styles.campBtnActive]} onPress={() => handleRegister(camp)}>
+                <Text style={[styles.campBtnText, isRegistered && { color: "#64748B" }]}>{isRegistered ? "Slot Reserved ✓" : "Reserve Private Slot"}</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        })}
 
-        {/* ── DISEASE PROGRAMS TAB ── */}
-        {tab === "programs" && (
-          <View style={styles.programsBanner}>
-            <Ionicons name="ribbon" size={16} color="#0D9488" />
-            <Text style={styles.programsBannerText}>No chronic care programs are published for your society yet.</Text>
-          </View>
-        )}
-
-        {/* ── COACHING TAB ── */}
-        {tab === "coaching" && (
-          <View style={styles.programsBanner}>
-            <Ionicons name="school" size={15} color="#0D9488" />
-            <Text style={styles.programsBannerText}>No live health coaching sessions are scheduled yet.</Text>
-          </View>
-        )}
       </ScrollView>
     </View>
   );
@@ -145,11 +115,6 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingTop: 52, paddingBottom: 14 },
   headerTitle: { color: "#FFFFFF", fontSize: 19, fontWeight: "800" },
   headerSub: { color: "#CCFBF1", fontSize: 11, marginTop: 2 },
-  tabRow: { flexDirection: "row", backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E2E8F0" },
-  tab: { flex: 1, paddingVertical: 12, alignItems: "center", borderBottomWidth: 2, borderBottomColor: "transparent" },
-  tabActive: { borderBottomColor: "#0D9488" },
-  tabText: { fontSize: 12, fontWeight: "600", color: "#6B7280" },
-  tabTextActive: { color: "#0D9488", fontWeight: "700" },
   scroll: { flex: 1 },
   scrollContent: { padding: 14, paddingBottom: 40, gap: 14 },
   // Camp cards

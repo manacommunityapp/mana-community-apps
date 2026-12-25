@@ -192,7 +192,7 @@ export const marketplaceService = {
 
   // ── Bargaining / Offers ──────────────────────────────────────
   async submitOffer(data: { listingId: number; offerPrice: number; note?: string }): Promise<any> {
-    const res = await api.post('/marketplace/offers', data);
+    const res = await api.post(`/marketplace/offers/listing/${data.listingId}`, { offeredPrice: data.offerPrice, message: data.note });
     return res.data;
   },
 
@@ -236,7 +236,8 @@ export const marketplaceService = {
     return res.data;
   },
 
+  /** The server decides whether the buyer may still cancel (status rules in MarketOrderStatusPolicy). */
   async cancelOrder(orderId: number): Promise<void> {
-    await api.put(`/marketplace/orders/${orderId}/cancel`, {});
+    await api.put(`/marketplace/orders/${orderId}/status`, {}, { params: { status: 'CANCELLED' } });
   },
 };

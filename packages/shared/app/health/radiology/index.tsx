@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { healthService } from "@/services/healthService";
+import { ProviderList } from "@/components/health/ProviderList";
 import { LoadFailed } from "@/components/common/LoadFailed";
 import type { MedicalRecordDto } from "@/types/health";
 
 type ScanType = "xray" | "ultrasound" | "ct" | "mri" | "pet" | "mammogram";
-type TabType = "book" | "centers" | "my";
+type TabType = "guide" | "centers" | "my";
 
 interface ScanCategory {
   id: ScanType;
@@ -15,7 +17,6 @@ interface ScanCategory {
   icon: string;
   color: string;
   bg: string;
-  basePrice: number;
   duration: string;
   preparation: string;
   contrast?: boolean;
@@ -28,12 +29,12 @@ interface BodyPart {
 }
 
 const SCAN_CATEGORIES: ScanCategory[] = [
-  { id: "xray", label: "X-Ray", icon: "scan", color: "#0891B2", bg: "#ECFEFF", basePrice: 300, duration: "10–15 min", preparation: "Remove metal objects. No special prep." },
-  { id: "ultrasound", label: "Ultrasound", icon: "radio-button-on", color: "#2563EB", bg: "#EFF6FF", basePrice: 799, duration: "20–30 min", preparation: "Abdominal USG: 4-hr fasting. Pelvic: full bladder." },
-  { id: "ct", label: "CT Scan", icon: "aperture", color: "#7C3AED", bg: "#F5F3FF", basePrice: 2500, duration: "15–30 min", preparation: "Contrast CT: no food 4 hrs prior. Wear loose clothing.", contrast: true },
-  { id: "mri", label: "MRI", icon: "magnet", color: "#059669", bg: "#ECFDF5", basePrice: 5000, duration: "30–60 min", preparation: "Remove all metal. Inform if claustrophobic or pregnant. No ferromagnetic implants." },
-  { id: "pet", label: "PET-CT", icon: "nuclear", color: "#DC2626", bg: "#FEF2F2", basePrice: 18000, duration: "3–4 hrs", preparation: "12-hr fasting. No strenuous activity 24 hrs prior. Diabetics: insulin timing adjusted." },
-  { id: "mammogram", label: "Mammography", icon: "woman", color: "#DB2777", bg: "#FDF2F8", basePrice: 1500, duration: "20–30 min", preparation: "Schedule D7–10 of cycle. No deodorant/powder on day." },
+  { id: "xray", label: "X-Ray", icon: "scan", color: "#0891B2", bg: "#ECFEFF", duration: "10–15 min", preparation: "Take off jewellery and metal objects. Tell the staff if you could be pregnant." },
+  { id: "ultrasound", label: "Ultrasound", icon: "radio-button-on", color: "#2563EB", bg: "#EFF6FF", duration: "20–30 min", preparation: "For the abdomen you are often asked to come on an empty stomach. For the pelvis, with a full bladder." },
+  { id: "ct", label: "CT Scan", icon: "aperture", color: "#7C3AED", bg: "#F5F3FF", duration: "15–30 min", preparation: "Wear loose clothing. Tell the staff if you could be pregnant. If a contrast dye is used, you may be asked not to eat for some hours before.", contrast: true },
+  { id: "mri", label: "MRI", icon: "magnet", color: "#059669", bg: "#ECFDF5", duration: "30–60 min", preparation: "Take off all metal. Tell the staff about any implant or pacemaker, if you are pregnant, or if closed spaces trouble you." },
+  { id: "pet", label: "PET-CT", icon: "nuclear", color: "#DC2626", bg: "#FEF2F2", duration: "3–4 hrs", preparation: "You will be asked not to eat for some hours and to avoid hard exercise the day before. If you have diabetes, ask the center about your medicine." },
+  { id: "mammogram", label: "Mammography", icon: "woman", color: "#DB2777", bg: "#FDF2F8", duration: "20–30 min", preparation: "Often easiest in the week after a period. Do not use deodorant or powder on the day." },
 ];
 
 const BODY_PARTS: BodyPart[] = [
@@ -47,8 +48,13 @@ const BODY_PARTS: BodyPart[] = [
   { id: "thyroid", label: "Thyroid / Neck", scanTypes: ["ultrasound", "ct"] },
 ];
 
+// The vault has no record type for scans: they are saved as lab reports, so the title tells them apart.
+const isScan = (r: MedicalRecordDto) =>
+  r.type === "LAB_REPORT" && /x-?ray|scan|\b(mri|ct|usg|pet)\b|ultrasound|sonogra|mammo|radiolog|imaging|echo\b/i.test(r.title);
+
 export default function RadiologyScreen() {
-  const [tab, setTab] = useState<TabType>("book");
+  const router = useRouter();
+  const [tab, setTab] = useState<TabType>("guide");
   const [selectedScan, setSelectedScan] = useState<ScanType | null>(null);
   const [selectedBodyPart, setSelectedBodyPart] = useState<string | null>(null);
   const [myScans, setMyScans] = useState<MedicalRecordDto[]>([]);
@@ -60,9 +66,7 @@ export default function RadiologyScreen() {
     setFailed(false);
     try {
       const records = await healthService.getMedicalRecords();
-      setMyScans(
-        records.filter(r => ["SCAN", "IMAGING", "RADIOLOGY", "LAB_REPORT"].includes(r.type))
-      );
+      setMyScans(records.filter(isScan));
     } catch {
       setFailed(true);
     } finally {
@@ -75,6 +79,8 @@ export default function RadiologyScreen() {
   }, [loadScans]);
 
   const scanInfo = selectedScan ? SCAN_CATEGORIES.find(s => s.id === selectedScan) : null;
+
+  const bodyPart = BODY_PARTS.find(b => b.id === selectedBodyPart);
 
   return (
     <View style={styles.container}>
@@ -89,10 +95,10 @@ export default function RadiologyScreen() {
       </LinearGradient>
 
       <View style={styles.tabRow}>
-        {(["book", "centers", "my"] as TabType[]).map(t => (
+        {(["guide", "centers", "my"] as TabType[]).map(t => (
           <TouchableOpacity key={t} style={[styles.tab, tab === t && styles.tabActive]} onPress={() => setTab(t)}>
             <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === "book" ? "Book Scan" : t === "centers" ? "Imaging Centers" : "My Scans"}
+              {t === "guide" ? "Scan Guide" : t === "centers" ? "Centers" : "My Scans"}
             </Text>
           </TouchableOpacity>
         ))}
@@ -100,12 +106,12 @@ export default function RadiologyScreen() {
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
 
-        {/* ── BOOK TAB ── */}
-        {tab === "book" && (
+        {/* ── GUIDE TAB ── */}
+        {tab === "guide" && (
           <>
-            <Text style={styles.sectionTitle}>Select Scan Type</Text>
+            <Text style={styles.sectionTitle}>Types of scan</Text>
             <View style={styles.scanGrid}>
-              {SCAN_CATEGORIES.map(scan => (
+              {SCAN_CATEGORIES.filter(scan => !bodyPart || bodyPart.scanTypes.includes(scan.id)).map(scan => (
                 <TouchableOpacity
                   key={scan.id}
                   style={[styles.scanCard, { backgroundColor: scan.bg, borderColor: selectedScan === scan.id ? scan.color : "#E5E7EB" }, selectedScan === scan.id && { borderWidth: 2 }]}
@@ -113,7 +119,6 @@ export default function RadiologyScreen() {
                 >
                   <Ionicons name={scan.icon as any} size={24} color={scan.color} />
                   <Text style={[styles.scanLabel, { color: scan.color }]}>{scan.label}</Text>
-                  <Text style={styles.scanPrice}>from ₹{scan.basePrice}</Text>
                   <Text style={styles.scanDuration}>{scan.duration}</Text>
                 </TouchableOpacity>
               ))}
@@ -126,13 +131,13 @@ export default function RadiologyScreen() {
                 {scanInfo.contrast && (
                   <View style={styles.contrastAlert}>
                     <Ionicons name="warning" size={13} color="#D97706" />
-                    <Text style={styles.contrastText}>Contrast variant available — inform doctor about kidney function / allergies.</Text>
+                    <Text style={styles.contrastText}>Some scans use a contrast dye. Tell the doctor about any kidney problem or allergy.</Text>
                   </View>
                 )}
               </View>
             )}
 
-            <Text style={styles.sectionTitle}>Select Body Part</Text>
+            <Text style={styles.sectionTitle}>Scans by body part</Text>
             <View style={styles.bodyGrid}>
               {BODY_PARTS.filter(b => !selectedScan || b.scanTypes.includes(selectedScan)).map(b => (
                 <TouchableOpacity
@@ -145,20 +150,18 @@ export default function RadiologyScreen() {
               ))}
             </View>
 
-            <Text style={styles.sectionTitle}>Imaging Centers</Text>
-            <View style={styles.centerCard}>
-              <Text style={styles.centerName}>No imaging centers configured yet</Text>
-              <Text style={styles.centerAddress}>Check Health Lab Packages for home-sample or clubhouse diagnostic drives.</Text>
-            </View>
+            <Text style={styles.prepText}>Your doctor decides which scan you need. Follow the center&apos;s own instructions if they are different. Scans can&apos;t be booked in the app yet, so please call the center.</Text>
           </>
         )}
 
         {/* ── CENTERS TAB ── */}
         {tab === "centers" && (
-          <View style={styles.centerCard}>
-            <Text style={styles.centerName}>No imaging centers connected yet</Text>
-            <Text style={styles.centerAddress}>Empaneled diagnostic partners will appear here once configured by your community.</Text>
-          </View>
+          <ProviderList
+            category="DIAGNOSTIC_CENTER"
+            what="scan centers"
+            emptyTitle="No scan centers added yet"
+            emptyText="Your society has not added any scan centers."
+          />
         )}
 
         {/* ── MY SCANS TAB ── */}
@@ -169,14 +172,14 @@ export default function RadiologyScreen() {
             <LoadFailed onRetry={loadScans} message="Could not load scan reports." />
           ) : myScans.length === 0 ? (
             <View style={styles.centerCard}>
-              <Text style={styles.centerName}>No radiology reports yet</Text>
-              <Text style={styles.centerAddress}>Uploaded scan and imaging reports will appear here.</Text>
+              <Text style={styles.centerName}>No scan reports yet</Text>
+              <Text style={styles.centerAddress}>Scan reports you add to Health Vault appear here.</Text>
             </View>
           ) : myScans.map(scan => (
             <View key={scan.id} style={styles.myScanCard}>
               <View style={styles.myScanTopRow}>
                 <View style={styles.myScanTypeBox}>
-                  <Text style={styles.myScanType}>{scan.type}</Text>
+                  <Text style={styles.myScanType}>Scan</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.myScanBody}>{scan.title}</Text>
@@ -190,10 +193,10 @@ export default function RadiologyScreen() {
                 <Text style={styles.myScanDate}>{scan.date}</Text>
                 <TouchableOpacity
                   style={styles.viewReportBtn}
-                  onPress={() => Alert.alert("Report", `${scan.title}\nLab: ${scan.doctorOrLabName}`)}
+                  onPress={() => router.push("/health/records" as any)}
                 >
                   <Ionicons name="document-text" size={13} color="#0D9488" />
-                  <Text style={styles.viewReportText}>View Summary</Text>
+                  <Text style={styles.viewReportText}>Open in Health Vault</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -206,7 +209,7 @@ export default function RadiologyScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F8FAFC" },
-  header: { paddingHorizontal: 16, paddingTop: 52, paddingBottom: 14 },
+  header: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
   headerContent: { flexDirection: "row", alignItems: "center", gap: 10 },
   headerTitle: { color: "#F1F5F9", fontSize: 18, fontWeight: "800" },
   headerSub: { color: "#94A3B8", fontSize: 11, marginTop: 2 },
@@ -221,7 +224,6 @@ const styles = StyleSheet.create({
   scanGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   scanCard: { width: "30%", borderRadius: 12, padding: 12, borderWidth: 1, alignItems: "center", gap: 4 },
   scanLabel: { fontSize: 11, fontWeight: "700", textAlign: "center" },
-  scanPrice: { fontSize: 10, color: "#6B7280" },
   scanDuration: { fontSize: 9, color: "#9CA3AF" },
   prepCard: { backgroundColor: "#FFFFFF", borderRadius: 12, padding: 14, borderLeftWidth: 4, borderWidth: 1, borderColor: "#E5E7EB", gap: 6 },
   prepTitle: { fontSize: 13, fontWeight: "700", color: "#111827" },
@@ -234,24 +236,8 @@ const styles = StyleSheet.create({
   bodyChipText: { fontSize: 12, fontWeight: "600", color: "#374151" },
   bodyChipTextActive: { color: "#FFFFFF" },
   centerCard: { backgroundColor: "#FFFFFF", borderRadius: 14, padding: 14, borderWidth: 1, borderColor: "#E5E7EB", gap: 8 },
-  centerCardActive: { borderColor: "#0D9488", borderWidth: 2 },
-  centerTopRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   centerName: { fontSize: 14, fontWeight: "700", color: "#111827" },
   centerAddress: { fontSize: 11, color: "#6B7280", marginTop: 2 },
-  centerRating: { backgroundColor: "#FEF3C7", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  centerRatingText: { fontSize: 11, fontWeight: "700", color: "#92400E" },
-  centerMetaRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  centerMeta: { fontSize: 11, color: "#6B7280" },
-  openNow: { fontSize: 11, fontWeight: "700", color: "#059669", backgroundColor: "#DCFCE7", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  closedNow: { fontSize: 11, fontWeight: "700", color: "#DC2626", backgroundColor: "#FEE2E2", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  accredRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  accredBadge: { backgroundColor: "#F1F5F9", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  accredText: { fontSize: 9, fontWeight: "700", color: "#475569" },
-  homeBadge: { backgroundColor: "#ECFDF5", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  homeText: { fontSize: 9, fontWeight: "700", color: "#065F46" },
-  availScans: { fontSize: 11, color: "#64748B", lineHeight: 16 },
-  proceedBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#0F172A", paddingVertical: 13, borderRadius: 12 },
-  proceedBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
   myScanCard: { backgroundColor: "#FFFFFF", padding: 14, borderRadius: 14, borderWidth: 1, borderColor: "#E5E7EB", gap: 10 },
   myScanTopRow: { flexDirection: "row", gap: 10, alignItems: "center" },
   myScanTypeBox: { backgroundColor: "#1E293B", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
@@ -264,27 +250,4 @@ const styles = StyleSheet.create({
   myScanDate: { fontSize: 12, color: "#6B7280" },
   viewReportBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
   viewReportText: { fontSize: 12, fontWeight: "700", color: "#0D9488" },
-  // Modal
-  modalContainer: { flex: 1, backgroundColor: "#F9FAFB" },
-  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E7EB" },
-  modalTitle: { fontSize: 16, fontWeight: "800", color: "#111827" },
-  bookingSummary: { backgroundColor: "#FFFFFF", borderRadius: 12, padding: 14, borderWidth: 1, borderColor: "#E5E7EB", gap: 4 },
-  summaryLabel: { fontSize: 11, color: "#9CA3AF", fontWeight: "600", marginTop: 4 },
-  summaryValue: { fontSize: 14, fontWeight: "700", color: "#111827" },
-  fieldLabel: { fontSize: 13, fontWeight: "700", color: "#374151" },
-  input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#D1D5DB", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: "#111827" },
-  dateChip: { width: 52, alignItems: "center", paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: "#E5E7EB", backgroundColor: "#FFFFFF" },
-  dateChipActive: { backgroundColor: "#0F172A", borderColor: "#0F172A" },
-  dateDay: { fontSize: 10, fontWeight: "600", color: "#6B7280" },
-  dateNum: { fontSize: 17, fontWeight: "800", color: "#111827" },
-  dateMon: { fontSize: 9, color: "#9CA3AF" },
-  timeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  timeChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: "#E5E7EB", backgroundColor: "#FFFFFF" },
-  timeChipActive: { backgroundColor: "#0F172A", borderColor: "#0F172A" },
-  timeChipText: { fontSize: 12, fontWeight: "600", color: "#374151" },
-  timeChipTextActive: { color: "#FFFFFF" },
-  prepReminder: { flexDirection: "row", alignItems: "flex-start", gap: 6, backgroundColor: "#EFF6FF", padding: 10, borderRadius: 10 },
-  prepReminderText: { fontSize: 11, color: "#1D4ED8", flex: 1, lineHeight: 16 },
-  confirmBtn: { backgroundColor: "#0F172A", paddingVertical: 13, borderRadius: 12, alignItems: "center", marginTop: 4 },
-  confirmBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
 });

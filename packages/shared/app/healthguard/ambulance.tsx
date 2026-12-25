@@ -91,8 +91,8 @@ export default function AmbulancePage() {
       setActiveBooking(booked);
       setShowForm(false);
       setForm({ pickupAddress: "", destinationAddress: "", patientName: "", patientPhone: "", emergencyDescription: "" });
-    } catch {
-      Alert.alert("Error", "Failed to book ambulance. Please call 108 directly.");
+    } catch (err) {
+      Alert.alert("Nobody was alerted", err instanceof Error && err.message ? err.message : "Please call 108 directly.");
     } finally {
       setBooking(false);
     }
@@ -186,6 +186,14 @@ export default function AmbulancePage() {
                   );
                 })}
               </View>
+            )}
+
+            {activeBooking.status === "REQUESTED" && (
+              <TouchableOpacity onPress={() => Linking.openURL("tel:108")}>
+                <Text style={[styles.detailText, { color: "#B91C1C", fontWeight: "600" }]}>
+                  No ambulance has been called yet. Your society's security and admins have your request. Tap to call 108 now.
+                </Text>
+              </TouchableOpacity>
             )}
 
             <View style={styles.detailsBox}>

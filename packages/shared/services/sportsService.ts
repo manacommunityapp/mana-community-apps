@@ -7,7 +7,6 @@ import type {
   LeaderboardEntryDto, LeaderboardCategory, MatchPhotoDto,
   MatchRatingSummaryDto, SubmitRatingsRequest,
   SportsChallengeDto, CreateSportsChallengeRequest,
-  SportsStreamResponse, StreamCameraRequest, StreamChatRequest,
   SportsCricHeroesLinkRequest, SportsCricHeroesProfileResponse,
   SportsRaceResultResponse, RaceResultRequest,
   SportsTournamentAnnouncement, SportsTournamentGalleryImage, SportsTournamentTimelineEntry,
@@ -498,13 +497,7 @@ export const sportsService = {
       }
     } catch { /* fallback */ }
 
-    // 2. Fallback to legacy endpoint
-    try {
-      const res = await api.get<TeamDto[]>(`/sports/tournaments/${tournamentId}/teams`);
-      return Array.isArray(res.data) ? res.data : [];
-    } catch (err) { logApiWarn('api', err);
-      return [];
-    }
+    return [];
   },
 
   async getMyTeams(): Promise<TeamDto[]> {
@@ -593,14 +586,6 @@ export const sportsService = {
 
   async dissolveTeam(teamId: number): Promise<void> {
     await api.delete(`/auction/teams/${teamId}/dissolve`);
-  },
-
-  async addTeamMember(teamId: number, userId: number): Promise<void> {
-    await api.post(`/sports/teams/${teamId}/members`, { userId });
-  },
-
-  async removeTeamMember(teamId: number, userId: number): Promise<void> {
-    await api.delete(`/sports/teams/${teamId}/members/${userId}`);
   },
 
   async fetchConfigMatchesAsDto(opts?: {
@@ -846,12 +831,7 @@ export const sportsService = {
     const merged = dedupeMatchesById([...upList, ...recList]);
     if (merged.length > 0) return merged;
 
-    // Legacy fallbacks
-    try {
-      const res = await api.get<MatchDto[]>('/sports/matches/today');
-      if (Array.isArray(res.data) && res.data.length > 0) return res.data;
-    } catch { /* fallback */ }
-
+    // Fallback: the paged match list
     try {
       const res = await api.get<PageResponse<MatchDto>>('/sports/matches', {
         params: { page: 0, size: 50 },
@@ -1110,17 +1090,8 @@ export const sportsService = {
   },
 
   async updateMatchStatus(matchId: number, status: string): Promise<MatchDto> {
-    try {
-      const res = await api.put<any>(`/sports/matches/${matchId}/status`, { status });
-      return feedMatchToMatchDto(res.data);
-    } catch (err: any) {
-      const code = err?.response?.status;
-      if (code && code !== 404 && code !== 405) {
-        throw err;
-      }
-    }
-    const res = await api.patch<MatchDto>(`/sports/matches/${matchId}`, { status });
-    return res.data;
+    const res = await api.put<any>(`/sports/matches/${matchId}/status`, { status });
+    return feedMatchToMatchDto(res.data);
   },
 
   // ── Standings ─────────────────────────────────────────────────
@@ -1156,21 +1127,10 @@ export const sportsService = {
       }
     } catch { /* fallback */ }
 
-    // 2. Fallback to legacy standings endpoint
-    try {
-      const res = await api.get<StandingDto[]>(`/sports/tournaments/${tournamentId}/standings`);
-      return Array.isArray(res.data) ? res.data : [];
-    } catch (err) { logApiWarn('api', err);
-      return [];
-    }
+    return [];
   },
 
   // ── Dashboard & Event Registrations ───────────────────────────
-  async getDashboard(): Promise<import('@/types/api').SportsDashboardResponseDto> {
-    const res = await api.get<import('@/types/api').SportsDashboardResponseDto>('/sports/dashboard');
-    return res.data;
-  },
-
   async getDashboardStats(): Promise<import('@/types/api').DashboardStatsDto> {
     try {
       const res = await api.get<import('@/types/api').DashboardStatsDto>('/sports/dashboard/stats');
@@ -1549,36 +1509,6 @@ export const sportsService = {
     } catch (err: any) {
       throw new Error(err?.response?.data?.message || 'Could not accept the challenge. Please try again.');
     }
-  },
-
-  // ── Live Streaming ─────────────────────────────────────────────
-  async getStream(matchId: number): Promise<SportsStreamResponse> {
-    const res = await api.get<SportsStreamResponse>(`/sports/matches/${matchId}/stream`);
-    return res.data;
-  },
-  async startStream(matchId: number, title?: string): Promise<SportsStreamResponse> {
-    const res = await api.post<SportsStreamResponse>(`/sports/matches/${matchId}/stream/start`, title ? { title } : undefined);
-    return res.data;
-  },
-  async endStream(matchId: number): Promise<SportsStreamResponse> {
-    const res = await api.put<SportsStreamResponse>(`/sports/matches/${matchId}/stream/end`);
-    return res.data;
-  },
-  async addStreamCamera(matchId: number, req: StreamCameraRequest): Promise<SportsStreamResponse> {
-    const res = await api.post<SportsStreamResponse>(`/sports/matches/${matchId}/stream/cameras`, req);
-    return res.data;
-  },
-  async removeStreamCamera(matchId: number, cameraId: number): Promise<SportsStreamResponse> {
-    const res = await api.delete<SportsStreamResponse>(`/sports/matches/${matchId}/stream/cameras/${cameraId}`);
-    return res.data;
-  },
-  async switchStreamCamera(matchId: number, cameraId: number): Promise<SportsStreamResponse> {
-    const res = await api.put<SportsStreamResponse>(`/sports/matches/${matchId}/stream/cameras/${cameraId}/active`);
-    return res.data;
-  },
-  async postStreamMessage(matchId: number, req: StreamChatRequest): Promise<SportsStreamResponse> {
-    const res = await api.post<SportsStreamResponse>(`/sports/matches/${matchId}/stream/chat`, req);
-    return res.data;
   },
 
   // ── CricHeroes ────────────────────────────────────────────────

@@ -169,12 +169,12 @@ export const gateOpsService = {
   /** Visitors who are inside but not yet confirmed at the tower checkpoint. */
   async awaitingTower(flatPrefix?: string): Promise<InsideVisitor[]> {
     const q = flatPrefix?.trim() ? `?flatPrefix=${encodeURIComponent(flatPrefix.trim())}` : '';
-    const res = await api.get<InsideVisitor[]>(`/visitor-passes/awaiting-tower${q}`);
+    const res = await api.get<InsideVisitor[]>(`/visitors/awaiting-tower${q}`);
     return Array.isArray(res.data) ? res.data : [];
   },
 
   async confirmAtTower(passId: number): Promise<InsideVisitor> {
-    const res = await api.put<InsideVisitor>(`/visitor-passes/${passId}/tower-arrival`, {});
+    const res = await api.put<InsideVisitor>(`/visitors/${passId}/tower-arrival`, {});
     return res.data;
   },
 

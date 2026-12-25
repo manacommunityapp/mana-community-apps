@@ -296,11 +296,7 @@ export const sportsAdminService = {
   },
 
   async updateMatchStatus(matchId: number, status: string): Promise<void> {
-    try {
-      await api.put(`/sports/matches/${matchId}/status`, { status });
-    } catch {
-      await api.patch(`/sports/matches/${matchId}`, { status });
-    }
+    await api.put(`/sports/matches/${matchId}/status`, { status });
   },
 
   async updateEventStatus(

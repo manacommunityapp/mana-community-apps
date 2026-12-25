@@ -8,6 +8,7 @@ import {
   RefreshControl,
   ActivityIndicator,
   TextInput,
+  Share,
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -72,8 +73,9 @@ export default function CPNScreen() {
     mutationFn: (jobId: string) => cpnService.requestReferral(jobId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['cpnJobs'] });
-      Alert.alert('Referral Requested', 'Your resume and resident profile have been sent to the posting neighbor for direct employee referral.');
+      Alert.alert('Referral requested', 'The neighbour who posted this job has been told you would like a referral.');
     },
+    onError: (e: any) => Alert.alert('Not sent', e?.message || 'Please try again.'),
   });
 
   const bookMentorMutation = useMutation({
@@ -81,8 +83,9 @@ export default function CPNScreen() {
       cpnService.bookMentorship(mentorId, slot),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['cpnMentors'] });
-      Alert.alert('Mentorship Booked', '1-on-1 session confirmed! An invite has been added to your calendar.');
+      Alert.alert('Mentorship requested', 'The mentor will confirm a time with you.');
     },
+    onError: (e: any) => Alert.alert('Not sent', e?.message || 'Please try again.'),
   });
 
   const likeMutation = useMutation({
@@ -90,6 +93,29 @@ export default function CPNScreen() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['cpnFeed'] });
     },
+    onError: (e: any) => Alert.alert('Not updated', e?.message || 'Please try again.'),
+  });
+
+  // Share a post with the society's professional network.
+  const [postText, setPostText] = useState('');
+  const [postType, setPostType] = useState<'GENERAL' | 'ACHIEVEMENT' | 'HIRING' | 'ARTICLE'>('GENERAL');
+  const postMutation = useMutation({
+    mutationFn: () => cpnService.createPost({
+      type: postType,
+      content: postText.trim(),
+      hashtags: (postText.match(/#[A-Za-z0-9_]+/g) ?? []).map((t) => t.slice(1)),
+    }),
+    onSuccess: () => {
+      setPostText('');
+      setPostType('GENERAL');
+      qc.invalidateQueries({ queryKey: ['cpnFeed'] });
+    },
+    onError: (e: any) => Alert.alert('Not shared', e?.message || 'Please try again.'),
+  });
+  const deleteMutation = useMutation({
+    mutationFn: (postId: string) => cpnService.deletePost(postId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['cpnFeed'] }),
+    onError: (e: any) => Alert.alert('Not removed', e?.message || 'Please try again.'),
   });
 
   const filteredDirectory = directory.filter((p) => {
@@ -208,6 +234,31 @@ export default function CPNScreen() {
             {/* ── TAB 0: FEED ─────────────────────────────────────────── */}
             {activeTab === 'FEED' && (
               <View style={styles.tabContent}>
+                <View style={styles.composeCard}>
+                  <TextInput
+                    style={styles.composeInput}
+                    value={postText}
+                    onChangeText={setPostText}
+                    placeholder="Share news, a job opening or an article with your neighbours (#tags welcome)"
+                    placeholderTextColor="#94A3B8"
+                    multiline
+                    maxLength={2000}
+                  />
+                  <View style={styles.composeRow}>
+                    {(['GENERAL', 'ACHIEVEMENT', 'HIRING', 'ARTICLE'] as const).map((t) => (
+                      <TouchableOpacity key={t} onPress={() => setPostType(t)} style={[styles.composeChip, postType === t && styles.composeChipOn]}>
+                        <Text style={[styles.composeChipText, postType === t && styles.composeChipTextOn]}>{t.charAt(0) + t.slice(1).toLowerCase()}</Text>
+                      </TouchableOpacity>
+                    ))}
+                    <TouchableOpacity
+                      style={[styles.composeBtn, (!postText.trim() || postMutation.isPending) && { opacity: 0.5 }]}
+                      disabled={!postText.trim() || postMutation.isPending}
+                      onPress={() => postMutation.mutate()}
+                    >
+                      <Text style={styles.composeBtnText}>{postMutation.isPending ? 'Posting…' : 'Post'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
                 {filteredFeed.length === 0 ? (
                   <View style={styles.emptyCard}>
                     <Ionicons name="newspaper-outline" size={44} color="#94A3B8" />
@@ -291,18 +342,23 @@ export default function CPNScreen() {
                         </Text>
                       </TouchableOpacity>
 
+                      {(post as any).mine && (
                       <TouchableOpacity
                         style={styles.feedActionBtn}
-                        onPress={() => Alert.alert('Comments', `Community discussion thread for ${post.authorName}'s post.`)}
+                        onPress={() => Alert.alert('Remove post', 'Remove this post from the feed?', [
+                          { text: 'Cancel', style: 'cancel' },
+                          { text: 'Remove', style: 'destructive', onPress: () => deleteMutation.mutate(post.id) },
+                        ])}
                         activeOpacity={0.7}
                       >
-                        <Ionicons name="chatbubble-outline" size={17} color={COLORS.textMuted} />
-                        <Text style={styles.feedActionLabel}>{post.commentsCount} Comments</Text>
+                        <Ionicons name="trash-outline" size={17} color={COLORS.textMuted} />
+                        <Text style={styles.feedActionLabel}>Remove</Text>
                       </TouchableOpacity>
+                      )}
 
                       <TouchableOpacity
                         style={styles.feedActionBtn}
-                        onPress={() => Alert.alert('Share', 'Post link copied to resident clipboard.')}
+                        onPress={() => Share.share({ message: `${post.authorName}: ${post.content}` }).catch(() => undefined)}
                         activeOpacity={0.7}
                       >
                         <Ionicons name="share-social-outline" size={17} color={COLORS.textMuted} />
@@ -554,6 +610,15 @@ export default function CPNScreen() {
 }
 
 const styles = StyleSheet.create({
+  composeCard: { backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0', padding: 12, marginBottom: 12, gap: 8 },
+  composeInput: { minHeight: 60, fontSize: 14, color: '#0F172A', textAlignVertical: 'top' },
+  composeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  composeChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0' },
+  composeChipOn: { backgroundColor: '#EEF2FF', borderColor: '#6366F1' },
+  composeChipText: { fontSize: 12, color: '#475569' },
+  composeChipTextOn: { color: '#4338CA', fontWeight: '700' },
+  composeBtn: { marginLeft: 'auto', backgroundColor: '#4F46E5', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 7 },
+  composeBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
   container: { flex: 1, backgroundColor: COLORS.background },
   scrollContent: { padding: SPACING.md, paddingBottom: 40 },
 

@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
 import { healthGuardService } from '@/services/healthGuardService';
 import type { EmergencyIncidentDto } from '@/types/healthguard';
+import { sosAudience } from '@/utils/sosAudience';
 
 const COUNTDOWN = 5;
 /** Direct fallback when the SOS cannot reach the server. */
@@ -30,6 +31,22 @@ export default function SosScreen() {
       .catch(() => { /* unknown — stay idle rather than claim an active incident */ });
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, []);
+
+  // Shows when staff respond, or that they have closed it.
+  useEffect(() => {
+    if (phase !== 'active') return;
+    let stopped = false;
+    const poll = setInterval(() => {
+      healthGuardService.getActiveIncident()
+        .then(inc => {
+          if (stopped) return;
+          setActiveIncident(inc);
+          if (!inc) setPhase('resolved');
+        })
+        .catch(() => { /* offline — keep showing the last known state */ });
+    }, 15_000);
+    return () => { stopped = true; clearInterval(poll); };
+  }, [phase]);
 
   const startCountdown = () => {
     Vibration.vibrate([0, 200, 100, 200]);
@@ -72,7 +89,7 @@ export default function SosScreen() {
       setCountdown(COUNTDOWN);
       Alert.alert(
         'SOS NOT SENT',
-        'Your SOS could not reach the server, so NO emergency contacts were alerted. Call emergency services or security directly right now.',
+        'Your SOS could not reach the server, so NOBODY was alerted. Call emergency services or security directly right now.',
         [
           {
             text: `Call ${EMERGENCY_FALLBACK_NUMBER}`,
@@ -148,8 +165,8 @@ export default function SosScreen() {
       {phase === 'resolved' ? (
         <View style={styles.center}>
           <Ionicons name="checkmark-circle" size={80} color="#22c55e" />
-          <Text style={styles.safeText}>You're marked safe</Text>
-          <Text style={styles.safeSubText}>Your emergency contacts have been notified.</Text>
+          <Text style={styles.safeText}>SOS closed</Text>
+          <Text style={styles.safeSubText}>Your SOS is closed. If you told anyone you needed help, let them know you're safe.</Text>
           <TouchableOpacity style={styles.doneBtn} onPress={() => router.back()}>
             <Text style={styles.doneBtnText}>Done</Text>
           </TouchableOpacity>
@@ -162,9 +179,11 @@ export default function SosScreen() {
           </View>
           <Text style={styles.activeTitle}>SOS ACTIVE</Text>
           <Text style={styles.activeSubText}>
-            {activeIncident?.alertsSent
-              ? `${activeIncident.alertsSent} contact${activeIncident.alertsSent > 1 ? 's' : ''} notified`
-              : 'Emergency contacts have been alerted'}
+            {activeIncident?.status === 'ACKNOWLEDGED'
+              ? 'Your society\'s staff have seen this and are responding.'
+              : sosAudience(activeIncident)
+                ? `Alert sent to ${sosAudience(activeIncident)}. If it's urgent, phone too.`
+                : 'There is nobody to alert: no guard, admin or emergency contact is set up for you. Call 112 now.'}
           </Text>
           {activeIncident?.triggeredAt && (
             <Text style={styles.time}>
@@ -183,10 +202,10 @@ export default function SosScreen() {
           <View style={styles.numbersCard}>
             <Text style={styles.numbersTitle}>Quick Call</Text>
             {[{ label: 'Ambulance', num: '108' }, { label: 'Emergency', num: '112' }, { label: 'Police', num: '100' }].map(e => (
-              <View key={e.num} style={styles.numberRow}>
+              <TouchableOpacity key={e.num} style={styles.numberRow} onPress={() => Linking.openURL(`tel:${e.num}`)} accessibilityRole="button" accessibilityLabel={`Call ${e.label}, ${e.num}`}>
                 <Text style={styles.numberLabel}>{e.label}</Text>
                 <Text style={styles.numberVal}>{e.num}</Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         </View>
@@ -208,7 +227,7 @@ export default function SosScreen() {
               ) : (
                 <>
                   <Text style={styles.sosBtnLabel}>SOS</Text>
-                  <Text style={styles.sosBtnSub}>Hold to send</Text>
+                  <Text style={styles.sosBtnSub}>Tap to send</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -238,10 +257,10 @@ export default function SosScreen() {
               { label: 'Women Helpline', num: '1091' },
               { label: 'Disaster Mgmt', num: '1078' },
             ].map(e => (
-              <View key={e.num} style={styles.numberRow}>
+              <TouchableOpacity key={e.num} style={styles.numberRow} onPress={() => Linking.openURL(`tel:${e.num}`)} accessibilityRole="button" accessibilityLabel={`Call ${e.label}, ${e.num}`}>
                 <Text style={styles.numberLabel}>{e.label}</Text>
                 <Text style={styles.numberVal}>{e.num}</Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         </>

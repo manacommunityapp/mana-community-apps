@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, SHADOWS, RADIUS, FONTS, SPACING } from "@/constants/config";
 import { healthGuardService } from "@/services/healthGuardService";
+import { sosAudience } from "@/utils/sosAudience";
 import type { HealthProfileDto, EmergencyContactDto, EmergencyIncidentDto } from "@/types/healthguard";
 
 const EMERGENCY_NUMBERS = [
@@ -81,7 +82,7 @@ export default function HealthGuardDashboard() {
           <Ionicons name="warning" size={20} color="#dc2626" />
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={styles.bannerTitle}>Active Emergency</Text>
-            <Text style={styles.bannerSub}>{activeIncident.description || "SOS triggered"} · {activeIncident.alertsSent ?? 0} contacts alerted</Text>
+            <Text style={styles.bannerSub}>{activeIncident.description || "SOS triggered"} · {sosAudience(activeIncident) ? `sent to ${sosAudience(activeIncident)}` : "nobody to alert, call 112"}</Text>
           </View>
           <TouchableOpacity onPress={() => router.push("/healthguard/incidents")} style={styles.bannerBtn}>
             <Text style={styles.bannerBtnText}>View</Text>

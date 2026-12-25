@@ -87,11 +87,11 @@ function operationEndpoint(op: QueuedRequest['operation']): string {
     case 'MARK_BILL_PAID':
       return `/personal-finance/bills/${encodeURIComponent(op.billId)}/mark-paid`;
     case 'EXPRESS_CLEARANCE':
-      return '/partners/delivery/verify';
+      return '/v1/partners/delivery/verify';
     case 'VISITOR_CHECK_IN':
-      return '/visitors/check-in';
+      return `/visitors/code/${encodeURIComponent(op.passCode)}/check-in`;
     case 'VISITOR_CHECK_OUT':
-      return '/visitors/check-out';
+      return `/visitors/code/${encodeURIComponent(op.passCode)}`;
     case 'VISITOR_DENY':
       return `/visitors/${op.passId}/deny`;
     case 'VISITOR_PHOTO':
@@ -268,10 +268,10 @@ export const backgroundSync = {
         if (req.operation.type === 'MARK_BILL_PAID') {
           await api.post(`/personal-finance/bills/${encodeURIComponent(req.operation.billId)}/mark-paid`, {}, { headers: { 'Idempotency-Key': req.id } });
         } else if (req.operation.type === 'EXPRESS_CLEARANCE') {
-          await api.post('/partners/delivery/verify', { passCode: req.operation.passCode, gateName: req.operation.gate }, { headers: { 'Idempotency-Key': req.id } });
+          await api.post('/v1/partners/delivery/verify', { entryCode: req.operation.passCode, gateId: req.operation.gate }, { headers: { 'Idempotency-Key': req.id } });
         } else if (req.operation.type === 'VISITOR_CHECK_IN') {
           // Legacy v1 SQLite migration drain handler (new gate scans use GATE_* signed batch sync below).
-          await api.post('/visitors/check-in', { passCode: req.operation.passCode, gate: req.operation.gate, visitorName: req.operation.visitorName }, { headers: { 'Idempotency-Key': req.id } });
+          await api.put(`/visitors/code/${encodeURIComponent(req.operation.passCode)}/check-in`, {}, { headers: { 'Idempotency-Key': req.id } });
         } else if (req.operation.type === 'VISITOR_DENY') {
           await api.put(`/visitors/${req.operation.passId}/deny`, {}, { headers: { 'Idempotency-Key': req.id } });
         } else if (req.operation.type === 'VISITOR_PHOTO') {
@@ -281,7 +281,9 @@ export const backgroundSync = {
           }
         } else if (req.operation.type === 'VISITOR_CHECK_OUT') {
           // Legacy v1 SQLite migration drain handler (new gate scans use GATE_* signed batch sync below).
-          await api.post('/visitors/check-out', { passCode: req.operation.passCode, gate: req.operation.gate }, { headers: { 'Idempotency-Key': req.id } });
+          // The server checks a visitor out by pass id, so look the pass up by its code first.
+          const pass = await api.get<{ id: number }>(`/visitors/code/${encodeURIComponent(req.operation.passCode)}`);
+          await api.put(`/visitors/${pass.data.id}/check-out`, {}, { params: { gate: req.operation.gate }, headers: { 'Idempotency-Key': req.id } });
         } else if (
           req.operation.type === 'GATE_VISITOR_CHECK_IN' ||
           req.operation.type === 'GATE_SCHOOL_BUS_ENTRY' ||

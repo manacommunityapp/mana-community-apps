@@ -20,7 +20,7 @@ export default function ManaIntelligenceFeed() {
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['mana-intelligence-feed'],
     queryFn: manaIntelligenceService.getPersonalizedFeed,
   });
@@ -90,6 +90,12 @@ export default function ManaIntelligenceFeed() {
 
         {isLoading ? (
           <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 40 }} />
+        ) : isError ? (
+          <View style={styles.emptyCard}>
+            <Ionicons name="cloud-offline-outline" size={36} color="#94A3B8" />
+            <Text style={styles.emptyTitle}>Could not load recommendations</Text>
+            <Text style={styles.emptySub}>Pull down to try again.</Text>
+          </View>
         ) : !data || data.recommendations.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons name="sparkles-outline" size={36} color="#94A3B8" />

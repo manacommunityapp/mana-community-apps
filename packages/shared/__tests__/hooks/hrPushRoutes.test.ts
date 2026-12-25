@@ -115,3 +115,8 @@ describe('HR push notifications open fixed screens', () => {
     }
   });
 });
+
+it('an SOS alert opens the live list the app has', () => {
+  expect(resolveRoute({ type: 'SOS' })).toBe('/safety');
+  expect(appHas('gate', '/guard/tabs/sos')).toBe(true);
+});

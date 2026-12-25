@@ -1,53 +1,22 @@
 import api from "./apiClient";
-import {
+import type {
   WellnessProfileDto,
   NutritionGoalDto,
   MealLogDto,
   MealItemDto,
+  MealReading,
+  MealType,
   DailyNutritionSummary,
   WeeklyTrend,
   WellnessChallengeDto,
-  ChallengeParticipantDto,
   AccountabilityPartnerDto,
   WellnessProviderDto,
-  AiMealAnalysisResponse,
   AccountabilityAlertDto,
-  AccountabilityAlertType,
-  FoodItemDto,
   WaterLogDto,
   ProviderSlotDto,
   AppointmentBookingDto,
   SessionMode,
 } from "../types/wellness";
-
-// Foods with high junk food score — global + Indian street food
-const JUNK_FOOD_KEYWORDS: Record<string, number> = {
-  pizza: 0.9, burger: 0.9, "french fries": 0.9, fries: 0.85, chips: 0.8,
-  hotdog: 0.85, "hot dog": 0.85, donut: 0.9, "doughnut": 0.9,
-  "fried chicken": 0.8, nuggets: 0.85, soda: 0.75, cola: 0.75,
-  candy: 0.85, chocolate: 0.6, cookie: 0.65, cake: 0.65, pastry: 0.7,
-  "ice cream": 0.7, "deep fried": 0.8,
-  "vada pav": 0.8, "pav bhaji": 0.75, samosa: 0.75, "kachori": 0.8,
-  "pani puri": 0.6, "bhel puri": 0.55, "sev puri": 0.65,
-  "aloo tikki": 0.7, "raj kachori": 0.75, "dahi vada": 0.5,
-  "jalebi": 0.85, "gulab jamun": 0.85, "rabri": 0.75,
-  "namkeen": 0.7, "chakli": 0.65, "gathiya": 0.65,
-};
-
-const JUNK_FOOD_THRESHOLD = 0.6;
-
-function computeJunkFoodScore(items: MealItemDto[], text?: string): number {
-  const searchText = [
-    ...items.map(i => i.name.toLowerCase()),
-    text?.toLowerCase() ?? "",
-  ].join(" ");
-
-  let maxScore = 0;
-  for (const [keyword, score] of Object.entries(JUNK_FOOD_KEYWORDS)) {
-    if (searchText.includes(keyword) && score > maxScore) maxScore = score;
-  }
-  return maxScore;
-}
 
 /** Today's date on the phone (YYYY-MM-DD), so "today" matches the member's day, not the server's. */
 export function localDate(d: Date = new Date()): string {
@@ -88,13 +57,125 @@ export function toWaterLog(raw: any): WaterLogDto {
   };
 }
 
+const text = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+const maybeNum = (v: unknown): number | undefined => (v === null || v === undefined || v === "" ? undefined : num(v));
+const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+let nextItem = 0;
+/** Foods that are not saved yet have no id from the server, so each gets its own here. */
+const itemId = () => `new-${++nextItem}`;
+
+function toItem(raw: any): MealItemDto {
+  return {
+    id: raw.id != null ? String(raw.id) : itemId(),
+    foodId: maybeNum(raw.foodCatalogId),
+    name: text(raw.foodName) ?? "Food",
+    quantity: num(raw.quantity, 1) || 1,
+    servingUnit: text(raw.unit) ?? "serving",
+    calories: num(raw.calories),
+    protein: num(raw.protein),
+    carbs: num(raw.carbs),
+    fat: num(raw.fat),
+    fiber: num(raw.fiber),
+  };
+}
+
+export function toMeal(raw: any): MealLogDto {
+  return {
+    id: String(raw.id ?? ""),
+    mealType: raw.mealType ?? "SNACK",
+    mealTime: String(raw.mealTime ?? ""),
+    items: list(raw.items).map(toItem),
+    totalCalories: num(raw.totalCalories),
+    totalProtein: num(raw.totalProtein),
+    totalCarbs: num(raw.totalCarbs),
+    totalFat: num(raw.totalFat),
+    notes: text(raw.notes),
+  };
+}
+
+/** One serving of a food picked from the food list. */
+export function foodToItem(raw: any): MealItemDto {
+  return toItem({
+    foodCatalogId: raw.id, foodName: raw.name, quantity: num(raw.servingSize, 1) || 1, unit: raw.servingUnit,
+    calories: raw.caloriesPerServing, protein: raw.proteinPerServing, carbs: raw.carbsPerServing,
+    fat: raw.fatPerServing, fiber: raw.fiberPerServing,
+  });
+}
+
+/** A food the member adds themselves, with the calories they typed. */
+export function ownItem(name: string, calories: number): MealItemDto {
+  return { ...toItem({ foodName: name, calories }), addedByMember: true };
+}
+
+export function withQuantity(item: MealItemDto, quantity: number): MealItemDto {
+  const base = item.base ?? item;
+  const times = quantity / base.quantity;
+  return {
+    ...item, base, quantity: round1(quantity),
+    calories: Math.round(base.calories * times),
+    protein: round1(base.protein * times), carbs: round1(base.carbs * times),
+    fat: round1(base.fat * times), fiber: round1(base.fiber * times),
+  };
+}
+
+/** "13:05:00" becomes "1:05 PM". */
+export function mealTimeLabel(time: string): string {
+  const m = /(\d{1,2}):(\d{2})/.exec(time);
+  if (!m) return "";
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+}
+
+export function toChallenge(raw: any): WellnessChallengeDto {
+  return {
+    id: String(raw.id),
+    communityId: String(raw.communityId ?? ""),
+    title: text(raw.title) ?? "Challenge",
+    description: text(raw.description) ?? "",
+    challengeType: raw.challengeType ?? "CUSTOM",
+    status: raw.status,
+    startDate: raw.startDate,
+    endDate: raw.endDate,
+    targetValue: num(raw.targetValue),
+    targetUnit: text(raw.targetUnit) ?? "",
+    participantCount: num(raw.participantCount),
+    maxParticipants: maybeNum(raw.maxParticipants),
+    badgeName: text(raw.badgeName),
+    isJoined: raw.joined === true,
+    myProgress: num(raw.myProgress),
+  };
+}
+
+export function toProvider(raw: any): WellnessProviderDto {
+  const sessionModes: SessionMode[] = [];
+  if (raw.availableOnline) sessionModes.push("ONLINE");
+  if (raw.availableInPerson) sessionModes.push("IN_PERSON");
+  return {
+    id: String(raw.id),
+    name: text(raw.name) ?? "Provider",
+    providerType: raw.providerType ?? "DIETITIAN",
+    specialization: text(raw.specialty),
+    experienceYears: maybeNum(raw.experienceYears),
+    rating: num(raw.rating) > 0 ? num(raw.rating) : undefined,
+    consultationFee: maybeNum(raw.consultationFee),
+    sessionModes: raw.active === false ? [] : sessionModes,
+    verified: raw.verified === true,
+    location: text(raw.location),
+    about: text(raw.description),
+    phone: text(raw.phone),
+  };
+}
+
 export const wellnessService = {
   async getProfile(): Promise<WellnessProfileDto> {
     const res = await api.get<WellnessProfileDto>("/wellness/profile");
     return res.data;
   },
 
-  async updateProfile(data: Partial<WellnessProfileDto>): Promise<WellnessProfileDto> {
+  /** The server replaces the whole profile, so send every field, not only the changed ones. */
+  async updateProfile(data: WellnessProfileDto): Promise<WellnessProfileDto> {
     const res = await api.put<WellnessProfileDto>("/wellness/profile", data);
     return res.data;
   },
@@ -118,29 +199,40 @@ export const wellnessService = {
     return res.data;
   },
 
-  async getMeals(date?: string): Promise<MealLogDto[]> {
-    const res = await api.get<MealLogDto[]>("/wellness/meals", { params: { date } });
-    return Array.isArray(res.data) ? res.data : [];
+  async getMeals(date: string = localDate()): Promise<MealLogDto[]> {
+    const res = await api.get<any[]>("/wellness/meals", { params: { date } });
+    return list(res.data).map(toMeal);
   },
 
-  async logMeal(meal: Omit<MealLogDto, "id" | "createdAt">): Promise<MealLogDto> {
-    const res = await api.post<MealLogDto>("/wellness/meals", meal);
-    return res.data;
+  async logMeal(meal: { mealType: MealType; items: MealItemDto[]; typed?: string }, now: Date = new Date()): Promise<MealLogDto> {
+    const res = await api.post<any>("/wellness/meals", {
+      mealType: meal.mealType,
+      mealDate: localDate(now),
+      mealTime: [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":"),
+      sourceType: meal.items.some((i) => i.addedByMember) ? "MANUAL" : "FOOD_DATABASE",
+      originalInput: meal.typed,
+      status: "CONFIRMED",
+      items: meal.items.map((i) => ({
+        foodCatalogId: i.foodId, foodName: i.name, quantity: i.quantity, unit: i.servingUnit, calories: i.calories,
+        // The member gave only the calories, so the rest is unknown rather than zero.
+        ...(i.addedByMember ? {} : { protein: i.protein, carbs: i.carbs, fat: i.fat, fiber: i.fiber }),
+      })),
+    });
+    return toMeal(res.data ?? {});
   },
 
-  async analyzeMealPhoto(imageBase64: string, mealType: string): Promise<AiMealAnalysisResponse> {
-    const res = await api.post<AiMealAnalysisResponse>("/wellness/meals/analyze", { imageBase64, mealType });
-    return res.data;
+  /** Looks the typed foods up in the food list. Foods that are not there come back in `notFound`. */
+  async readMeal(typed: string, mealType: MealType): Promise<MealReading> {
+    const res = await api.post<any>("/wellness/meals/analyze", { text: typed, mealType });
+    return {
+      items: list(res.data?.items).map(toItem),
+      notFound: list(res.data?.notFound).map((u) => ({ text: String(u.text ?? ""), similar: list(u.similar).map(String) })),
+    };
   },
 
-  async analyzeMealText(text: string, mealType: string): Promise<AiMealAnalysisResponse> {
-    const res = await api.post<AiMealAnalysisResponse>("/wellness/meals/analyze", { textDescription: text, mealType });
-    return res.data;
-  },
-
-  async searchFood(query: string): Promise<FoodItemDto[]> {
-    const res = await api.get<FoodItemDto[]>("/wellness/food/search", { params: { q: query } });
-    return Array.isArray(res.data) ? res.data : [];
+  async searchFood(query: string): Promise<MealItemDto[]> {
+    const res = await api.get<any[]>("/wellness/food/search", { params: { query } });
+    return list(res.data).map(foodToItem);
   },
 
   async logWater(amountMl: number): Promise<WaterLogDto> {
@@ -154,18 +246,21 @@ export const wellnessService = {
   },
 
   async getChallenges(): Promise<WellnessChallengeDto[]> {
-    const res = await api.get<WellnessChallengeDto[]>("/wellness/challenges");
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any[]>("/wellness/challenges");
+    return list(res.data).map(toChallenge);
   },
 
-  async joinChallenge(challengeId: string): Promise<ChallengeParticipantDto> {
-    const res = await api.post<ChallengeParticipantDto>(`/wellness/challenges/${challengeId}/join`);
-    return res.data;
+  async joinChallenge(challengeId: string): Promise<void> {
+    await api.post(`/wellness/challenges/${challengeId}/join`);
+  },
+
+  async updateChallengeProgress(challengeId: string, progress: number): Promise<void> {
+    await api.put(`/wellness/challenges/${challengeId}/progress`, undefined, { params: { progress } });
   },
 
   async getProviders(): Promise<WellnessProviderDto[]> {
-    const res = await api.get<WellnessProviderDto[]>("/wellness/providers");
-    return Array.isArray(res.data) ? res.data : [];
+    const res = await api.get<any[]>("/wellness/providers");
+    return list(res.data).map(toProvider);
   },
 
   async getPartners(): Promise<AccountabilityPartnerDto[]> {
@@ -182,24 +277,6 @@ export const wellnessService = {
     await api.put(`/wellness/alerts/${alertId}/read`);
   },
 
-  async sendAccountabilityAlert(type: AccountabilityAlertType, message: string, data?: Record<string, unknown>): Promise<void> {
-    await api.post("/wellness/alerts", { alertType: type, message, data });
-  },
-
-  async checkAndTriggerJunkFoodAlert(analysis: AiMealAnalysisResponse): Promise<void> {
-    const score = analysis.junkFoodScore ?? computeJunkFoodScore(analysis.items);
-    if (!analysis.isJunkFood && score < JUNK_FOOD_THRESHOLD) return;
-    const partners = await this.getPartners();
-    const activePartners = partners.filter(p => p.consentStatus === "ACCEPTED" && p.status === "ACTIVE");
-    if (activePartners.length === 0) return;
-    const foodNames = analysis.items.map(i => i.name).join(", ");
-    await this.sendAccountabilityAlert(
-      "JUNK_FOOD",
-      `Junk food detected in your meal: ${foodNames}. Score: ${Math.round(score * 100)}%.`,
-      { junkFoodScore: score, items: foodNames },
-    );
-  },
-
   async getAvailableSlots(providerId: string, date: string): Promise<ProviderSlotDto[]> {
     const res = await api.get<ProviderSlotDto[]>(`/wellness/providers/${providerId}/slots`, { params: { date } });
     return Array.isArray(res.data) ? res.data : [];
@@ -207,15 +284,13 @@ export const wellnessService = {
 
   async bookAppointment(
     providerId: string,
-    _providerName: string,
     date: string,
     timeSlot: string,
     sessionMode: SessionMode,
-    _fee: number,
   ): Promise<AppointmentBookingDto> {
-    const res = await api.post<AppointmentBookingDto>('/wellness/appointments', {
+    const res = await api.post<any>('/wellness/appointments', {
       providerId, date, timeSlot, sessionMode,
     });
-    return res.data;
+    return { ...res.data, officeTold: res.data?.officeTold === true };
   },
 };

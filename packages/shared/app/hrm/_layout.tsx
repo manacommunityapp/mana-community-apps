@@ -63,6 +63,8 @@ export default function HrmLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="contractors" />
       <Stack.Screen name="contractor-agency" />
+      <Stack.Screen name="supervisor-punch" />
+      <Stack.Screen name="timeguard" />
       <Stack.Screen name="attendance" />
       <Stack.Screen name="punch" options={{ title: 'Field Attendance Punch' }} />
       <Stack.Screen name="leaves" />

@@ -98,35 +98,21 @@ export function JoinCommunityModal({
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
-      const updatedProfile = await authService.joinCommunity({
+      const request = await authService.joinCommunity({
         inviteCode: code,
         flatNo: flatNo.trim(),
         block: block.trim() || undefined,
       });
 
-      // Invalidate relevant query caches across app
-      qc.invalidateQueries({ queryKey: ['profile'] });
-      qc.invalidateQueries({ queryKey: ['auth'] });
-      qc.invalidateQueries({ queryKey: ['home-feed'] });
-      qc.invalidateQueries({ queryKey: ['home-events'] });
-      qc.invalidateQueries({ queryKey: ['community-details'] });
-      qc.invalidateQueries({ queryKey: ['gate'] });
-      qc.invalidateQueries({ queryKey: ['helpdesk'] });
-      qc.invalidateQueries({ queryKey: ['finance'] });
-
-      const commName =
-        verifiedCommunity?.name ||
-        verifiedCommunity?.communityName ||
-        updatedProfile?.communityName ||
-        'your community';
+      const commName = request?.communityName || verifiedCommunity?.name || verifiedCommunity?.communityName || 'the society';
 
       Alert.alert(
-        'Welcome to your Community!',
-        `You have successfully linked your unit in ${commName}. You now have full access to gate passes, visitor pre-approvals, society dues & community features.`,
-        [{ text: 'Continue', onPress: handleClose }]
+        'Request sent',
+        `Your request to join ${commName} has gone to its office. You will get access once the society admin approves it.`,
+        [{ text: 'OK', onPress: handleClose }]
       );
 
-      onSuccess?.(updatedProfile);
+      onSuccess?.(request);
     } catch (err: any) {
       setErrorMessage(
         err?.response?.data?.message ||

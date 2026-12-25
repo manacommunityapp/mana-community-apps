@@ -241,11 +241,11 @@ export default function HealthcareDirectoryScreen() {
               key={cg.id}
               style={[styles.condChip, isActive && { backgroundColor: cg.color + "20", borderColor: cg.color }]}
               onPress={() => {
-                if (isActive) { setSelectedCondition(null); setSearchQuery(""); }
+                if (cg.id === "not-sure") router.push("/health/ai-assistant" as any);
+                else if (isActive) { setSelectedCondition(null); setSearchQuery(""); }
                 else {
                   setSelectedCondition(cg.id);
-                  if (cg.id === "not-sure") { router.push("/health/ai-assistant" as any); }
-                  else { setSearchQuery(cg.search); }
+                  setSearchQuery(cg.search);
                 }
               }}
             >

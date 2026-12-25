@@ -35,18 +35,23 @@ export default function MaintenanceHubScreen() {
 
   // Fire Safety Inspection state
   const [fireModalVisible, setFireModalVisible] = useState(false);
-  const [jockeyPressure, setJockeyPressure] = useState('7.5');
-  const [hydrantPressure, setHydrantPressure] = useState('9.0');
-  const [extinguisherCount, setExtinguisherCount] = useState('48');
-  const [fireTestedBy, setFireTestedBy] = useState('Safety Officer Kumar');
-  const [fireRemarks, setFireRemarks] = useState('Weekly auto cut-in pressure test pass. Fire reserve locked.');
+  const [jockeyPressure, setJockeyPressure] = useState('');
+  const [hydrantPressure, setHydrantPressure] = useState('');
+  const [extinguisherCount, setExtinguisherCount] = useState('');
+  const [fireTestedBy, setFireTestedBy] = useState('');
+  const [fireRemarks, setFireRemarks] = useState('');
 
   const handleSaveFireInspection = async () => {
+    // Every reading is entered by the inspector; nothing is filled in for them.
+    if (!jockeyPressure.trim() || !hydrantPressure.trim() || !extinguisherCount.trim() || !fireTestedBy.trim()) {
+      Alert.alert('Readings needed', 'Enter the jockey and hydrant pressures, the extinguisher count and who tested.');
+      return;
+    }
     try {
       await waterMaintenanceService.addTreatmentLog({
         treatmentUnit: 'CHLORINATION_PLANT',
         operationType: 'BACKWASH',
-        quantity: parseFloat(jockeyPressure) || 7.5,
+        quantity: parseFloat(jockeyPressure),
         unit: 'Bar Pressure',
         performedBy: fireTestedBy,
         remarks: `[FIRE SAFETY INSPECTION] Jockey Cut-in: ${jockeyPressure} bar, Hydrant: ${hydrantPressure} bar, Extinguishers: ${extinguisherCount} units. ${fireRemarks}`,

@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from "react";
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl,
-  ActivityIndicator, Alert,
+  ActivityIndicator, Alert, TextInput,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { COLORS, SHADOWS, RADIUS, FONTS, THEMES } from "@/constants/config";
+import { getSafeErrorMessage } from "@/security/errorHandler";
 import { wellnessService } from "@/services/wellnessService";
 import { WellnessChallengeDto } from "@/types/wellness";
 
@@ -19,12 +20,16 @@ export default function ChallengesScreen() {
   const [challenges, setChallenges] = useState<WellnessChallengeDto[]>([]);
   const [tab, setTab] = useState<TabKey>("active");
 
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Record<string, string>>({});
+
   const loadData = async () => {
     try {
-      const data = await wellnessService.getChallenges();
-      setChallenges(data);
-    } catch (e) {
-      console.error(e);
+      setChallenges(await wellnessService.getChallenges());
+      setFailed(false);
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -34,12 +39,29 @@ export default function ChallengesScreen() {
   useEffect(() => { loadData(); }, []);
 
   const handleJoin = async (id: string) => {
+    setBusy(id);
     try {
       await wellnessService.joinChallenge(id);
-      setChallenges(prev => prev.map(c => c.id === id ? { ...c, isJoined: true, participantCount: c.participantCount + 1 } : c));
+      await loadData();
       Alert.alert("Joined!", "You've joined the challenge. Good luck!");
     } catch (e) {
-      Alert.alert("Error", "Could not join challenge.");
+      Alert.alert("Could not join", getSafeErrorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleProgress = async (challenge: WellnessChallengeDto) => {
+    const value = Number(progress[challenge.id]);
+    setBusy(challenge.id);
+    try {
+      await wellnessService.updateChallengeProgress(challenge.id, value);
+      setChallenges((prev) => prev.map((c) => (c.id === challenge.id ? { ...c, myProgress: value } : c)));
+      setProgress((prev) => ({ ...prev, [challenge.id]: "" }));
+    } catch (e) {
+      Alert.alert("Could not save your progress", getSafeErrorMessage(e));
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -67,7 +89,7 @@ export default function ChallengesScreen() {
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>Community Challenges</Text>
-            <Text style={styles.headerSub}>Compete, collaborate and achieve together</Text>
+            <Text style={styles.headerSub}>Set by your society</Text>
           </View>
         </View>
       </LinearGradient>
@@ -95,11 +117,19 @@ export default function ChallengesScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={THEMES.wellness.primary} />}
       >
-        {filtered.length === 0 ? (
+        {failed && challenges.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="cloud-offline-outline" size={48} color="#CBD5E1" />
+            <Text style={styles.emptyTitle}>Challenges could not be loaded</Text>
+            <TouchableOpacity style={styles.saveBtn} onPress={() => { setLoading(true); loadData(); }}>
+              <Text style={styles.joinBtnText}>Try Again</Text>
+            </TouchableOpacity>
+          </View>
+        ) : filtered.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="trophy-outline" size={48} color="#CBD5E1" />
             <Text style={styles.emptyTitle}>No {tab} challenges</Text>
-            <Text style={styles.emptyDesc}>Check back later for new community challenges!</Text>
+            <Text style={styles.emptyDesc}>Your society&apos;s admin can add one from the web app.</Text>
           </View>
         ) : (
           filtered.map((challenge) => (
@@ -111,7 +141,6 @@ export default function ChallengesScreen() {
                 </View>
                 <View style={styles.cardInfo}>
                   <Text style={styles.cardTitle}>{challenge.title}</Text>
-                  <Text style={styles.cardCreator}>by {challenge.createdBy}</Text>
                 </View>
                 {challenge.isJoined && (
                   <View style={styles.joinedBadge}>
@@ -121,7 +150,7 @@ export default function ChallengesScreen() {
                 )}
               </View>
 
-              <Text style={styles.cardDesc}>{challenge.description}</Text>
+              {!!challenge.description && <Text style={styles.cardDesc}>{challenge.description}</Text>}
 
               {/* Stats */}
               <View style={styles.statsRow}>
@@ -139,15 +168,45 @@ export default function ChallengesScreen() {
                 </View>
               </View>
 
-              {/* Badges */}
-              {challenge.badges && challenge.badges.length > 0 && (
+              {challenge.badgeName && (
                 <View style={styles.badgesRow}>
-                  {challenge.badges.map((badge) => (
-                    <View key={badge.id} style={[styles.badge, badge.earned && styles.badgeEarned]}>
-                      <Ionicons name={badge.icon as any} size={16} color={badge.earned ? "#F59E0B" : "#CBD5E1"} />
-                      <Text style={[styles.badgeName, badge.earned && styles.badgeNameEarned]}>{badge.name}</Text>
+                  <View style={[styles.badge, isDone(challenge) && styles.badgeEarned]}>
+                    <Ionicons name="ribbon" size={16} color={isDone(challenge) ? "#F59E0B" : "#CBD5E1"} />
+                    <Text style={[styles.badgeName, isDone(challenge) && styles.badgeNameEarned]}>{challenge.badgeName}</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* My progress */}
+              {challenge.isJoined && challenge.targetValue > 0 && (
+                <View style={{ gap: 6 }}>
+                  <Text style={styles.progressText}>
+                    My progress: {challenge.myProgress} of {challenge.targetValue} {challenge.targetUnit}
+                  </Text>
+                  <View style={styles.progressTrack}>
+                    <View style={[styles.progressFill, { width: `${Math.min(100, (challenge.myProgress / challenge.targetValue) * 100)}%` }]} />
+                  </View>
+                  {challenge.status === "ACTIVE" && (
+                    <View style={styles.progressRow}>
+                      <TextInput
+                        style={styles.progressInput}
+                        value={progress[challenge.id] ?? ""}
+                        onChangeText={(t) => setProgress((prev) => ({ ...prev, [challenge.id]: t.replace(/\D/g, "") }))}
+                        keyboardType="number-pad"
+                        placeholder={`Total so far${challenge.targetUnit ? ` (${challenge.targetUnit})` : ""}`}
+                        placeholderTextColor="#94A3B8"
+                        accessibilityLabel={`Total so far in ${challenge.title}`}
+                        maxLength={9}
+                      />
+                      <TouchableOpacity
+                        style={[styles.saveBtn, (!progress[challenge.id] || busy === challenge.id) && { opacity: 0.5 }]}
+                        disabled={!progress[challenge.id] || busy === challenge.id}
+                        onPress={() => handleProgress(challenge)}
+                      >
+                        <Text style={styles.joinBtnText}>Save</Text>
+                      </TouchableOpacity>
                     </View>
-                  ))}
+                  )}
                 </View>
               )}
 
@@ -156,6 +215,7 @@ export default function ChallengesScreen() {
                 <TouchableOpacity
                   style={styles.joinBtn}
                   onPress={() => handleJoin(challenge.id)}
+                  disabled={busy === challenge.id}
                   activeOpacity={0.8}
                 >
                   <Ionicons name="hand-left" size={16} color="#FFFFFF" />
@@ -171,6 +231,9 @@ export default function ChallengesScreen() {
   );
 }
 
+function isDone(c: WellnessChallengeDto) {
+  return c.isJoined && c.targetValue > 0 && c.myProgress >= c.targetValue;
+}
 function getChallengeIcon(type: string): any {
   switch (type) { case "WALKING": return "footsteps"; case "HYDRATION": return "water"; case "NUTRITION": return "nutrition"; case "FITNESS": return "barbell"; case "YOGA": return "body"; default: return "trophy"; }
 }
@@ -215,7 +278,6 @@ const styles = StyleSheet.create({
   typeIcon: { width: 44, height: 44, borderRadius: 14, justifyContent: "center", alignItems: "center" },
   cardInfo: { flex: 1 },
   cardTitle: { fontSize: 16, fontFamily: FONTS.displayBold, color: COLORS.text },
-  cardCreator: { fontSize: 11, fontFamily: FONTS.regular, color: COLORS.textMuted },
   joinedBadge: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "#ECFDF5", paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.full },
   joinedText: { fontSize: 11, fontFamily: FONTS.bold, color: "#059669" },
 
@@ -230,6 +292,13 @@ const styles = StyleSheet.create({
   badgeEarned: { backgroundColor: "#FEF3C7" },
   badgeName: { fontSize: 10, fontFamily: FONTS.semiBold, color: "#94A3B8" },
   badgeNameEarned: { color: "#92400E" },
+
+  progressText: { fontSize: 12, fontFamily: FONTS.semiBold, color: COLORS.text },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: "#E2E8F0", overflow: "hidden" },
+  progressFill: { height: "100%", borderRadius: 3, backgroundColor: THEMES.wellness.purple },
+  progressRow: { flexDirection: "row", gap: 8, marginTop: 4 },
+  progressInput: { flex: 1, minWidth: 0, backgroundColor: "#F8FAFC", borderRadius: RADIUS.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, fontFamily: FONTS.regular, color: COLORS.text, borderWidth: 1, borderColor: "#E2E8F0" },
+  saveBtn: { justifyContent: "center", paddingHorizontal: 18, paddingVertical: 10, borderRadius: RADIUS.md, backgroundColor: THEMES.wellness.purple },
 
   joinBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: THEMES.wellness.purple, paddingVertical: 12, borderRadius: RADIUS.md },
   joinBtnText: { color: "#FFFFFF", fontSize: 14, fontFamily: FONTS.bold },

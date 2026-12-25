@@ -79,32 +79,36 @@ export default function SellerProfileScreen() {
   const qc = useQueryClient();
 
   const [reviewModal, setReviewModal] = useState(false);
+  const [reviewListingId, setReviewListingId] = useState<number | null>(null);
 
   const { data: seller, isLoading: loadingSeller } = useQuery({
     queryKey: ['seller', sellerId],
     queryFn: () => sellerService.getSellerProfile(sellerId),
   });
 
+  const sellerUserId = seller?.userId;
   const { data: listings = [], isLoading: loadingListings } = useQuery({
-    queryKey: ['seller-listings', sellerId],
-    queryFn: () => sellerService.getSellerListings(sellerId),
+    queryKey: ['seller-listings', sellerUserId],
+    queryFn: () => sellerService.getSellerListings(sellerUserId as number),
+    enabled: !!sellerUserId,
   });
 
   const { data: reviews = [], isLoading: loadingReviews } = useQuery({
-    queryKey: ['seller-reviews', sellerId],
-    queryFn: () => sellerService.getSellerReviews(sellerId),
+    queryKey: ['seller-reviews', sellerUserId],
+    queryFn: () => sellerService.getSellerReviews(sellerUserId as number),
+    enabled: !!sellerUserId,
   });
 
   const { mutate: submitReview } = useMutation({
     mutationFn: ({ rating, comment }: { rating: number; comment: string }) =>
-      sellerService.submitReview(sellerId, rating, comment),
+      sellerService.submitReview(reviewListingId as number, rating, comment),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['seller-reviews', sellerId] });
+      qc.invalidateQueries({ queryKey: ['seller-reviews', sellerUserId] });
       qc.invalidateQueries({ queryKey: ['seller', sellerId] });
       setReviewModal(false);
       Alert.alert('Thank you!', 'Your review has been submitted.');
     },
-    onError: () => Alert.alert('Error', 'Could not submit review. Please try again.'),
+    onError: (e: any) => Alert.alert('Review not added', e?.message || 'Please try again.'),
   });
 
   if (loadingSeller) {
@@ -194,14 +198,19 @@ export default function SellerProfileScreen() {
           <Text style={styles.noItems}>No listings yet.</Text>
         ) : (
           listings.map(listing => (
-            <ListingRow key={listing.id} listing={listing} />
+            <ListingRow key={listing.id} listing={listing} onReview={() => { setReviewListingId(listing.id); setReviewModal(true); }} />
           ))
         )}
 
         {/* Reviews */}
         <View style={styles.reviewsHeader}>
           <Text style={styles.sectionTitle}>Reviews</Text>
-          <TouchableOpacity onPress={() => setReviewModal(true)}>
+          <TouchableOpacity
+            onPress={() => {
+              if (listings.length === 1) { setReviewListingId(listings[0].id); setReviewModal(true); }
+              else Alert.alert('Add a review', listings.length === 0 ? 'This seller has nothing to review yet.' : 'Tap "Review" on the item you bought.');
+            }}
+          >
             <Text style={styles.addReviewLink}>+ Add Review</Text>
           </TouchableOpacity>
         </View>
@@ -223,7 +232,7 @@ export default function SellerProfileScreen() {
   );
 }
 
-function ListingRow({ listing }: { listing: SellerListing }) {
+function ListingRow({ listing, onReview }: { listing: SellerListing; onReview: () => void }) {
   return (
     <View style={styles.listingRow}>
       <View style={{ flex: 1 }}>
@@ -243,6 +252,9 @@ function ListingRow({ listing }: { listing: SellerListing }) {
             {listing.isAvailable ? 'Available' : 'Sold out'}
           </Text>
         </View>
+        <TouchableOpacity onPress={onReview} accessibilityLabel={`Review ${listing.title}`}>
+          <Text style={styles.addReviewLink}>Review</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );

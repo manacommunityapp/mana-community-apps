@@ -7,7 +7,6 @@ import {
   ScrollView,
   Platform,
   Modal,
-  Linking,
   TextInput,
   Alert,
   ActivityIndicator,
@@ -19,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { insuranceService } from '@/services/insuranceService';
 import { CATEGORIES, renewalBucket, maskPolicyNumber, categoryLabel } from '@/constants/insurance';
 import { FONTS, COLORS, SHADOWS } from '@/constants/config';
+import { callNumber } from '@/utils/callNumber';
 import { ScreenLoadError } from '@/components/common/ScreenLoadError';
 import type { PolicyView, InsuranceCategory, PolicyCreateInput } from '@/types/insurance';
 
@@ -49,7 +49,6 @@ export default function InsuranceIndexScreen() {
 
   const [activeTab, setActiveTab] = useState<'explore' | 'vault'>('explore');
   const [selectedPolicy, setSelectedPolicy] = useState<PolicyView | null>(null);
-  const [showHealthCardModal, setShowHealthCardModal] = useState(false);
   const [showAddPolicyModal, setShowAddPolicyModal] = useState(false);
   const [showEmergencyModal, setShowEmergencyModal] = useState(false);
   const [vaultCategoryFilter, setVaultCategoryFilter] = useState<string>('ALL');
@@ -232,39 +231,6 @@ export default function InsuranceIndexScreen() {
               </View>
             </LinearGradient>
 
-            {/* ── Flat Protection & Coverage Scorecard ───────────────── */}
-            <View style={s.auditCard}>
-              <View style={s.auditTop}>
-                <View>
-                  <Text style={s.auditTitle}>Flat B-402 Protection Audit</Text>
-                  <Text style={s.auditSubtitle}>Comprehensive Family & Asset Readiness</Text>
-                </View>
-                <View style={s.scoreCircle}>
-                  <Text style={s.scoreNumber}>75%</Text>
-                  <Text style={s.scoreLabel}>COVERED</Text>
-                </View>
-              </View>
-
-              <View style={s.auditPillsGrid}>
-                <View style={[s.auditPill, s.auditPillActive]}>
-                  <Ionicons name="checkmark-circle" size={14} color="#059669" />
-                  <Text style={s.auditPillText}>Health: ₹10L Cover</Text>
-                </View>
-                <View style={[s.auditPill, s.auditPillActive]}>
-                  <Ionicons name="checkmark-circle" size={14} color="#059669" />
-                  <Text style={s.auditPillText}>Motor: Active Car</Text>
-                </View>
-                <View style={[s.auditPill, s.auditPillWarning]}>
-                  <Ionicons name="alert-circle" size={14} color="#D97706" />
-                  <Text style={s.auditPillText}>Home Fire: Self-Declared</Text>
-                </View>
-                <View style={[s.auditPill, s.auditPillMissing]}>
-                  <Ionicons name="close-circle" size={14} color="#DC2626" />
-                  <Text style={s.auditPillText}>Term Life: Missing</Text>
-                </View>
-              </View>
-            </View>
-
             {/* ── Emergency Hospital & Cashless Finder Row ───────────── */}
             <View style={s.quickEmergencyRow}>
               <TouchableOpacity
@@ -277,23 +243,10 @@ export default function InsuranceIndexScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.emergencyTitle}>Cashless Admission</Text>
-                  <Text style={s.emergencySubCompact}>24x7 Protocol</Text>
+                  <Text style={s.emergencySubCompact}>What to do</Text>
                 </View>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={s.hospitalsBannerHalf}
-                onPress={() => router.push('/health/hospitals' as any)}
-                activeOpacity={0.88}
-              >
-                <View style={s.hospitalIconBox}>
-                  <Ionicons name="business-outline" size={20} color={COLORS.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.hospitalTitle}>Nearby Hospitals</Text>
-                  <Text style={s.hospitalSubCompact}>Find network hospitals</Text>
-                </View>
-              </TouchableOpacity>
             </View>
 
             {/* ── My Tracked Policies Preview in Hub ────────────────── */}
@@ -606,28 +559,16 @@ export default function InsuranceIndexScreen() {
                       <Text style={s.inspectDetailsBtnText}>Inspect Details</Text>
                     </TouchableOpacity>
 
-                    {p.category === 'HEALTH' && (
-                      <TouchableOpacity
-                        style={s.eCardActionBtn}
-                        onPress={() => {
-                          setSelectedPolicy(p);
-                          setShowHealthCardModal(true);
-                        }}
-                        activeOpacity={0.8}
-                      >
-                        <MaterialCommunityIcons name="card-account-details-outline" size={15} color="#4F46E5" />
-                        <Text style={s.eCardActionBtnText}>E-Card</Text>
-                      </TouchableOpacity>
-                    )}
-
                     {isDueSoon ? (
                       <TouchableOpacity
                         style={s.renewActionBtn}
-                        onPress={() => Alert.alert('Renewal Portal', `Connecting to ${p.insurerName} instant renewal portal.`)}
+                        onPress={() => p.insurerContact
+                          ? callNumber(p.insurerContact)
+                          : Alert.alert('Renew with your insurer', `Contact ${p.insurerName} on the number printed on your policy.`)}
                         activeOpacity={0.8}
                       >
                         <Ionicons name="refresh" size={14} color="#FFFFFF" />
-                        <Text style={s.renewActionBtnText}>Renew Now</Text>
+                        <Text style={s.renewActionBtnText}>Renew</Text>
                       </TouchableOpacity>
                     ) : (
                       <TouchableOpacity
@@ -659,7 +600,7 @@ export default function InsuranceIndexScreen() {
 
       {/* ── Interactive Policy Details Bottom Sheet ───────────── */}
       <Modal
-        visible={selectedPolicy !== null && !showHealthCardModal}
+        visible={selectedPolicy !== null}
         animationType="slide"
         transparent
         onRequestClose={() => setSelectedPolicy(null)}
@@ -711,9 +652,6 @@ export default function InsuranceIndexScreen() {
                       <Text style={s.detailsValueBold}>
                         {maskPolicyNumber(selectedPolicy.maskedPolicyNumber)}
                       </Text>
-                      <TouchableOpacity onPress={() => Alert.alert('Copied', 'Policy number copied')}>
-                        <Ionicons name="copy-outline" size={14} color={COLORS.primary} />
-                      </TouchableOpacity>
                     </View>
                   </View>
 
@@ -750,9 +688,9 @@ export default function InsuranceIndexScreen() {
 
                   {selectedPolicy.insurerContact && (
                     <View style={s.detailsRow}>
-                      <Text style={s.detailsLabel}>24x7 Insurer Helpline</Text>
+                      <Text style={s.detailsLabel}>Insurer contact</Text>
                       <TouchableOpacity
-                        onPress={() => Linking.openURL(`tel:${selectedPolicy.insurerContact}`)}
+                        onPress={() => callNumber(selectedPolicy.insurerContact!)}
                       >
                         <Text style={[s.detailsValue, { color: COLORS.primary, fontFamily: FONTS.bold, textDecorationLine: 'underline' }]}>
                           {selectedPolicy.insurerContact}
@@ -764,25 +702,16 @@ export default function InsuranceIndexScreen() {
 
                 {/* Actions */}
                 <View style={s.sheetActionButtons}>
-                  {selectedPolicy.category === 'HEALTH' && (
+                  {!!selectedPolicy.insurerContact && (
                     <TouchableOpacity
-                      style={s.sheetHealthCardBtn}
-                      onPress={() => setShowHealthCardModal(true)}
+                      style={s.sheetCallTpaBtn}
+                      onPress={() => callNumber(selectedPolicy.insurerContact!)}
                       activeOpacity={0.85}
                     >
-                      <MaterialCommunityIcons name="card-account-details-star" size={17} color="#FFFFFF" />
-                      <Text style={s.sheetHealthCardBtnText}>View Digital TPA Health Card</Text>
+                      <Ionicons name="call" size={16} color="#FFFFFF" />
+                      <Text style={s.sheetCallTpaText}>Call insurer</Text>
                     </TouchableOpacity>
                   )}
-
-                  <TouchableOpacity
-                    style={s.sheetCallTpaBtn}
-                    onPress={() => Linking.openURL(`tel:${selectedPolicy.insurerContact || '18002666400'}`)}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="call" size={16} color="#FFFFFF" />
-                    <Text style={s.sheetCallTpaText}>Call Insurer TPA Desk</Text>
-                  </TouchableOpacity>
 
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <TouchableOpacity
@@ -809,84 +738,6 @@ export default function InsuranceIndexScreen() {
                 </View>
               </>
             )}
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── Digital TPA Health Card Modal (Option A) ───────────── */}
-      <Modal
-        visible={showHealthCardModal}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setShowHealthCardModal(false)}
-      >
-        <View style={s.eCardModalOverlay}>
-          <View style={s.eCardModalBox}>
-            <View style={s.eCardModalTop}>
-              <Text style={s.eCardModalTitle}>Digital TPA Health Card</Text>
-              <TouchableOpacity onPress={() => setShowHealthCardModal(false)} style={s.modalCloseBtn}>
-                <Ionicons name="close" size={20} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Credit-card style E-Card */}
-            <LinearGradient
-              colors={['#1E1B4B', '#312E81', '#4338CA']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={s.digitalCard}
-            >
-              <View style={s.cardTopRow}>
-                <View>
-                  <Text style={s.cardOrgTag}>MANA RESIDENTS HEALTH SHIELD</Text>
-                  <Text style={s.cardInsurerName}>{selectedPolicy?.insurerName || 'HDFC ERGO Health'}</Text>
-                </View>
-                <View style={s.cardChipIcon}>
-                  <MaterialCommunityIcons name="integrated-circuit-chip" size={28} color="#FEF08A" />
-                </View>
-              </View>
-
-              <View style={s.cardNumberRow}>
-                <Text style={s.cardNumberText}>
-                  {maskPolicyNumber(selectedPolicy?.maskedPolicyNumber || '2801489201')}
-                </Text>
-              </View>
-
-              <View style={s.cardBottomRow}>
-                <View>
-                  <Text style={s.cardMetaLabel}>PRIMARY INSURED</Text>
-                  <Text style={s.cardMetaValue}>ROHAN SHARMA (FLAT B-402)</Text>
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={s.cardMetaLabel}>SUM INSURED</Text>
-                  <Text style={s.cardMetaValueGold}>
-                    ₹{((selectedPolicy?.sumInsured || 1000000) / 100000).toFixed(0)} LAKHS
-                  </Text>
-                </View>
-              </View>
-
-              <View style={s.cardTpaFooter}>
-                <Text style={s.cardTpaFooterText}>
-                  TPA Desk: 1800-2666-400 · Show at hospital reception
-                </Text>
-              </View>
-            </LinearGradient>
-
-            <View style={s.eCardInstructionBox}>
-              <Ionicons name="shield-checkmark" size={16} color="#059669" />
-              <Text style={s.eCardInstructionText}>
-                Empaneled cashless hospitals scan this digital card for immediate pre-authorization.
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              style={s.shareCardBtn}
-              onPress={() => Alert.alert('Saved', 'Digital Health Card saved to device offline storage.')}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="download-outline" size={17} color="#FFFFFF" />
-              <Text style={s.shareCardBtnText}>Save Card Offline / Share</Text>
-            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -1013,8 +864,8 @@ export default function InsuranceIndexScreen() {
                 <Ionicons name="medical" size={24} color="#DC2626" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={s.emergencyModalTitle}>Emergency Cashless Desk</Text>
-                <Text style={s.emergencyModalSubtitle}>24x7 Hospitalization Pre-Auth Support</Text>
+                <Text style={s.emergencyModalTitle}>Cashless hospital admission</Text>
+                <Text style={s.emergencyModalSubtitle}>What to do at the hospital</Text>
               </View>
               <TouchableOpacity
                 onPress={() => setShowEmergencyModal(false)}
@@ -1030,19 +881,19 @@ export default function InsuranceIndexScreen() {
               <View style={s.stepRow}>
                 <View style={s.stepNum}><Text style={s.stepNumText}>1</Text></View>
                 <Text style={s.stepDesc}>
-                  Show your Health Card & Govt ID (Aadhaar/PAN) at the hospital TPA insurance desk.
+                  Show the health card your insurer gave you and a government ID at the hospital's insurance desk.
                 </Text>
               </View>
               <View style={s.stepRow}>
                 <View style={s.stepNum}><Text style={s.stepNumText}>2</Text></View>
                 <Text style={s.stepDesc}>
-                  Hospital sends Pre-Authorization form to your TPA insurer within 4-6 hours.
+                  The hospital sends a pre-authorisation request to your insurer.
                 </Text>
               </View>
               <View style={s.stepRow}>
                 <View style={s.stepNum}><Text style={s.stepNumText}>3</Text></View>
                 <Text style={s.stepDesc}>
-                  TPA grants Initial Cashless Approval. You only pay for non-medical consumables upon discharge.
+                  Your insurer decides what it will cover. You pay for anything it does not.
                 </Text>
               </View>
             </View>
@@ -1050,20 +901,11 @@ export default function InsuranceIndexScreen() {
             <View style={s.nearbyNotice}>
               <Ionicons name="location" size={16} color={COLORS.primary} />
               <Text style={s.nearbyText}>
-                Browse empaneled cashless hospitals in the Health Hospital Directory.
+                Call your insurer on the number printed on your policy to check that the hospital is in its network.
               </Text>
             </View>
 
             <View style={s.modalButtons}>
-              <TouchableOpacity
-                style={s.dialHelplineBtn}
-                onPress={() => Linking.openURL('tel:18002666400')}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="call" size={16} color="#FFFFFF" />
-                <Text style={s.dialHelplineText}>Call 24x7 TPA Helpline</Text>
-              </TouchableOpacity>
-
               <TouchableOpacity
                 style={s.intimateClaimBtn}
                 onPress={() => {
@@ -1237,77 +1079,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  auditCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    ...SHADOWS.card,
-    gap: 12,
-  },
-  auditTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  auditTitle: {
-    fontSize: 15,
-    fontFamily: FONTS.displayBold,
-    color: COLORS.text,
-  },
-  auditSubtitle: {
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    color: COLORS.textSecondary,
-    marginTop: 1,
-  },
-  scoreCircle: {
-    alignItems: 'center',
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  scoreNumber: {
-    fontSize: 16,
-    fontFamily: FONTS.displayBold,
-    color: '#059669',
-  },
-  scoreLabel: {
-    fontSize: 9,
-    fontFamily: FONTS.bold,
-    color: '#059669',
-  },
-  auditPillsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  auditPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  auditPillActive: {
-    backgroundColor: '#ECFDF5',
-  },
-  auditPillWarning: {
-    backgroundColor: '#FEF3C7',
-  },
-  auditPillMissing: {
-    backgroundColor: '#FEE2E2',
-  },
-  auditPillText: {
-    fontSize: 11,
-    fontFamily: FONTS.medium,
-    color: COLORS.text,
-  },
   quickEmergencyRow: {
     flexDirection: 'row',
     gap: 10,
@@ -1323,26 +1094,7 @@ const s = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#FECACA',
   },
-  hospitalsBannerHalf: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1.5,
-    borderColor: COLORS.primaryMid,
-  },
   emergencyIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hospitalIconBox: {
     width: 36,
     height: 36,
     borderRadius: 18,
@@ -1359,17 +1111,6 @@ const s = StyleSheet.create({
     fontSize: 10,
     fontFamily: FONTS.medium,
     color: '#B91C1C',
-    marginTop: 1,
-  },
-  hospitalTitle: {
-    fontSize: 12,
-    fontFamily: FONTS.displayBold,
-    color: COLORS.primary,
-  },
-  hospitalSubCompact: {
-    fontSize: 10,
-    fontFamily: FONTS.medium,
-    color: COLORS.primaryDark,
     marginTop: 1,
   },
   sectionHeaderRow: {
@@ -1756,22 +1497,6 @@ const s = StyleSheet.create({
     fontFamily: FONTS.bold,
     color: COLORS.primary,
   },
-  eCardActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-  },
-  eCardActionBtnText: {
-    fontSize: 12,
-    fontFamily: FONTS.bold,
-    color: '#4F46E5',
-  },
   renewActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1909,20 +1634,6 @@ const s = StyleSheet.create({
     gap: 8,
     marginTop: 4,
   },
-  sheetHealthCardBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#4338CA',
-    borderRadius: 12,
-    paddingVertical: 13,
-  },
-  sheetHealthCardBtnText: {
-    fontSize: 14,
-    fontFamily: FONTS.bold,
-    color: '#FFFFFF',
-  },
   sheetCallTpaBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1966,132 +1677,6 @@ const s = StyleSheet.create({
     fontSize: 13,
     fontFamily: FONTS.bold,
     color: '#DC2626',
-  },
-  eCardModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  eCardModalBox: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 20,
-    gap: 14,
-    ...SHADOWS.card,
-  },
-  eCardModalTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  eCardModalTitle: {
-    fontSize: 16,
-    fontFamily: FONTS.displayBold,
-    color: COLORS.text,
-  },
-  digitalCard: {
-    borderRadius: 16,
-    padding: 18,
-    gap: 14,
-    ...SHADOWS.card,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  cardOrgTag: {
-    fontSize: 9,
-    fontFamily: FONTS.bold,
-    color: '#93C5FD',
-    letterSpacing: 0.5,
-  },
-  cardInsurerName: {
-    fontSize: 16,
-    fontFamily: FONTS.displayBold,
-    color: '#FFFFFF',
-    marginTop: 2,
-  },
-  cardChipIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardNumberRow: {
-    marginVertical: 4,
-  },
-  cardNumberText: {
-    fontSize: 18,
-    fontFamily: FONTS.displayBold,
-    color: '#FFFFFF',
-    letterSpacing: 2.5,
-  },
-  cardBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-  },
-  cardMetaLabel: {
-    fontSize: 8,
-    fontFamily: FONTS.bold,
-    color: '#94A3B8',
-    letterSpacing: 0.5,
-  },
-  cardMetaValue: {
-    fontSize: 11,
-    fontFamily: FONTS.bold,
-    color: '#FFFFFF',
-    marginTop: 2,
-  },
-  cardMetaValueGold: {
-    fontSize: 13,
-    fontFamily: FONTS.displayBold,
-    color: '#FDE047',
-    marginTop: 2,
-  },
-  cardTpaFooter: {
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.15)',
-    paddingTop: 8,
-  },
-  cardTpaFooterText: {
-    fontSize: 9,
-    fontFamily: FONTS.regular,
-    color: '#E0E7FF',
-    textAlign: 'center',
-  },
-  eCardInstructionBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#ECFDF5',
-    padding: 10,
-    borderRadius: 10,
-  },
-  eCardInstructionText: {
-    flex: 1,
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    color: '#065F46',
-    lineHeight: 15,
-  },
-  shareCardBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    paddingVertical: 13,
-  },
-  shareCardBtnText: {
-    fontSize: 14,
-    fontFamily: FONTS.bold,
-    color: '#FFFFFF',
   },
   hospitalsSheet: {
     backgroundColor: '#FFFFFF',
@@ -2367,20 +1952,6 @@ const s = StyleSheet.create({
   modalButtons: {
     gap: 8,
     marginTop: 4,
-  },
-  dialHelplineBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#DC2626',
-    borderRadius: 12,
-    paddingVertical: 14,
-  },
-  dialHelplineText: {
-    fontSize: 14,
-    fontFamily: FONTS.bold,
-    color: '#FFFFFF',
   },
   intimateClaimBtn: {
     alignItems: 'center',

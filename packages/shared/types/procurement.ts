@@ -280,6 +280,8 @@ export interface BulkBuyCampaign {
   myCommitmentQuantity?: number;
   myCommitmentId?: number;
   createdAt: string;
+  crossCommunity?: boolean;
+  participatingCommunityIds?: string;
 }
 
 export interface BulkBuyCommitment {
@@ -292,6 +294,7 @@ export interface BulkBuyCommitment {
   totalAmount: number;
   status: CommitmentStatus;
   createdAt: string;
+  communityId?: number;
 }
 
 export interface CreateBulkBuyCampaignPayload {
@@ -306,6 +309,7 @@ export interface CreateBulkBuyCampaignPayload {
   retailPrice?: number;
   deadlineDate: string;
   deliveryDate?: string;
+  crossCommunity?: boolean;
 }
 
 export interface CommitToCampaignPayload {
@@ -420,6 +424,8 @@ export interface SupplierPerformanceEvent {
   notes?: string;
   recordedBy?: string;
   createdAt: string;
+  supplierResponse?: string;
+  supplierRespondedAt?: string;
 }
 
 export interface SupplierReliabilityScore {
@@ -501,5 +507,128 @@ export interface BuddyRFQDraft {
   deliveryDeadline: string;
   quotationDeadline: string;
   estimatedValue?: number;
+  notes?: string;
+}
+
+// Closed-loop GRN, Invoices & MSME Finance Connect ──────────────────────────────
+
+export interface ProcurementGoodsReceipt {
+  id: number;
+  grnNumber: string;
+  poId: number;
+  poNumber: string;
+  supplierId: number;
+  communityId: number;
+  receivedQuantity: number;
+  rejectedQuantity: number;
+  deliveryChallan?: string;
+  vehicleNumber?: string;
+  proofUrl?: string;
+  inspectionNotes?: string;
+  returnReason?: string;
+  status: 'RECEIVED' | 'PARTIAL' | 'RETURNED' | string;
+  receivedBy: string;
+  receivedAt: string;
+  createdAt: string;
+}
+
+export interface CreateGoodsReceiptPayload {
+  receivedQuantity: number;
+  rejectedQuantity?: number;
+  deliveryChallan?: string;
+  vehicleNumber?: string;
+  proofUrl?: string;
+  inspectionNotes?: string;
+  returnReason?: string;
+  status?: string;
+  markFulfilled?: boolean;
+  deliveryOutcome?: PerformanceEventType;
+  qualityRating?: number;
+}
+
+export interface ProcurementSupplierInvoice {
+  id: number;
+  invoiceNumber: string;
+  poId: number;
+  poNumber: string;
+  supplierId: number;
+  communityId: number;
+  invoiceDate: string;
+  subTotal: number;
+  gstAmount: number;
+  totalAmount: number;
+  attachmentUrl?: string;
+  paymentVoucherRef?: string;
+  status: 'PENDING' | 'APPROVED' | 'PAID' | 'DISPUTED' | string;
+  notes?: string;
+  submittedBy?: string;
+  approvedBy?: string;
+  paidAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSupplierInvoicePayload {
+  invoiceNumber: string;
+  invoiceDate?: string;
+  subTotal?: number;
+  gstAmount?: number;
+  totalAmount?: number;
+  attachmentUrl?: string;
+  paymentVoucherRef?: string;
+  notes?: string;
+}
+
+export interface FinanceEligibilityCheck {
+  label: string;
+  met: boolean;
+  detail: string;
+}
+
+export interface MsmeFinanceEligibility {
+  ready: boolean;
+  fulfilledPOs: number;
+  totalPOs: number;
+  totalSpend: number;
+  activeSuppliers: number;
+  checks: FinanceEligibilityCheck[];
+}
+
+export type FinanceApplicationStatus =
+  | 'REQUESTED'
+  | 'DOCUMENTS_SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'DISBURSED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export interface MsmeFinanceApplication {
+  id: number;
+  communityId: number;
+  applicantUserId: number;
+  applicantName: string;
+  applicantPhone?: string;
+  productId: string;
+  productTitle: string;
+  partnerName: string;
+  requestedAmount?: number;
+  tenureMonths?: number;
+  gstNumber?: string;
+  notes?: string;
+  status: FinanceApplicationStatus | string;
+  partnerReference?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateFinanceApplicationPayload {
+  productId: string;
+  productTitle: string;
+  partnerName: string;
+  requestedAmount?: number;
+  tenureMonths?: number;
+  gstNumber?: string;
+  applicantPhone?: string;
   notes?: string;
 }

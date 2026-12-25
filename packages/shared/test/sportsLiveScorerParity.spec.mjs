@@ -194,7 +194,8 @@ test('Sports Live Scorer & Race Scoring Mobile Parity Spec', async (t) => {
     assert.match(sportsServiceContent, /async getGenericMatchState\(/, 'sportsService must expose getGenericMatchState');
     assert.match(sportsServiceContent, /async getMatchParticipants\(/, 'sportsService must expose getMatchParticipants');
     assert.match(sportsServiceContent, /async completeRace\(/, 'sportsService must expose completeRace');
-    assert.match(sportsServiceContent, /!== 404 && [a-zA-Z]+ !== 405/, 'updateMatchStatus must only fallback on 404/405');
+    assert.match(sportsServiceContent, /api\.put<any>\(`\/sports\/matches\/\$\{matchId\}\/status`/, 'updateMatchStatus must use PUT /sports/matches/{id}/status');
+    assert.doesNotMatch(sportsServiceContent, /api\.patch<MatchDto>\(`\/sports\/matches\/\$\{matchId\}`/, 'updateMatchStatus must not fall back to a PATCH the server does not have');
   });
 
   await t.test('14. Verifies isCricketSport variant handling and lease-conflict UI lock across scoring screens', async () => {

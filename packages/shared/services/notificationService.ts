@@ -29,24 +29,6 @@ export interface NotificationPage {
   number: number;
 }
 
-const DEFAULT_PREFS: NotificationPreferences = {
-  quietHoursEnabled: false,
-  quietHoursStart: '22:00',
-  quietHoursEnd: '07:00',
-  dailyDigestEnabled: false,
-  dailyDigestTime: '08:00',
-  categorySettings: {
-    SAFETY:    { push: true,  inApp: true },
-    FINANCE:   { push: true,  inApp: true },
-    COMMUNITY: { push: true,  inApp: true },
-    SPORTS:    { push: true,  inApp: true },
-    FOOD:      { push: true,  inApp: true },
-    VISITORS:  { push: true,  inApp: true },
-    HELPDESK:  { push: true,  inApp: true },
-    EVENTS:    { push: true,  inApp: true },
-    OTHER:     { push: false, inApp: true },
-  },
-};
 
 export function inferPriority(type: string): NotificationPriority {
   const t = type?.toUpperCase() ?? '';
@@ -91,12 +73,4 @@ export const notificationService = {
     await api.put('/notifications/read-all', {});
   },
 
-  async getPreferences(): Promise<NotificationPreferences> {
-    const res = await api.get<NotificationPreferences>('/notifications/preferences');
-    return { ...DEFAULT_PREFS, ...res.data };
-  },
-
-  async savePreferences(prefs: NotificationPreferences): Promise<void> {
-    await api.put('/notifications/preferences', prefs);
-  },
 };

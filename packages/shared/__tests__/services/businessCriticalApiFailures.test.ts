@@ -44,7 +44,8 @@ describe('business-critical API failures never become fake success or empty data
     const postSpy = jest.spyOn(api, 'post').mockRejectedValueOnce(backendError);
     const putSpy = jest.spyOn(api, 'put');
 
-    await expect(authService.joinCommunity({ inviteCode: 'JOIN7', flatNo: 'A-2' })).rejects.toBe(backendError);
+    // The failure reaches the screen (as a readable message); nothing is saved in its place.
+    await expect(authService.joinCommunity({ inviteCode: 'JOIN7', flatNo: 'A-2' })).rejects.toThrow('Your request was not sent.');
     expect(postSpy).toHaveBeenCalledWith('/communities/join', expect.objectContaining({ inviteCode: 'JOIN7' }));
     expect(putSpy).not.toHaveBeenCalled();
   });
@@ -57,7 +58,6 @@ describe('business-critical API failures never become fake success or empty data
     await expect(visitorApprovalService.pollApprovalStatus(9)).rejects.toBe(backendError);
     await expect(notificationService.getAll()).rejects.toBe(backendError);
     await expect(notificationService.getUnreadCount()).rejects.toBe(backendError);
-    await expect(notificationService.getPreferences()).rejects.toBe(backendError);
   });
 
   it('does not substitute sample vendor catalog data when the API is unavailable', async () => {

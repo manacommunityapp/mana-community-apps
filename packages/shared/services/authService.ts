@@ -1,3 +1,4 @@
+import { communityJoinService } from './communityJoinService';
 import axios from 'axios';
 import api, { tokenStore } from './apiClient';
 import { currentAppId } from '@/platform/currentApp';
@@ -171,28 +172,9 @@ export const authService = {
     return res.data;
   },
 
-  async joinCommunity(params: {
-    inviteCode: string;
-    flatNo?: string;
-    block?: string;
-  }): Promise<UserProfileResponse> {
-    const code = params.inviteCode.trim().toUpperCase();
-    let communityId: number | undefined;
-    try {
-      const community = await authService.lookupCommunity(code);
-      communityId = Number(community.id || community.communityId || community.id);
-    } catch {
-      // Lookup failed or not strictly required by join endpoint
-    }
-
-    await api.post('/communities/join', {
-      inviteCode: code,
-      ...(communityId ? { communityId } : {}),
-      flatNo: params.flatNo?.trim() || undefined,
-      block: params.block?.trim() || undefined,
-    });
-
-    return authService.getProfile();
+  /** Sends a join request; the society's admin approves it before you get access. */
+  async joinCommunity(params: { inviteCode: string; flatNo?: string; block?: string }) {
+    return communityJoinService.request({ inviteCode: params.inviteCode, flatNo: params.flatNo ?? '', block: params.block });
   },
 
   async submitKyc(data: SubmitKycPayload): Promise<UserProfileResponse> {

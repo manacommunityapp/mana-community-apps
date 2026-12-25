@@ -92,6 +92,52 @@ export interface SupplierAuction {
   won: boolean;
 }
 
+export interface SupplierCatalogProduct {
+  id: number;
+  supplierId: number;
+  supplierName: string;
+  name: string;
+  description?: string;
+  category: string;
+  unit: string;
+  wholesalePrice: number;
+  retailPrice?: number;
+  moq: number;
+  gstPercent: number;
+  leadTimeDays: number;
+  inStock: boolean;
+  createdAt: string;
+}
+
+export interface SupplierCatalogProductInput {
+  supplierId?: number;
+  name: string;
+  description?: string;
+  category: string;
+  unit: string;
+  wholesalePrice: number;
+  retailPrice?: number;
+  moq?: number;
+  gstPercent?: number;
+  leadTimeDays?: number;
+  inStock?: boolean;
+}
+
+export interface SupplierFeedbackEvent {
+  id: number;
+  supplierId: number;
+  poId?: number;
+  rfqId?: number;
+  communityId: number;
+  eventType: string;
+  numericValue?: number;
+  onTimeFlag?: boolean;
+  notes?: string;
+  supplierResponse?: string;
+  supplierRespondedAt?: string;
+  createdAt: string;
+}
+
 export interface QuoteLineInput {
   rfqItemId: number;
   pricePerUnit: number;
@@ -190,6 +236,31 @@ export const supplierProcurementService = {
 
   async acknowledge(poId: number): Promise<SupplierPurchaseOrder> {
     const res = await api.post<SupplierPurchaseOrder>(`${BASE}/purchase-orders/${poId}/acknowledge`);
+    return res.data;
+  },
+
+  async products(): Promise<SupplierCatalogProduct[]> {
+    const res = await api.get<SupplierCatalogProduct[]>(`${BASE}/products`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async createProduct(input: SupplierCatalogProductInput): Promise<SupplierCatalogProduct> {
+    const res = await api.post<SupplierCatalogProduct>(`${BASE}/products`, input);
+    return res.data;
+  },
+
+  async updateProduct(productId: number, input: Partial<SupplierCatalogProductInput>): Promise<SupplierCatalogProduct> {
+    const res = await api.put<SupplierCatalogProduct>(`${BASE}/products/${productId}`, input);
+    return res.data;
+  },
+
+  async performance(): Promise<SupplierFeedbackEvent[]> {
+    const res = await api.get<SupplierFeedbackEvent[]>(`${BASE}/performance`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async respondPerformance(eventId: number, response: string): Promise<SupplierFeedbackEvent> {
+    const res = await api.post<SupplierFeedbackEvent>(`${BASE}/performance/${eventId}/response`, { response });
     return res.data;
   },
 };

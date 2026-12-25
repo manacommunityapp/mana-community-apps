@@ -104,10 +104,10 @@ export const communityOpsService = {
     apiClient.get<StaffShiftStatus>('/staff/attendance/status').then(r => r.data),
 
   clockIn: (): Promise<StaffShiftStatus> =>
-    apiClient.post<StaffShiftStatus>('/staff/attendance/clock-in').then(r => r.data),
+    apiClient.post<StaffShiftStatus>('/staff/attendance/clock-in', {}).then(r => r.data),
 
   clockOut: (): Promise<StaffShiftStatus> =>
-    apiClient.post<StaffShiftStatus>('/staff/attendance/clock-out').then(r => r.data),
+    apiClient.post<StaffShiftStatus>('/staff/attendance/clock-out', {}).then(r => r.data),
 
   // Watchlist check
   checkWatchlist: (identifier: string): Promise<WatchlistCheckResult> =>

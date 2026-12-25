@@ -1,8 +1,10 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { RADIUS, SHADOWS, FONTS } from "@/constants/config";
+import { LoadFailed } from "@/components/common/LoadFailed";
+import { admissionStatusLabel, healthService, indianDate, isoFromIndianDate } from "@/services/healthService";
 import { WardType, IpdAdmissionDto } from "@/types/health";
 
 const DEPARTMENTS = [
@@ -11,11 +13,11 @@ const DEPARTMENTS = [
   "Urology", "Nephrology", "Pulmonology", "ENT"
 ];
 
-const WARD_OPTIONS: { type: WardType; label: string; desc: string; price: string; icon: string; color: string; bg: string }[] = [
-  { type: "GENERAL", label: "General Ward", desc: "Shared 6-bed bay with nursing care.", price: "₹1,200/day", icon: "people", color: "#374151", bg: "#F9FAFB" },
-  { type: "SEMI_PRIVATE", label: "Semi-Private", desc: "2-bed room with attached bath.", price: "₹2,500/day", icon: "bed", color: "#0D9488", bg: "#F0FDFA" },
-  { type: "PRIVATE", label: "Private Room", desc: "Single-occupancy room, attendant cot.", price: "₹4,500/day", icon: "home", color: "#2563EB", bg: "#EFF6FF" },
-  { type: "ICU", label: "ICU / Critical", desc: "24x7 monitoring, ventilator support.", price: "₹8,000+/day", icon: "pulse", color: "#DC2626", bg: "#FEF2F2" },
+const WARD_OPTIONS: { type: WardType; label: string; desc: string; icon: string; color: string; bg: string }[] = [
+  { type: "GENERAL", label: "General Ward", desc: "Shared room with nursing care.", icon: "people", color: "#374151", bg: "#F9FAFB" },
+  { type: "SEMI_PRIVATE", label: "Semi-Private", desc: "2-bed room with attached bath.", icon: "bed", color: "#0D9488", bg: "#F0FDFA" },
+  { type: "PRIVATE", label: "Private Room", desc: "Single-occupancy room, attendant cot.", icon: "home", color: "#2563EB", bg: "#EFF6FF" },
+  { type: "ICU", label: "ICU / Critical", desc: "24x7 monitoring, ventilator support.", icon: "pulse", color: "#DC2626", bg: "#FEF2F2" },
 ];
 
 export default function IpdAdmissionScreen() {
@@ -31,16 +33,49 @@ export default function IpdAdmissionScreen() {
   const [contactPhone, setContactPhone] = useState("");
   const [admission, setAdmission] = useState<IpdAdmissionDto | null>(null);
   const [loading, setLoading] = useState(false);
+  const [mine, setMine] = useState<IpdAdmissionDto[]>([]);
+  const [mineFailed, setMineFailed] = useState(false);
+
+  const loadMine = useCallback(async () => {
+    setMineFailed(false);
+    try {
+      setMine(await healthService.getMyAdmissions());
+    } catch {
+      setMineFailed(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMine();
+  }, [loadMine]);
 
   const handleSubmit = async () => {
     if (!patientName.trim() || !department || !hospital.trim() || !contactPhone.trim()) {
       Alert.alert("Missing Info", "Patient name, department, hospital and contact phone are required.");
       return;
     }
-    Alert.alert(
-      "Direct Hospital Coordination Required",
-      `Online IPD bed reservation is not active for ${hospital.trim()}. Please call the hospital admission desk directly to confirm ${wardType} availability.`
-    );
+    const date = isoFromIndianDate(expectedDate);
+    if (expectedDate.trim() && (!date || date < indianDate(0))) {
+      Alert.alert("Check the date", "Enter today or a later day as DD/MM/YYYY, or leave it empty.");
+      return;
+    }
+    setLoading(true);
+    try {
+      setAdmission(await healthService.requestAdmission({
+        patientName: patientName.trim(),
+        hospitalName: hospital.trim(),
+        department,
+        admissionReason: admissionReason.trim() || undefined,
+        wardPreference: wardType,
+        expectedAdmissionDate: date ?? undefined,
+        attendingDoctorName: doctorName.trim() || undefined,
+        contactPhone: contactPhone.trim(),
+      }));
+    } catch (e) {
+      Alert.alert("Request not sent", e instanceof Error && e.message ? e.message : "Please try again, or call the hospital's admission desk.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (admission) {
@@ -49,8 +84,8 @@ export default function IpdAdmissionScreen() {
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.successCard}>
             <Ionicons name="checkmark-circle" size={52} color="#FFFFFF" />
-            <Text style={styles.successTitle}>Admission Request Submitted</Text>
-            <Text style={styles.successSub}>The hospital will confirm within 2–4 hours</Text>
+            <Text style={styles.successTitle}>Request sent to your society office</Text>
+            <Text style={styles.successSub}>The hospital has not been contacted and no bed is reserved yet.</Text>
           </View>
 
           <View style={styles.summaryCard}>
@@ -58,9 +93,9 @@ export default function IpdAdmissionScreen() {
               ["Patient", admission.patientName],
               ["Hospital", admission.hospitalName],
               ["Department", admission.department],
-              ["Ward", admission.wardType],
+              ["Ward", WARD_OPTIONS.find(w => w.type === admission.wardType)?.label ?? admission.wardType],
               ["Reason", admission.admissionReason || "—"],
-              ["Status", "REQUESTED — Pending Hospital Confirmation"],
+              ["Status", admissionStatusLabel(admission.status)],
             ].map(([k, v]) => (
               <View key={k} style={styles.summaryRow}>
                 <Text style={styles.summaryKey}>{k}</Text>
@@ -71,7 +106,7 @@ export default function IpdAdmissionScreen() {
 
           <View style={styles.nextStepsCard}>
             <Text style={styles.nextStepsTitle}>Next Steps</Text>
-            {["Hospital coordinator will call within 4 hrs", "Carry ID proof and doctor's referral", "Pre-admission tests may be required", "Insurance pre-authorization if applicable"].map((s, i) => (
+            {["Call the hospital's admission desk to check for a bed", "Keep ID proof and the doctor's referral ready", "Ask the hospital if any tests are needed first", "If you have insurance, ask about approval before admission"].map((s, i) => (
               <View key={i} style={styles.nextRow}>
                 <View style={styles.nextNum}>
                   <Text style={styles.nextNumText}>{i + 1}</Text>
@@ -99,7 +134,7 @@ export default function IpdAdmissionScreen() {
               <Text style={[styles.stepNum, step >= s && styles.stepNumActive]}>{s}</Text>
             </View>
             <Text style={[styles.stepLabel, step >= s && styles.stepLabelActive]}>
-              {s === 1 ? "Dept & Hospital" : s === 2 ? "Patient Info" : "Ward & Date"}
+              {s === 1 ? "Hospital" : s === 2 ? "Patient" : "Ward & Date"}
             </Text>
             {s < 3 && <View style={[styles.stepConnector, step > s && styles.stepConnectorActive]} />}
           </View>
@@ -109,6 +144,18 @@ export default function IpdAdmissionScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {step === 1 && (
           <>
+            <View style={styles.nextStepsCard}>
+              <Text style={styles.nextStepsTitle}>Help with a hospital admission</Text>
+              <Text style={styles.nextText}>This asks your society office for help. It does not reserve a bed. In an emergency call 108.</Text>
+            </View>
+            {mineFailed && <LoadFailed onRetry={loadMine} message="Could not load your earlier requests." />}
+            {mine.length > 0 && <Text style={styles.sectionTitle}>Your requests</Text>}
+            {mine.map(a => (
+              <View key={a.admissionUuid} style={styles.summaryCard}>
+                <Text style={styles.wardLabel}>{a.hospitalName}</Text>
+                <Text style={styles.wardDesc}>{[a.patientName, a.expectedAdmissionDate, admissionStatusLabel(a.status)].filter(Boolean).join(" · ")}</Text>
+              </View>
+            ))}
             <Text style={styles.sectionTitle}>Select Department</Text>
             <View style={styles.deptGrid}>
               {DEPARTMENTS.map(d => (
@@ -146,28 +193,28 @@ export default function IpdAdmissionScreen() {
           <>
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Patient Full Name *</Text>
-              <TextInput style={styles.input} value={patientName} onChangeText={setPatientName} placeholder="Name as on ID" />
+              <TextInput style={styles.input} value={patientName} maxLength={120} onChangeText={setPatientName} placeholder="Name as on ID" />
             </View>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Reason for Admission *</Text>
-              <TextInput style={[styles.input, styles.inputMultiline]} value={admissionReason} onChangeText={setAdmissionReason} placeholder="Diagnosis or reason (e.g. knee replacement surgery)" multiline numberOfLines={3} />
+              <Text style={styles.inputLabel}>Reason for Admission</Text>
+              <TextInput style={[styles.input, styles.inputMultiline]} value={admissionReason} maxLength={1000} onChangeText={setAdmissionReason} placeholder="Diagnosis or reason (e.g. knee replacement surgery)" multiline numberOfLines={3} />
             </View>
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Attending Doctor Name</Text>
-              <TextInput style={styles.input} value={doctorName} onChangeText={setDoctorName} placeholder="Doctor who referred / will treat" />
+              <TextInput style={styles.input} value={doctorName} maxLength={120} onChangeText={setDoctorName} placeholder="Doctor who referred / will treat" />
             </View>
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Contact Phone *</Text>
-              <TextInput style={styles.input} value={contactPhone} onChangeText={setContactPhone} placeholder="+91 XXXXX XXXXX" keyboardType="phone-pad" />
+              <TextInput style={styles.input} value={contactPhone} maxLength={20} onChangeText={setContactPhone} placeholder="+91 XXXXX XXXXX" keyboardType="phone-pad" />
             </View>
             <View style={styles.btnRow}>
               <TouchableOpacity style={styles.prevBtn} onPress={() => setStep(1)}>
                 <Text style={styles.prevBtnText}>← Back</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.nextBtn, { flex: 2 }, (!patientName || !contactPhone) && styles.nextBtnDisabled]}
+                style={[styles.nextBtn, { flex: 2 }, (!patientName.trim() || !contactPhone.trim()) && styles.nextBtnDisabled]}
                 onPress={() => setStep(3)}
-                disabled={!patientName || !contactPhone}
+                disabled={!patientName.trim() || !contactPhone.trim()}
               >
                 <Text style={styles.nextBtnText}>Next: Ward & Date →</Text>
               </TouchableOpacity>
@@ -190,7 +237,6 @@ export default function IpdAdmissionScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.wardLabel}>{w.label}</Text>
                     <Text style={styles.wardDesc}>{w.desc}</Text>
-                    <Text style={[styles.wardPrice, { color: w.color }]}>{w.price}</Text>
                   </View>
                   {wardType === w.type && <Ionicons name="checkmark-circle" size={20} color="#0D9488" />}
                 </TouchableOpacity>
@@ -198,8 +244,9 @@ export default function IpdAdmissionScreen() {
 
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>Expected Admission Date</Text>
-              <TextInput style={styles.input} value={expectedDate} onChangeText={setExpectedDate} placeholder="DD/MM/YYYY" />
+              <TextInput style={styles.input} value={expectedDate} maxLength={10} onChangeText={setExpectedDate} placeholder="DD/MM/YYYY" />
             </View>
+            <Text style={styles.wardDesc}>Your society admins will see your name and phone number, the patient, hospital, department, ward and date. They are not told the reason for admission.</Text>
 
             <View style={styles.btnRow}>
               <TouchableOpacity style={styles.prevBtn} onPress={() => setStep(2)}>
@@ -211,7 +258,7 @@ export default function IpdAdmissionScreen() {
                 disabled={loading}
               >
                 <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-                <Text style={styles.submitBtnText}>{loading ? "Submitting…" : "Submit Admission Request"}</Text>
+                <Text style={styles.submitBtnText}>{loading ? "Sending…" : "Send to society office"}</Text>
               </TouchableOpacity>
             </View>
           </>
@@ -240,12 +287,6 @@ const styles = StyleSheet.create({
   deptChipActive: { backgroundColor: "#0D9488", borderColor: "#0D9488" },
   deptChipText: { fontSize: 12, fontWeight: "600", color: "#374151", fontFamily: FONTS.medium },
   deptChipTextActive: { color: "#FFFFFF" },
-  bedBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10, borderWidth: 1 },
-  bedBadgeText: { fontSize: 10, fontWeight: "700" },
-  hospitalCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: RADIUS.sm, padding: 12, flexDirection: "row", alignItems: "center", gap: 10 },
-  hospitalCardActive: { borderColor: "#0D9488", backgroundColor: "#F0FDFA" },
-  hospitalName: { fontSize: 13, fontWeight: "600", color: "#374151", fontFamily: FONTS.medium },
-  hospitalNameActive: { color: "#0D9488" },
   inputGroup: { gap: 4 },
   inputLabel: { fontSize: 13, fontWeight: "600", color: "#374151", fontFamily: FONTS.semiBold },
   input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E8F0", borderRadius: RADIUS.sm, padding: 12, fontSize: 13, color: "#0F172A", fontFamily: FONTS.regular },
@@ -255,7 +296,6 @@ const styles = StyleSheet.create({
   wardIcon: { width: 46, height: 46, borderRadius: 14, justifyContent: "center", alignItems: "center" },
   wardLabel: { fontSize: 14, fontWeight: "bold", color: "#0F172A", fontFamily: FONTS.bold },
   wardDesc: { fontSize: 12, color: "#475569", marginTop: 1, fontFamily: FONTS.regular },
-  wardPrice: { fontSize: 12, fontWeight: "700", marginTop: 2, fontFamily: FONTS.semiBold },
   btnRow: { flexDirection: "row", gap: 10 },
   nextBtn: { flex: 1, backgroundColor: "#0D9488", padding: 14, borderRadius: RADIUS.squircle, alignItems: "center", justifyContent: "center" },
   nextBtnDisabled: { opacity: 0.5 },
@@ -264,7 +304,6 @@ const styles = StyleSheet.create({
   prevBtnText: { color: "#374151", fontWeight: "600", fontSize: 13, fontFamily: FONTS.medium },
   submitBtn: { backgroundColor: "#0D9488", padding: 14, borderRadius: RADIUS.squircle, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   submitBtnText: { color: "#FFFFFF", fontWeight: "bold", fontSize: 13, fontFamily: FONTS.bold },
-  // success
   successCard: { backgroundColor: "#0D9488", borderRadius: RADIUS.xl, padding: 28, alignItems: "center", gap: 8, ...SHADOWS.md },
   successTitle: { color: "#FFFFFF", fontSize: 18, fontWeight: "bold", fontFamily: FONTS.displayBold },
   successSub: { color: "#CCFBF1", fontSize: 13, fontFamily: FONTS.medium },

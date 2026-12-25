@@ -14,6 +14,7 @@ import { COLORS, SHADOWS, RADIUS, SPACING } from '@/constants/config';
 import { GUARD_COLORS } from '@/constants/guardTheme';
 import { useAuth } from '@/hooks/useAuth';
 import {
+  openHandoverItems,
   shiftHandoverService,
   type ShiftHandover,
   type ShiftType,
@@ -42,7 +43,13 @@ const CATEGORY_META: Record<ItemCategory, { icon: IoniconsName; label: string }>
   INCIDENT:    { icon: 'warning-outline',             label: 'guardHandover.catIncident'    },
   MAINTENANCE: { icon: 'construct-outline',           label: 'guardHandover.catMaintenance' },
   OTHER:       { icon: 'ellipsis-horizontal-outline', label: 'guardHandover.catOther'       },
+  OPEN_VISITOR:       { icon: 'person-outline',        label: 'guardHandover.catVisitor'     },
+  UNCOLLECTED_PARCEL: { icon: 'cube-outline',          label: 'guardHandover.catParcel'      },
+  OFFLINE_HARDWARE:   { icon: 'construct-outline',     label: 'guardHandover.catMaintenance' },
 };
+
+/** What a guard can pick when writing a log; the portal's own names are display-only. */
+const PICKABLE_CATEGORIES: ItemCategory[] = ['VISITOR', 'VEHICLE', 'INCIDENT', 'MAINTENANCE', 'OTHER'];
 
 const PRIORITY_META: Record<ItemPriority, { color: string; bg: string; label: string; border: string }> = {
   HIGH:   { color: '#DC2626', bg: '#FEE2E2', label: 'guardHandover.high',   border: '#FCA5A5' },
@@ -74,15 +81,20 @@ interface HandoverCardProps {
   onToggle: () => void;
   ackLoading: boolean;
   ackError: string;
+  confirmed: ReadonlySet<number>;
+  onToggleItem: (itemId: number) => void;
   onAcknowledge: () => void;
   showAck?: boolean;
 }
 
 function HandoverCard({
-  item, expanded, onToggle, ackLoading, ackError, onAcknowledge, showAck = true,
+  item, expanded, onToggle, ackLoading, ackError, confirmed, onToggleItem, onAcknowledge, showAck = true,
 }: HandoverCardProps) {
   const sm = SHIFT_META[item.shiftType];
   const pending = item.status === 'PENDING';
+  const canAck = pending && showAck;
+  const openItems = openHandoverItems(item);
+  const leftToConfirm = openItems.filter(it => !confirmed.has(it.id)).length;
   const isToday = item.date === TODAY;
 
   return (
@@ -102,10 +114,10 @@ function HandoverCard({
           <Text style={[c.shiftPillText, { color: sm.color }]}>{t(sm.label)}</Text>
         </View>
         <View style={c.cardMeta}>
-          <Text style={c.guardName}>{item.outgoingGuardName}</Text>
+          {!!item.outgoingGuardName && <Text style={c.guardName}>{item.outgoingGuardName}</Text>}
           <Text style={c.handoverSub}>
             {!isToday ? fmtDate(item.date) + ' · ' : ''}
-            {item.handoverTime} · {item.items.length} item{item.items.length !== 1 ? 's' : ''}
+            {item.handoverTime ? item.handoverTime + ' · ' : ''}{item.items.length} item{item.items.length !== 1 ? 's' : ''}
           </Text>
         </View>
         <View style={[c.statusChip, { backgroundColor: pending ? '#FEF3C7' : '#D1FAE5' }]}>
@@ -123,11 +135,26 @@ function HandoverCard({
       {/* Expanded detail */}
       {expanded && (
         <View style={c.itemsBody}>
+          {canAck && openItems.length > 0 && (
+            <Text style={c.confirmHint}>{t('guardHandover.confirmOpenItems')}</Text>
+          )}
+
           {item.items.map((it, idx) => {
             const cat = CATEGORY_META[it.category] ?? CATEGORY_META.OTHER;
-            const pri = PRIORITY_META[it.priority];
+            const pri = PRIORITY_META[it.priority] ?? PRIORITY_META.MEDIUM;
+            const mustConfirm = canAck && !it.resolvedBefore;
+            const ticked = confirmed.has(it.id);
             return (
-              <View key={it.id ?? idx} style={c.itemRow}>
+              <TouchableOpacity
+                key={it.id ?? idx}
+                style={c.itemRow}
+                onPress={() => onToggleItem(it.id)}
+                disabled={!mustConfirm || ackLoading}
+                activeOpacity={0.7}
+                accessibilityRole={mustConfirm ? 'checkbox' : undefined}
+                accessibilityState={mustConfirm ? { checked: ticked, disabled: ackLoading } : undefined}
+                accessibilityLabel={mustConfirm ? it.description : undefined}
+              >
                 <View style={c.itemIconBox}>
                   <Ionicons name={cat.icon} size={14} color={GUARD_COLORS.accent} />
                 </View>
@@ -146,7 +173,14 @@ function HandoverCard({
                     )}
                   </View>
                 </View>
-              </View>
+                {mustConfirm && (
+                  <Ionicons
+                    name={ticked ? 'checkbox' : 'square-outline'}
+                    size={26}
+                    color={ticked ? '#059669' : COLORS.textMuted}
+                  />
+                )}
+              </TouchableOpacity>
             );
           })}
 
@@ -174,11 +208,17 @@ function HandoverCard({
             </View>
           ) : null}
 
-          {pending && showAck && (
+          {canAck && leftToConfirm > 0 && (
+            <Text style={c.confirmLeft}>{t('guardHandover.leftToConfirm', { left: leftToConfirm })}</Text>
+          )}
+
+          {canAck && (
             <TouchableOpacity
-              style={[c.ackBtn, ackLoading && { opacity: 0.7 }]}
+              style={[c.ackBtn, (ackLoading || leftToConfirm > 0) && { opacity: 0.5 }]}
               onPress={onAcknowledge}
-              disabled={ackLoading}
+              disabled={ackLoading || leftToConfirm > 0}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: ackLoading || leftToConfirm > 0 }}
             >
               {ackLoading ? (
                 <ActivityIndicator size="small" color="#fff" />
@@ -211,6 +251,9 @@ export default function GuardHandoverScreen() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [ackingId, setAckingId] = useState<number | null>(null);
   const [ackErrors, setAckErrors] = useState<Map<number, string>>(new Map());
+  // Item ids are unique across handovers, so one set covers every card. A reload
+  // keeps the ticks; an item added since then arrives unticked.
+  const [confirmed, setConfirmed] = useState<ReadonlySet<number>>(new Set());
 
   // Create form
   const [showCreate, setShowCreate] = useState(false);
@@ -248,11 +291,20 @@ export default function GuardHandoverScreen() {
     loadData(true);
   }, [loadData]);
 
-  const handleAcknowledge = async (id: number) => {
+  const toggleConfirmed = (itemId: number) =>
+    setConfirmed(prev => {
+      const next = new Set(prev);
+      if (!next.delete(itemId)) next.add(itemId);
+      return next;
+    });
+
+  const handleAcknowledge = async (handover: ShiftHandover) => {
+    const id = handover.id;
+    const ticked = openHandoverItems(handover).map(it => it.id).filter(itemId => confirmed.has(itemId));
     setAckingId(id);
     setAckErrors(prev => { const m = new Map(prev); m.delete(id); return m; });
     try {
-      const updated = await shiftHandoverService.acknowledgeHandover(id);
+      const updated = await shiftHandoverService.acknowledgeHandover(id, ticked);
       setTodayList(prev => prev.map(h => h.id === id ? updated : h));
       loadData(true);
     } catch (err: any) {
@@ -261,6 +313,8 @@ export default function GuardHandoverScreen() {
         m.set(id, err?.message || 'Could not acknowledge handover.');
         return m;
       });
+      // The list may have changed under us; show the current one.
+      loadData(true);
     } finally {
       setAckingId(null);
     }
@@ -392,7 +446,9 @@ export default function GuardHandoverScreen() {
                 onToggle={() => setExpandedId(expandedId === h.id ? null : h.id)}
                 ackLoading={ackingId === h.id}
                 ackError={ackErrors.get(h.id) ?? ''}
-                onAcknowledge={() => handleAcknowledge(h.id)}
+                confirmed={confirmed}
+                onToggleItem={toggleConfirmed}
+                onAcknowledge={() => handleAcknowledge(h)}
                 showAck={tab === 'today'}
               />
             ))
@@ -458,7 +514,7 @@ export default function GuardHandoverScreen() {
 
                   <Text style={s.miniLabel}>{t('guardHandover.category')}</Text>
                   <View style={s.chipRow}>
-                    {(Object.keys(CATEGORY_META) as ItemCategory[]).map(cat => {
+                    {PICKABLE_CATEGORIES.map(cat => {
                       const sel = item.category === cat;
                       return (
                         <TouchableOpacity
@@ -623,6 +679,8 @@ const c = StyleSheet.create({
   incomingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   incomingText: { fontSize: 11, color: COLORS.textMuted, fontWeight: '500' },
   ackTimeText: { fontSize: 11, color: COLORS.textMuted },
+  confirmHint: { fontSize: 13, fontWeight: '600', color: COLORS.text },
+  confirmLeft: { fontSize: 12, fontWeight: '600', color: '#92400E', textAlign: 'center' },
   ackErrorRow: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: COLORS.errorLight, borderRadius: RADIUS.md,

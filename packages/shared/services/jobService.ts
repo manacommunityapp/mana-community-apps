@@ -6,6 +6,13 @@ import type {
 
 const EMPTY_PAGE: PageResponse<any> = { content: [], totalElements: 0, totalPages: 0, page: 0, number: 0, size: 20 };
 
+/** The server answers job lists as plain arrays; the screens page through PageResponse. */
+export function toPage<T>(data: any): PageResponse<T> {
+  if (data && Array.isArray(data.content)) return data as PageResponse<T>;
+  const rows: T[] = Array.isArray(data) ? data : [];
+  return { content: rows, totalElements: rows.length, totalPages: rows.length ? 1 : 0, page: 0, number: 0, size: rows.length || 20 };
+}
+
 export const jobService = {
   async getJobs(
     category?: string,
@@ -16,9 +23,9 @@ export const jobService = {
   ): Promise<PageResponse<JobDto>> {
     try {
       const res = await api.get<PageResponse<JobDto>>('/jobs', {
-        params: { category, jobType, payType, search, page, size: 20, status: 'OPEN' },
+        params: { category, jobType, payType, q: search, page, size: 20, status: 'OPEN' },
       });
-      return res.data;
+      return toPage(res.data);
     } catch {
       return EMPTY_PAGE;
     }
@@ -34,7 +41,7 @@ export const jobService = {
       const res = await api.get<PageResponse<JobDto>>('/jobs/mine', {
         params: { page, size: 20 },
       });
-      return res.data;
+      return toPage(res.data);
     } catch {
       return EMPTY_PAGE;
     }
@@ -45,7 +52,7 @@ export const jobService = {
       const res = await api.get<PageResponse<JobApplicationDto>>('/jobs/applications/mine', {
         params: { page, size: 20 },
       });
-      return res.data;
+      return toPage(res.data);
     } catch {
       return EMPTY_PAGE;
     }

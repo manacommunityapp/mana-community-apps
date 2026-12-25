@@ -1,10 +1,14 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert,
+  Modal, TextInput, ActivityIndicator, RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SHADOWS } from '@/constants/config';
+import procurementHubService from '@/services/procurementHubService';
+import type { MsmeFinanceApplication } from '@/types/procurement';
 
 interface FinanceProduct {
   id: string;
@@ -119,20 +123,81 @@ function fmt(n: number) {
   return `₹${n}`;
 }
 
-function handleApply(product: FinanceProduct) {
-  Alert.alert(
-    product.title,
-    `We'll connect you with our lending partners for ${product.title}.\n\nA Mana representative will call you within 1 business day to guide you through the application.`,
-    [
-      { text: 'Not Now', style: 'cancel' },
-      { text: 'Request Callback', style: 'default' },
-    ],
-  );
-}
+const APP_STATUS_COLORS: Record<string, { bg: string; text: string }> = {
+  REQUESTED:           { bg: '#EFF6FF', text: '#1D4ED8' },
+  DOCUMENTS_SUBMITTED: { bg: '#EEF2FF', text: '#4F46E5' },
+  UNDER_REVIEW:        { bg: '#FEF3C7', text: '#92400E' },
+  APPROVED:            { bg: '#DCFCE7', text: '#166534' },
+  DISBURSED:           { bg: '#D1FAE5', text: '#065F46' },
+  REJECTED:            { bg: '#FEE2E2', text: '#991B1B' },
+  CANCELLED:           { bg: '#F3F4F6', text: '#4B5563' },
+};
 
 export default function ProcurementFinance() {
+  const qc = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<FinanceProduct | null>(null);
+  const [partnerName, setPartnerName] = useState('KredX');
+  const [amountInput, setAmountInput] = useState('');
+  const [tenureInput, setTenureInput] = useState('6');
+  const [gstInput, setGstInput] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [notesInput, setNotesInput] = useState('');
+
+  const { data: eligibility, refetch: refetchElig } = useQuery({
+    queryKey: ['procurement-finance-eligibility'],
+    queryFn: procurementHubService.getFinanceEligibility,
+  });
+
+  const { data: applications = [], refetch: refetchApps } = useQuery({
+    queryKey: ['procurement-finance-applications'],
+    queryFn: procurementHubService.getFinanceApplications,
+  });
+
+  const submitMut = useMutation({
+    mutationFn: () => {
+      if (!selectedProduct) throw new Error('Select a product');
+      return procurementHubService.submitFinanceApplication({
+        productId: selectedProduct.id,
+        productTitle: selectedProduct.title,
+        partnerName,
+        requestedAmount: amountInput ? Number(amountInput) : undefined,
+        tenureMonths: tenureInput ? parseInt(tenureInput, 10) : undefined,
+        gstNumber: gstInput.trim() || undefined,
+        applicantPhone: phoneInput.trim() || undefined,
+        notes: notesInput.trim() || undefined,
+      });
+    },
+    onSuccess: (app) => {
+      qc.invalidateQueries({ queryKey: ['procurement-finance-applications'] });
+      setSelectedProduct(null);
+      setAmountInput('');
+      setNotesInput('');
+      Alert.alert(
+        'Referral Logged',
+        `Reference ${app.partnerReference || `#${app.id}`} created with ${app.partnerName}. Mana does not lend directly; the partner reviews eligibility and terms.`,
+      );
+    },
+    onError: (e: any) => Alert.alert('Error', e?.message || 'Could not submit finance referral.'),
+  });
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await Promise.all([refetchElig(), refetchApps()]);
+    setRefreshing(false);
+  }, [refetchElig, refetchApps]);
+
+  function openApplyModal(product: FinanceProduct) {
+    setSelectedProduct(product);
+    setPartnerName(PARTNERS[0].name);
+  }
+
   return (
-    <ScrollView style={s.container} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={s.container}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563EB']} tintColor="#2563EB" />}
+    >
       {/* Header */}
       <LinearGradient colors={['#1E3A5F', '#2563EB', '#0EA5E9']} style={s.header}>
         <View style={s.headerIcon}>
@@ -146,17 +211,62 @@ export default function ProcurementFinance() {
       <View style={s.whyCard}>
         <Text style={s.whyTitle}>💡 Bridge your procurement cash gap</Text>
         <Text style={s.whyText}>
-          Association procurement often strains monthly budgets. Finance solutions let you
-          procure at the right time, pay suppliers on time, and manage cash flow smoothly —
-          without dipping into maintenance fund reserves.
+          Association procurement often strains monthly budgets. Mana connects you with regulated
+          lending partners — we never hold customer funds or guarantee loan approval.
         </Text>
       </View>
+
+      {/* Live Eligibility Summary */}
+      {eligibility && (
+        <View style={s.eligCard}>
+          <Text style={s.eligTitle}>
+            {eligibility.ready ? '✅ Community Readiness: Ready' : '📋 Readiness Checklist'}
+          </Text>
+          <Text style={{ fontSize: 12, color: '#166534', marginBottom: 8 }}>
+            {eligibility.fulfilledPOs} fulfilled POs · ₹{eligibility.totalSpend.toLocaleString('en-IN')} spend · {eligibility.activeSuppliers} verified suppliers
+          </Text>
+          {eligibility.checks.map((c, i) => (
+            <View key={i} style={s.eligRow}>
+              <Ionicons name={c.met ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={c.met ? '#059669' : '#D97706'} />
+              <Text style={[s.eligText, { flex: 1 }]}>{c.label} ({c.detail})</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {/* Tracked Applications */}
+      {applications.length > 0 && (
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>Your Referral Applications ({applications.length})</Text>
+          {applications.map((app: MsmeFinanceApplication) => {
+            const st = APP_STATUS_COLORS[app.status] ?? { bg: '#F3F4F6', text: '#374151' };
+            return (
+              <View key={app.id} style={s.appCard}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#111827' }}>{app.productTitle}</Text>
+                  <View style={{ backgroundColor: st.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: st.text }}>{app.status.replace(/_/g, ' ')}</Text>
+                  </View>
+                </View>
+                <Text style={{ fontSize: 12, color: '#4B5563', marginTop: 4 }}>
+                  Partner: {app.partnerName} {app.partnerReference ? `· Ref ${app.partnerReference}` : ''}
+                </Text>
+                {app.requestedAmount != null && (
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: '#1E3A5F', marginTop: 2 }}>
+                    Requested: ₹{app.requestedAmount.toLocaleString('en-IN')} {app.tenureMonths ? `· ${app.tenureMonths} mo` : ''}
+                  </Text>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
 
       {/* Finance products */}
       <View style={s.section}>
         <Text style={s.sectionTitle}>Finance Products</Text>
         {FINANCE_PRODUCTS.map(product => (
-          <ProductCard key={product.id} product={product} />
+          <ProductCard key={product.id} product={product} onApply={() => openApplyModal(product)} />
         ))}
       </View>
 
@@ -174,7 +284,7 @@ export default function ProcurementFinance() {
         </View>
         <Text style={s.partnerDisclosure}>
           * Mana is a referral platform. Loan approval, interest rates and terms are at the
-          discretion of lending partners. Interest rates shown are indicative.
+          discretion of regulated lending partners. Interest rates shown are indicative.
         </Text>
       </View>
 
@@ -183,10 +293,10 @@ export default function ProcurementFinance() {
         <Text style={s.sectionTitle}>How It Works</Text>
         <View style={s.howCard}>
           {[
-            { step: '1', title: 'Request Callback', desc: 'Tap "Apply" on any product and we schedule a call' },
+            { step: '1', title: 'Request Referral', desc: 'Submit a callback request for any finance product' },
             { step: '2', title: 'Document Verification', desc: 'Share your association registration and GST details' },
-            { step: '3', title: 'Instant Approval', desc: 'Get a credit decision within 24–48 hours' },
-            { step: '4', title: 'Funds Disbursed', desc: 'Amount credited to your association account' },
+            { step: '3', title: 'Partner Underwriting', desc: 'Regulated partner evaluates credit and terms' },
+            { step: '4', title: 'Track Status', desc: 'Monitor application progress directly inside Mana' },
           ].map((h, i) => (
             <View key={i} style={[s.howRow, i > 0 && s.howRowBorder]}>
               <View style={s.howStep}>
@@ -201,29 +311,46 @@ export default function ProcurementFinance() {
         </View>
       </View>
 
-      {/* Eligibility */}
-      <View style={s.eligCard}>
-        <Text style={s.eligTitle}>✅ Eligibility Checklist</Text>
-        {[
-          'Registered Housing Society or Association',
-          'Active GST Number',
-          'At least 6 months of procurement history',
-          '50+ units / active residents',
-          'No major defaults on existing loans',
-        ].map((item, i) => (
-          <View key={i} style={s.eligRow}>
-            <Ionicons name="checkmark-circle" size={16} color="#059669" />
-            <Text style={s.eligText}>{item}</Text>
+      {/* Apply / Referral Modal */}
+      <Modal visible={selectedProduct !== null} animationType="slide" transparent onRequestClose={() => setSelectedProduct(null)}>
+        <View style={s.modalBackdrop}>
+          <View style={s.modalSheet}>
+            <Text style={s.modalTitle}>{selectedProduct?.title}</Text>
+            <Text style={s.modalSub}>Select a lending partner and submit a referral request</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 10 }}>
+              {PARTNERS.map(p => (
+                <TouchableOpacity
+                  key={p.name}
+                  onPress={() => setPartnerName(p.name)}
+                  style={[s.partnerSelect, partnerName === p.name && s.partnerSelectActive]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: partnerName === p.name ? '#fff' : '#1E293B' }}>{p.name}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput style={s.modalInput} placeholder="Requested amount (₹)" keyboardType="decimal-pad" value={amountInput} onChangeText={setAmountInput} />
+            <TextInput style={s.modalInput} placeholder="Tenure (months)" keyboardType="number-pad" value={tenureInput} onChangeText={setTenureInput} />
+            <TextInput style={s.modalInput} placeholder="GST Number (optional)" autoCapitalize="characters" value={gstInput} onChangeText={setGstInput} />
+            <TextInput style={s.modalInput} placeholder="Contact phone (optional)" keyboardType="phone-pad" value={phoneInput} onChangeText={setPhoneInput} />
+            <TextInput style={[s.modalInput, { height: 64 }]} placeholder="Notes / PO reference" multiline value={notesInput} onChangeText={setNotesInput} />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+              <TouchableOpacity style={[s.ctaBtn, { flex: 1, backgroundColor: '#E5E7EB' }]} onPress={() => setSelectedProduct(null)}>
+                <Text style={{ color: '#111827', fontWeight: '700' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[s.ctaBtn, { flex: 1 }]} disabled={submitMut.isPending} onPress={() => submitMut.mutate()}>
+                {submitMut.isPending ? <ActivityIndicator color="#fff" /> : <Text style={s.ctaBtnText}>Submit Referral</Text>}
+              </TouchableOpacity>
+            </View>
           </View>
-        ))}
-      </View>
+        </View>
+      </Modal>
 
       <View style={{ height: 32 }} />
     </ScrollView>
   );
 }
 
-function ProductCard({ product }: { product: FinanceProduct }) {
+function ProductCard({ product, onApply }: { product: FinanceProduct; onApply: () => void }) {
   return (
     <View style={s.productCard}>
       {product.badge && (
@@ -269,7 +396,7 @@ function ProductCard({ product }: { product: FinanceProduct }) {
         ))}
       </View>
 
-      <TouchableOpacity style={s.ctaBtn} onPress={() => handleApply(product)}>
+      <TouchableOpacity style={s.ctaBtn} onPress={onApply}>
         <Text style={s.ctaBtnText}>{product.ctaLabel}</Text>
         <Ionicons name="arrow-forward" size={14} color="#fff" />
       </TouchableOpacity>
@@ -353,4 +480,26 @@ const s = StyleSheet.create({
   eligTitle: { fontSize: 14, fontWeight: '700', color: '#065F46', marginBottom: 10 },
   eligRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 6 },
   eligText: { fontSize: 13, color: '#166534' },
+  appCard: {
+    backgroundColor: '#fff', borderRadius: 12, padding: 12, marginBottom: 8,
+    borderWidth: 1, borderColor: '#E2E8F0',
+  },
+  modalBackdrop: {
+    flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20,
+    padding: 20, gap: 6,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: '#111827' },
+  modalSub: { fontSize: 12, color: '#6B7280' },
+  partnerSelect: {
+    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
+    backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1',
+  },
+  partnerSelectActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  modalInput: {
+    borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, color: '#111827',
+  },
 });

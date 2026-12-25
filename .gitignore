@@ -40,3 +40,7 @@ ios/
 # Expo
 expo-env.d.ts
 coverage/
+
+# Firebase (kept as the EAS file variable GOOGLE_SERVICES_JSON)
+google-services.json
+GoogleService-Info.plist

@@ -98,21 +98,37 @@ export default function GeneratorMaintenanceScreen() {
       Alert.alert('DG Started', `Run sheet started for ${selectedGen.name}. DG set is now ON LOAD.`);
       setRunModalVisible(false);
       loadData();
-    } catch {
-      Alert.alert('Error', 'Failed to start DG run');
+    } catch (e: any) {
+      Alert.alert('Not started', e?.response?.data?.message || 'Failed to start DG run');
     }
   };
 
-  const handleStopRun = async (logId: number) => {
+  // Stopping asks for the real readings: fuel left in the tank and units on the DG meter.
+  const [stopLogId, setStopLogId] = useState<number | null>(null);
+  const [stopFuel, setStopFuel] = useState('');
+  const [stopKwh, setStopKwh] = useState('');
+
+  const handleStopRun = (logId: number) => {
+    setStopFuel('');
+    setStopKwh('');
+    setStopLogId(logId);
+  };
+
+  const confirmStopRun = async () => {
+    if (stopLogId == null) return;
+    const fuel = parseFloat(stopFuel);
+    const kwh = parseFloat(stopKwh);
+    if (isNaN(fuel) || fuel < 0 || isNaN(kwh) || kwh < 0) {
+      Alert.alert('Readings needed', 'Enter the fuel left (litres) and the units generated (kWh) from the meter.');
+      return;
+    }
     try {
-      await generatorMaintenanceService.stopRunLog(logId, {
-        endFuelLiters: selectedGen ? selectedGen.currentFuelLiters - 25 : undefined,
-        kwhGenerated: 160,
-      });
+      await generatorMaintenanceService.stopRunLog(stopLogId, { endFuelLiters: fuel, kwhGenerated: kwh });
+      setStopLogId(null);
       Alert.alert('DG Stopped', 'Run sheet completed. Fuel consumption and run hours logged.');
       loadData();
-    } catch {
-      Alert.alert('Error', 'Failed to stop DG run');
+    } catch (e: any) {
+      Alert.alert('Not stopped', e?.response?.data?.message || 'Failed to stop DG run');
     }
   };
 
@@ -482,6 +498,43 @@ export default function GeneratorMaintenanceScreen() {
 
             <TouchableOpacity style={styles.submitModalBtn} onPress={handleStartRun}>
               <Text style={styles.submitModalText}>Engage DG & Start Logging</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={stopLogId != null} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Stop DG Run</Text>
+              <TouchableOpacity onPress={() => setStopLogId(null)}>
+                <Ionicons name="close" size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.inputLabel}>Fuel left in the tank (litres)</Text>
+            <TextInput
+              style={styles.input}
+              value={stopFuel}
+              onChangeText={setStopFuel}
+              keyboardType="decimal-pad"
+              placeholder="Read from the fuel gauge"
+              placeholderTextColor="#94A3B8"
+            />
+
+            <Text style={styles.inputLabel}>Units generated (kWh, from the DG meter)</Text>
+            <TextInput
+              style={styles.input}
+              value={stopKwh}
+              onChangeText={setStopKwh}
+              keyboardType="decimal-pad"
+              placeholder="Meter reading for this run"
+              placeholderTextColor="#94A3B8"
+            />
+
+            <TouchableOpacity style={styles.submitModalBtn} onPress={confirmStopRun}>
+              <Text style={styles.submitModalText}>Stop DG & Save Run</Text>
             </TouchableOpacity>
           </View>
         </View>

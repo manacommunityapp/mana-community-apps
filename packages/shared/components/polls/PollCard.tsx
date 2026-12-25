@@ -46,14 +46,6 @@ export function PollCard({ post, currentUserId, compact = true, onVoted }: PollC
     },
   });
 
-  const retractMutation = useMutation({
-    mutationFn: () => pollService.retractVote(post.id),
-    onSuccess: () => {
-      setSelected([]);
-      qc.invalidateQueries({ queryKey: ['feed'] });
-      qc.invalidateQueries({ queryKey: ['polls'] });
-    },
-  });
 
   const toggleOption = useCallback((id: number) => {
     if (isClosed || hasVoted) return;
@@ -140,18 +132,8 @@ export function PollCard({ post, currentUserId, compact = true, onVoted }: PollC
           {poll.totalVotes} vote{poll.totalVotes !== 1 ? 's' : ''}
         </Text>
 
-        {/* Retract vote */}
-        {hasVoted && !isClosed && (
-          <TouchableOpacity
-            onPress={() => retractMutation.mutate()}
-            disabled={retractMutation.isPending}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Text style={s.retract}>
-              {retractMutation.isPending ? '…' : 'Change vote'}
-            </Text>
-          </TouchableOpacity>
-        )}
+        {/* Votes are final: each vote gets a receipt and the server cannot take one back. */}
+        {hasVoted && !isClosed && <Text style={s.retract}>Your vote is recorded</Text>}
 
         {/* View full detail */}
         {compact && (
@@ -205,7 +187,7 @@ const s = StyleSheet.create({
   optionTextSelected:{ color: COLORS.primary, fontWeight: '600' },
   footer:            { flexDirection: 'row', alignItems: 'center', gap: 12 },
   totalVotes:        { fontSize: 12, color: COLORS.textMuted, flex: 1 },
-  retract:           { fontSize: 12, color: COLORS.textMuted, textDecorationLine: 'underline' },
+  retract:           { fontSize: 12, color: COLORS.textMuted },
   viewFull:          { fontSize: 12, color: COLORS.primary, fontWeight: '600' },
   voteBtn:           { backgroundColor: COLORS.primary, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   voteBtnDisabled:   { opacity: 0.7 },

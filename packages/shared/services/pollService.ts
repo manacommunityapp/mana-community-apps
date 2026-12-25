@@ -58,15 +58,6 @@ export const pollService = {
     return res.data;
   },
 
-  async retractVote(postId: number): Promise<PostDto> {
-    try {
-      const res = await api.delete<PostDto>(`/polls/${postId}/vote`);
-      return res.data;
-    } catch (err: any) {
-      throw new Error(err?.response?.data?.message || 'Failed to retract vote.');
-    }
-  },
-
   async closePoll(postId: number): Promise<PostDto> {
     try {
       const res = await api.put<PostDto>(`/polls/${postId}/close`);

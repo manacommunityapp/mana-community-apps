@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,9 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Directory, File, Paths } from 'expo-file-system';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
@@ -17,6 +19,10 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Header } from '@/components/common/Header';
 import { hrmService } from '@/services/hrmService';
 import { mediaService } from '@/services/mediaService';
+import {
+  LAST_ORG_KEY, dismissPunch, enqueuePunch, isNetworkError, loadQueue, localDateTime, newPunchId, syncQueue,
+  type QueuedPunch,
+} from '@/services/hrOfflinePunchQueue';
 import { useAuth } from '@/hooks/useAuth';
 import { COLORS, SHADOWS, RADIUS, FONTS } from '@/constants/config';
 
@@ -30,7 +36,42 @@ export default function FieldSelfiePunchScreen() {
   const faceCheck = useQuery({ queryKey: ['hrm', 'face-check'], queryFn: hrmService.getFaceCheckStatus });
   const [punchType, setPunchType] = useState<'CLOCK_IN' | 'CLOCK_OUT'>('CLOCK_IN');
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [punchSuccess, setPunchSuccess] = useState<{ type: string; time: string } | null>(null);
+  const [punchSuccess, setPunchSuccess] = useState<{ type: string; time: string; offline?: boolean } | null>(null);
+  const [queued, setQueued] = useState<QueuedPunch[]>([]);
+  const [syncingNow, setSyncingNow] = useState(false);
+
+  const removePhoto = async (uri: string) => {
+    try { new File(uri).delete(); } catch { /* already gone */ }
+  };
+
+  const syncOffline = useCallback(async (manual = false) => {
+    const pending = await loadQueue();
+    setQueued(pending);
+    if (pending.every((p) => p.status !== 'PENDING')) return;
+    setSyncingNow(true);
+    try {
+      const out = await syncQueue({
+        upload: async (p) => (await mediaService.uploadMedia(
+          { uri: p.photoUri, name: `attendance-${p.id}.jpg`, type: 'image/jpeg' },
+          { module: 'PROFILE', moduleId: `attendance-${p.orgId}`, communityId: p.communityId },
+        )).id,
+        readBase64: async (uri) => { try { return await new File(uri).base64(); } catch { return undefined; } },
+        checkIn: (orgId, body) => hrmService.checkIn(orgId, body as any),
+        checkOut: (orgId, body) => hrmService.checkOut(orgId, body as any),
+        removePhoto,
+      });
+      if (manual && out.waiting > 0) {
+        Alert.alert('Still offline', 'Your saved punches will be sent when you have a connection.');
+      } else if (out.synced > 0) {
+        Alert.alert('Attendance sent', `${out.synced} saved punch${out.synced === 1 ? '' : 'es'} recorded with the time you made them.`);
+      }
+    } finally {
+      setQueued(await loadQueue());
+      setSyncingNow(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { void syncOffline(); }, [syncOffline]));
 
   useEffect(() => {
     initPermissionsAndLocation();
@@ -71,15 +112,20 @@ export default function FieldSelfiePunchScreen() {
     }
 
     setSubmitting(true);
+    const madeAt = new Date();
+    let photo: { uri: string; base64?: string } | undefined;
+    let orgId: number | undefined;
     try {
+      photo = await camera.current.takePictureAsync({ quality: 0.5, base64: true });
+      if (!photo?.uri) {
+        throw new Error('The selfie could not be captured. Please try again.');
+      }
       const [organization] = await hrmService.getMyOrganizations();
       if (!organization) {
         throw new Error('You are not set up as an employee of any organisation.');
       }
-      const photo = await camera.current.takePictureAsync({ quality: 0.5, base64: true });
-      if (!photo?.uri) {
-        throw new Error('The selfie could not be captured. Please try again.');
-      }
+      orgId = organization.id;
+      AsyncStorage.setItem(LAST_ORG_KEY, String(organization.id)).catch(() => undefined);
       const media = await mediaService.uploadMedia(
         { uri: photo.uri, name: `attendance-${Date.now()}.jpg`, type: 'image/jpeg' },
         { module: 'PROFILE', moduleId: `attendance-${organization.id}`, communityId: user.communityId },
@@ -101,7 +147,31 @@ export default function FieldSelfiePunchScreen() {
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
     } catch (err) {
-      Alert.alert('Attendance not recorded', err instanceof Error ? err.message : 'Please try again.');
+      if (isNetworkError(err) && photo?.uri) {
+        // No connection: keep the punch on the phone with the time it was made, and send it later.
+        try {
+          const savedOrg = orgId ?? Number(await AsyncStorage.getItem(LAST_ORG_KEY));
+          if (!savedOrg) throw new Error('Check in online once so this phone knows your organisation.');
+          const id = newPunchId();
+          const dir = new Directory(Paths.document, 'hrm-offline-punches');
+          if (!dir.exists) dir.create();
+          const kept = new File(dir, `${id}.jpg`);
+          new File(photo.uri).copy(kept);
+          setQueued(await enqueuePunch({
+            id, orgId: savedOrg, communityId: user.communityId, type: punchType,
+            capturedAt: localDateTime(madeAt), latitude: coords.lat, longitude: coords.lng, photoUri: kept.uri,
+          }));
+          setPunchSuccess({
+            type: punchType,
+            time: madeAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            offline: true,
+          });
+        } catch (saveErr) {
+          Alert.alert('Attendance not recorded', saveErr instanceof Error ? saveErr.message : 'Please try again.');
+        }
+      } else {
+        Alert.alert('Attendance not recorded', err instanceof Error ? err.message : 'Please try again.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -122,6 +192,32 @@ export default function FieldSelfiePunchScreen() {
             <Ionicons name="person-circle-outline" size={22} color="#B45309" />
             <Text style={s.faceBannerText}>Register your face so your check-in selfie can be confirmed. Tap to set up.</Text>
           </TouchableOpacity>
+        )}
+        {queued.length > 0 && (
+          <View style={s.offlineCard}>
+            <View style={s.offlineHeader}>
+              <Ionicons name="cloud-offline-outline" size={18} color="#B45309" />
+              <Text style={s.offlineTitle}>
+                {queued.filter((p) => p.status === 'PENDING').length} punch(es) saved on this phone
+              </Text>
+              <TouchableOpacity onPress={() => syncOffline(true)} disabled={syncingNow} accessibilityRole="button">
+                {syncingNow ? <ActivityIndicator size="small" color="#B45309" /> : <Text style={s.offlineSync}>Send now</Text>}
+              </TouchableOpacity>
+            </View>
+            {queued.map((p) => (
+              <View key={p.id} style={s.offlineRow}>
+                <Text style={s.offlineRowText}>
+                  {p.type === 'CLOCK_IN' ? 'In' : 'Out'} · {p.capturedAt.slice(0, 16).replace('T', ' ')}
+                  {p.status === 'FAILED' ? ` · Not accepted: ${p.error}` : ' · waiting for a connection'}
+                </Text>
+                {p.status === 'FAILED' && (
+                  <TouchableOpacity onPress={async () => setQueued(await dismissPunch(p.id, removePhoto))}>
+                    <Text style={s.offlineSync}>Dismiss</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ))}
+          </View>
         )}
         {/* Location Status Card */}
         <TouchableOpacity style={s.geofenceCard} onPress={initPermissionsAndLocation}>
@@ -209,9 +305,10 @@ export default function FieldSelfiePunchScreen() {
           <View style={s.successCard}>
             <Ionicons name="checkmark-circle" size={24} color="#10B981" />
             <View style={{ marginLeft: 10 }}>
-              <Text style={s.successTitle}>Attendance recorded</Text>
+              <Text style={s.successTitle}>{punchSuccess.offline ? 'Saved on this phone' : 'Attendance recorded'}</Text>
               <Text style={s.successSub}>
                 {punchSuccess.type.replace('_', ' ')} at {punchSuccess.time}
+                {punchSuccess.offline ? '. It will be sent with this time when you are back online.' : ''}
               </Text>
             </View>
           </View>
@@ -222,6 +319,12 @@ export default function FieldSelfiePunchScreen() {
 }
 
 const s = StyleSheet.create({
+  offlineCard: { padding: 12, borderRadius: 12, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FCD34D', marginBottom: 12, gap: 6 },
+  offlineHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  offlineTitle: { flex: 1, color: '#78350F', fontSize: 13, fontWeight: '600' },
+  offlineSync: { color: '#B45309', fontSize: 13, fontWeight: '700' },
+  offlineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  offlineRowText: { flex: 1, color: '#92400E', fontSize: 12 },
   faceBanner: { flexDirection: 'row', gap: 8, alignItems: 'center', padding: 12, borderRadius: 12, backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#FCD34D' },
   faceBannerText: { flex: 1, color: '#78350F', fontSize: 13 },
   container: { flex: 1, backgroundColor: '#F8FAFC' },

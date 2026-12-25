@@ -14,6 +14,12 @@ describe('app registry', () => {
     }
   });
 
+  it('gives every app its own Expo project, so it can get a push token', () => {
+    const ids = Object.values(registry).map((a) => (a as unknown as { easProjectId?: string }).easProjectId);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('ships every landing page and hub tile in the app that links to it', () => {
     for (const [id, app] of Object.entries(registry)) {
       const targets = [app.home, ...Object.values(app.roleHomes ?? {}), ...app.hub.map((h) => h.route)];

@@ -92,6 +92,45 @@ export interface WaterOverviewSummary {
   latestTds: number;
 }
 
+const OPERATION_TO_SERVER: Record<string, string> = {
+  SALT_RECHARGE: 'SOFTENER_SALT_RECHARGE', CHLORINE_DOSING: 'CHLORINE_DOSING', SLUDGE_DISPOSAL: 'SLUDGE_DISPOSAL',
+};
+
+/** The server's treatment log uses plant type (WTP/STP) and its own operation codes. */
+export function toServerTreatment(d: { treatmentUnit: WaterTreatmentLog['treatmentUnit']; operationType: WaterTreatmentLog['operationType']; quantity?: number; unit?: string; performedBy: string; remarks?: string }) {
+  const stp = d.treatmentUnit.startsWith('STP');
+  let op = OPERATION_TO_SERVER[d.operationType] ?? d.operationType;
+  if (d.operationType === 'BACKWASH') op = d.treatmentUnit === 'WTP_CARBON_FILTER' ? 'ACF_BACKWASH' : 'MGF_BACKWASH';
+  if (d.treatmentUnit === 'STP_AERATION') op = 'STP_AERATION_CHECK';
+  const qtyNote = d.quantity != null && d.unit && d.unit.toLowerCase() !== 'kg' ? `${d.quantity} ${d.unit}. ` : '';
+  return {
+    plantType: stp ? 'STP' : 'WTP',
+    operationType: op,
+    quantityUsedKg: d.unit && d.unit.toLowerCase() !== 'kg' ? 0 : d.quantity ?? 0,
+    operatorName: d.performedBy,
+    notes: `${qtyNote}${d.remarks ?? ''}`.trim() || undefined,
+  };
+}
+
+export function fromServerTreatment(r: any): WaterTreatmentLog {
+  const op = String(r?.operationType ?? '');
+  const unit: WaterTreatmentLog['treatmentUnit'] = r?.plantType === 'STP' ? 'STP_AERATION'
+    : op === 'ACF_BACKWASH' ? 'WTP_CARBON_FILTER' : op === 'SOFTENER_SALT_RECHARGE' ? 'WTP_SOFTENER'
+    : op === 'CHLORINE_DOSING' ? 'CHLORINATION_PLANT' : 'WTP_SAND_FILTER';
+  const operation: WaterTreatmentLog['operationType'] = op.endsWith('BACKWASH') ? 'BACKWASH'
+    : op === 'SOFTENER_SALT_RECHARGE' ? 'SALT_RECHARGE' : op === 'SLUDGE_DISPOSAL' ? 'SLUDGE_DISPOSAL' : 'CHLORINE_DOSING';
+  return {
+    id: r?.id,
+    logDate: r?.logDate ?? r?.createdAt ?? '',
+    treatmentUnit: unit,
+    operationType: operation,
+    quantity: r?.quantityUsedKg == null ? undefined : Number(r.quantityUsedKg),
+    unit: 'kg',
+    performedBy: r?.operatorName ?? '',
+    remarks: r?.notes ?? '',
+  };
+}
+
 export const waterMaintenanceService = {
   async getTanks(): Promise<WaterStorageTank[]> {
     const res = await api.get<WaterStorageTank[]>('/v1/water-maintenance/tanks');
@@ -143,7 +182,7 @@ export const waterMaintenanceService = {
   },
 
   async togglePumpDutyStandby(pumpId: number): Promise<WaterPump> {
-    const res = await api.post<WaterPump>(`/v1/water-maintenance/pumps/${pumpId}/toggle-standby`, {});
+    const res = await api.post<WaterPump>(`/v1/water-maintenance/pumps/${pumpId}/toggle-duty`, {});
     return res.data;
   },
 
@@ -167,8 +206,8 @@ export const waterMaintenanceService = {
   },
 
   async getTreatmentLogs(): Promise<WaterTreatmentLog[]> {
-    const res = await api.get<WaterTreatmentLog[]>('/v1/water-maintenance/treatment-logs');
-    return res.data ?? [];
+    const res = await api.get<any[]>('/v1/water-maintenance/treatment');
+    return Array.isArray(res.data) ? res.data.map(fromServerTreatment) : [];
   },
 
   async addTreatmentLog(data: {
@@ -179,13 +218,16 @@ export const waterMaintenanceService = {
     performedBy: string;
     remarks?: string;
   }): Promise<WaterTreatmentLog> {
-    const res = await api.post<WaterTreatmentLog>('/v1/water-maintenance/treatment-logs', data);
-    return res.data;
+    const res = await api.post<any>('/v1/water-maintenance/treatment', toServerTreatment(data));
+    return fromServerTreatment(res.data);
   },
 
+  /** The server keeps cleaning records per tank; gather them for every tank. */
   async getCleaningSchedules(): Promise<TankCleaningSchedule[]> {
-    const res = await api.get<TankCleaningSchedule[]>('/v1/water-maintenance/cleaning-schedules');
-    return res.data ?? [];
+    const tanks = await api.get<any[]>('/v1/water-maintenance/tanks');
+    const ids = (Array.isArray(tanks.data) ? tanks.data : []).map((t) => t.id).filter((id) => id != null);
+    const lists = await Promise.all(ids.map((id) => api.get<TankCleaningSchedule[]>(`/v1/water-maintenance/tanks/${id}/cleaning`)));
+    return lists.flatMap((r) => (Array.isArray(r.data) ? r.data : []));
   },
 
   async getOverview(): Promise<WaterOverviewSummary> {

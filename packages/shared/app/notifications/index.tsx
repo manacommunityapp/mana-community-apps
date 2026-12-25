@@ -219,7 +219,7 @@ export default function NotificationsScreen() {
           )}
           <TouchableOpacity
             style={scr.settingsBtn}
-            onPress={() => router.push('/notifications/preferences')}
+            onPress={() => router.push('/settings/notifications')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Ionicons name="settings-outline" size={18} color={COLORS.text} />
