@@ -527,7 +527,12 @@ function ReliabilityTab({ score, events, loading, supplierId, onRecord }: {
                       {ev.eventType === 'QUALITY_RATING' && ev.numericValue && (
                         <Text style={rt.eventSub}>Rated {ev.numericValue}/5</Text>
                       )}
-                      {ev.notes && <Text style={rt.eventSub} numberOfLines={1}>{ev.notes}</Text>}
+                      {ev.notes && <Text style={rt.eventSub} numberOfLines={2}>{ev.notes}</Text>}
+                      {ev.supplierResponse && (
+                        <Text style={[rt.eventSub, { color: '#1E3A5F', fontWeight: '600' }]} numberOfLines={2}>
+                          Supplier reply: {ev.supplierResponse}
+                        </Text>
+                      )}
                     </View>
                     <Text style={rt.eventDate}>
                       {new Date(ev.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}

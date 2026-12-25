@@ -475,6 +475,119 @@ export async function getSavingsDashboard(): Promise<import('../types/procuremen
   }
 }
 
+// ── Closed-loop GRN, Invoices & MSME Finance Connect ──────────────────────────
+
+export async function getGoodsReceipts(
+  poId: number,
+): Promise<import('../types/procurement').ProcurementGoodsReceipt[]> {
+  try {
+    const { data } = await api.get(`${BASE}/purchase-orders/${poId}/goods-receipts`);
+    return data ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function recordGoodsReceipt(
+  poId: number,
+  payload: import('../types/procurement').CreateGoodsReceiptPayload,
+): Promise<import('../types/procurement').ProcurementGoodsReceipt> {
+  try {
+    const { data } = await api.post(`${BASE}/purchase-orders/${poId}/goods-receipts`, payload);
+    return data;
+  } catch (err: any) {
+    throw new Error(err?.response?.data?.message || 'Failed to record goods receipt.');
+  }
+}
+
+export async function getPurchaseOrderInvoices(
+  poId: number,
+): Promise<import('../types/procurement').ProcurementSupplierInvoice[]> {
+  try {
+    const { data } = await api.get(`${BASE}/purchase-orders/${poId}/invoices`);
+    return data ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function recordSupplierInvoice(
+  poId: number,
+  payload: import('../types/procurement').CreateSupplierInvoicePayload,
+): Promise<import('../types/procurement').ProcurementSupplierInvoice> {
+  try {
+    const { data } = await api.post(`${BASE}/purchase-orders/${poId}/invoices`, payload);
+    return data;
+  } catch (err: any) {
+    throw new Error(err?.response?.data?.message || 'Failed to record invoice.');
+  }
+}
+
+export async function updateInvoiceStatus(
+  invoiceId: number,
+  status: string,
+  paymentVoucherRef?: string,
+  notes?: string,
+): Promise<import('../types/procurement').ProcurementSupplierInvoice> {
+  try {
+    const { data } = await api.post(`${BASE}/invoices/${invoiceId}/status`, {
+      status,
+      paymentVoucherRef,
+      notes,
+    });
+    return data;
+  } catch (err: any) {
+    throw new Error(err?.response?.data?.message || 'Failed to update invoice status.');
+  }
+}
+
+export async function getFinanceEligibility(): Promise<import('../types/procurement').MsmeFinanceEligibility> {
+  try {
+    const { data } = await api.get(`${BASE}/finance/eligibility`);
+    return data;
+  } catch {
+    return { ready: false, fulfilledPOs: 0, totalPOs: 0, totalSpend: 0, activeSuppliers: 0, checks: [] };
+  }
+}
+
+export async function getFinanceApplications(): Promise<import('../types/procurement').MsmeFinanceApplication[]> {
+  try {
+    const { data } = await api.get(`${BASE}/finance/applications`);
+    return data ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function submitFinanceApplication(
+  payload: import('../types/procurement').CreateFinanceApplicationPayload,
+): Promise<import('../types/procurement').MsmeFinanceApplication> {
+  try {
+    const { data } = await api.post(`${BASE}/finance/applications`, payload);
+    return data;
+  } catch (err: any) {
+    throw new Error(err?.response?.data?.message || 'Failed to submit finance application.');
+  }
+}
+
+export async function updateFinanceApplicationStatus(
+  id: number,
+  status: string,
+  partnerReference?: string,
+  notes?: string,
+): Promise<import('../types/procurement').MsmeFinanceApplication> {
+  try {
+    const { data } = await api.post(`${BASE}/finance/applications/${id}/status`, {
+      status,
+      partnerReference,
+      notes,
+    });
+    return data;
+  } catch (err: any) {
+    throw new Error(err?.response?.data?.message || 'Failed to update application status.');
+  }
+}
+
 const procurementHubService = {
   getSuppliers, getSupplier, getSupplierProducts, getAllProducts,
   getRFQs, getRFQ, createRFQ, publishRFQ, cancelRFQ,
@@ -492,6 +605,8 @@ const procurementHubService = {
   createCalendarEntry, updateCalendarEntry, deleteCalendarEntry, createRFQFromCalendar,
   getSupplierPerformance, recordPerformanceEvent, getSupplierReliability, getReliabilityLeaderboard,
   parseBuddyRFQ, getReorderSuggestions, getSavingsDashboard,
+  getGoodsReceipts, recordGoodsReceipt, getPurchaseOrderInvoices, recordSupplierInvoice, updateInvoiceStatus,
+  getFinanceEligibility, getFinanceApplications, submitFinanceApplication, updateFinanceApplicationStatus,
 };
 
 export default procurementHubService;

@@ -1,21 +1,56 @@
-import { Stack } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
-import { useRoleGuard } from '@/hooks/useRoleGuard';
+import { useEffect } from 'react';
+import { Stack, usePathname, useRouter } from 'expo-router';
+import { ActivityIndicator, Alert, View } from 'react-native';
+import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { ADMIN_PORTAL_ROLES } from '@/constants/permissions';
+import { currentApp } from '@/platform/currentApp';
 import { COLORS } from '@/constants/config';
 
-export default function ProcurementLayout() {
-  const { authorized, isLoading } = useRoleGuard([...ADMIN_PORTAL_ROLES]);
+const RESIDENT_OPEN_PREFIXES = [
+  '/procurement',
+  '/procurement/bulkbuy',
+  '/procurement/supplier-marketplace',
+  '/procurement/supplier',
+];
 
-  if (isLoading) {
+function isResidentOpenPath(pathname: string): boolean {
+  if (pathname === '/procurement' || pathname === '/procurement/') return true;
+  if (pathname.startsWith('/procurement/bulkbuy') && pathname !== '/procurement/bulkbuy/new') return true;
+  if (pathname.startsWith('/procurement/supplier-marketplace')) return true;
+  if (pathname.startsWith('/procurement/supplier/')) return true;
+  return RESIDENT_OPEN_PREFIXES.includes(pathname);
+}
+
+export default function ProcurementLayout() {
+  const { user, isLoading } = useAuth();
+  const { hasAnyRole } = usePermissions();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const isAdmin = hasAnyRole([...ADMIN_PORTAL_ROLES]);
+  const residentAllowed = isResidentOpenPath(pathname);
+  const authorized = isAdmin || residentAllowed;
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!user) {
+      router.replace('/auth/login');
+      return;
+    }
+    if (!authorized) {
+      Alert.alert('Access Denied', 'Only society administrators can open this procurement workflow.');
+      router.replace(currentApp.home as never);
+    }
+  }, [isLoading, user, authorized, router]);
+
+  if (isLoading || !user || !authorized) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={COLORS.primary} size="large" />
       </View>
     );
   }
-
-  if (!authorized) return null;
 
   return (
     <Stack
