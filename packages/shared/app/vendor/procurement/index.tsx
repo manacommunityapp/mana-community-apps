@@ -8,12 +8,14 @@ import {
   supplierError,
   supplierProcurementService,
   type SupplierAuction,
+  type SupplierCatalogProduct,
+  type SupplierFeedbackEvent,
   type SupplierPurchaseOrder,
   type SupplierQuote,
   type SupplierRfq,
 } from '@/services/supplierProcurementService';
 
-type Tab = 'requests' | 'auctions' | 'quotes' | 'orders';
+type Tab = 'requests' | 'auctions' | 'quotes' | 'orders' | 'products' | 'feedback';
 
 const inr = (n?: number) => `₹${Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -46,7 +48,14 @@ export default function SupplierProcurementScreen() {
   const quotes = useQuery({ queryKey: ['supplier-quotes'], queryFn: supplierProcurementService.myQuotes, enabled: isSupplier });
   const orders = useQuery({ queryKey: ['supplier-pos'], queryFn: supplierProcurementService.purchaseOrders, enabled: isSupplier });
   const auctions = useQuery({ queryKey: ['supplier-auctions'], queryFn: supplierProcurementService.auctions, enabled: isSupplier });
+  const products = useQuery({ queryKey: ['supplier-catalog-products'], queryFn: supplierProcurementService.products, enabled: isSupplier });
+  const feedback = useQuery({ queryKey: ['supplier-feedback'], queryFn: supplierProcurementService.performance, enabled: isSupplier });
   const [bidInput, setBidInput] = useState<Record<number, string>>({});
+  const [replyInput, setReplyInput] = useState<Record<number, string>>({});
+  const [prodName, setProdName] = useState('');
+  const [prodPrice, setProdPrice] = useState('');
+  const [prodUnit, setProdUnit] = useState('units');
+  const [prodMoq, setProdMoq] = useState('10');
 
   const bid = useMutation({
     mutationFn: ({ rfqId, amount }: { rfqId: number; amount: number }) => supplierProcurementService.bid(rfqId, amount),
@@ -68,11 +77,37 @@ export default function SupplierProcurementScreen() {
     onError: (e) => Alert.alert('Could not confirm', supplierError(e, 'Please try again.')),
   });
 
+  const addProduct = useMutation({
+    mutationFn: () => supplierProcurementService.createProduct({
+      name: prodName.trim(),
+      category: 'OTHER',
+      unit: prodUnit.trim() || 'units',
+      wholesalePrice: Number(prodPrice),
+      moq: Number(prodMoq) || 1,
+    }),
+    onSuccess: () => {
+      setProdName('');
+      setProdPrice('');
+      queryClient.invalidateQueries({ queryKey: ['supplier-catalog-products'] });
+    },
+    onError: (e) => Alert.alert('Could not add product', supplierError(e, 'Please try again.')),
+  });
+
+  const replyFeedback = useMutation({
+    mutationFn: ({ id, response }: { id: number; response: string }) =>
+      supplierProcurementService.respondPerformance(id, response),
+    onSuccess: (_r, { id }) => {
+      setReplyInput(prev => ({ ...prev, [id]: '' }));
+      queryClient.invalidateQueries({ queryKey: ['supplier-feedback'] });
+    },
+    onError: (e) => Alert.alert('Could not post reply', supplierError(e, 'Please try again.')),
+  });
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.allSettled([account.refetch(), rfqs.refetch(), auctions.refetch(), quotes.refetch(), orders.refetch()]);
+    await Promise.allSettled([account.refetch(), rfqs.refetch(), auctions.refetch(), quotes.refetch(), orders.refetch(), products.refetch(), feedback.refetch()]);
     setRefreshing(false);
-  }, [account, rfqs, auctions, quotes, orders]);
+  }, [account, rfqs, auctions, quotes, orders, products, feedback]);
 
   const waiting = (orders.data ?? []).filter((po) => po.status === 'SENT').length;
 
@@ -177,13 +212,54 @@ export default function SupplierProcurementScreen() {
     </View>
   );
 
-  const list = tab === 'requests' ? rfqs : tab === 'auctions' ? auctions : tab === 'quotes' ? quotes : orders;
+  const renderProduct = (p: SupplierCatalogProduct) => (
+    <View key={p.id} style={s.card}>
+      <View style={s.rowBetween}>
+        <Text style={s.cardTitle}>{p.name}</Text>
+        <Text style={[s.pill, { color: p.inStock ? '#059669' : '#DC2626' }]}>{p.inStock ? 'In stock' : 'Out of stock'}</Text>
+      </View>
+      <Text style={s.meta}>{inr(p.wholesalePrice)} / {p.unit} · MOQ {p.moq} · GST {p.gstPercent}%</Text>
+    </View>
+  );
+
+  const renderFeedback = (f: SupplierFeedbackEvent) => (
+    <View key={f.id} style={s.card}>
+      <View style={s.rowBetween}>
+        <Text style={s.cardTitle}>{f.eventType.replace(/_/g, ' ')}</Text>
+        <Text style={s.meta}>{day(f.createdAt)}</Text>
+      </View>
+      {f.notes ? <Text style={s.meta}>{f.notes}</Text> : null}
+      {f.supplierResponse ? (
+        <Text style={[s.meta, { color: COLORS.primary, fontWeight: '600' }]}>Your reply: {f.supplierResponse}</Text>
+      ) : (
+        <View style={s.bidRow}>
+          <TextInput
+            style={s.bidInput}
+            placeholder="Add factual response..."
+            value={replyInput[f.id] ?? ''}
+            onChangeText={(v) => setReplyInput(prev => ({ ...prev, [f.id]: v }))}
+          />
+          <TouchableOpacity
+            style={s.bidBtn}
+            disabled={replyFeedback.isPending || !(replyInput[f.id] ?? '').trim()}
+            onPress={() => replyFeedback.mutate({ id: f.id, response: (replyInput[f.id] ?? '').trim() })}
+          >
+            <Text style={s.primaryBtnText}>Reply</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+
+  const list = tab === 'requests' ? rfqs : tab === 'auctions' ? auctions : tab === 'quotes' ? quotes : tab === 'orders' ? orders : tab === 'products' ? products : feedback;
   const items = (list.data ?? []) as unknown[];
   const empty = {
     requests: 'No requests for quotes are open to you right now.',
     auctions: 'No live auctions are open to you right now.',
     quotes: "You haven't sent any quotes yet.",
     orders: 'No purchase orders yet. They appear here when a society accepts your quote.',
+    products: 'No wholesale catalogue items yet. Add one above.',
+    feedback: 'No delivery or quality feedback recorded yet.',
   }[tab];
 
   return (
@@ -213,18 +289,38 @@ export default function SupplierProcurementScreen() {
         ) : (
           <>
             <Text style={s.supplierName}>{account.data!.map((a) => a.businessName).join(' · ')}</Text>
-            <View style={s.tabs}>
-              {([
-                ['requests', `Requests (${rfqs.data?.length ?? 0})`],
-                ['auctions', 'Auctions'],
-                ['quotes', 'My quotes'],
-                ['orders', waiting ? `Orders (${waiting} new)` : 'Orders'],
-              ] as [Tab, string][]).map(([key, label]) => (
-                <TouchableOpacity key={key} style={[s.tab, tab === key && s.tabActive]} onPress={() => setTab(key)}>
-                  <Text style={[s.tabText, tab === key && s.tabTextActive]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.md }}>
+              <View style={s.tabs}>
+                {([
+                  ['requests', `RFQs (${rfqs.data?.length ?? 0})`],
+                  ['auctions', 'Auctions'],
+                  ['quotes', 'Quotes'],
+                  ['orders', waiting ? `Orders (${waiting})` : 'Orders'],
+                  ['products', 'Catalogue'],
+                  ['feedback', 'Feedback'],
+                ] as [Tab, string][]).map(([key, label]) => (
+                  <TouchableOpacity key={key} style={[s.tab, { paddingHorizontal: 14 }, tab === key && s.tabActive]} onPress={() => setTab(key)}>
+                    <Text style={[s.tabText, tab === key && s.tabTextActive]}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+            {tab === 'products' && (
+              <View style={s.card}>
+                <Text style={s.cardTitle}>Add Wholesale Product</Text>
+                <View style={s.bidRow}>
+                  <TextInput style={s.bidInput} placeholder="Product name" value={prodName} onChangeText={setProdName} />
+                  <TextInput style={[s.bidInput, { maxWidth: 90 }]} placeholder="Price ₹" keyboardType="decimal-pad" value={prodPrice} onChangeText={setProdPrice} />
+                </View>
+                <View style={s.bidRow}>
+                  <TextInput style={s.bidInput} placeholder="Unit (e.g. kg)" value={prodUnit} onChangeText={setProdUnit} />
+                  <TextInput style={[s.bidInput, { maxWidth: 80 }]} placeholder="MOQ" keyboardType="number-pad" value={prodMoq} onChangeText={setProdMoq} />
+                  <TouchableOpacity style={s.bidBtn} disabled={addProduct.isPending || !prodName.trim() || !prodPrice} onPress={() => addProduct.mutate()}>
+                    <Text style={s.primaryBtnText}>Add</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
             {list.isLoading ? (
               <View style={s.center}><ActivityIndicator color={COLORS.primary} /></View>
             ) : list.isError ? (
@@ -237,8 +333,12 @@ export default function SupplierProcurementScreen() {
               (auctions.data ?? []).map(renderAuction)
             ) : tab === 'quotes' ? (
               (quotes.data ?? []).map(renderQuote)
-            ) : (
+            ) : tab === 'orders' ? (
               (orders.data ?? []).map(renderOrder)
+            ) : tab === 'products' ? (
+              (products.data ?? []).map(renderProduct)
+            ) : (
+              (feedback.data ?? []).map(renderFeedback)
             )}
           </>
         )}
