@@ -1,11 +1,11 @@
 import React from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator,
+  ActivityIndicator, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { COLORS, FONTS, RADIUS, SHADOWS } from '@/constants/config';
 import { THEME } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
@@ -90,6 +90,7 @@ export default function CommunityIoTScreen() {
   const { user } = useAuth();
   const communityId = user?.communityId ?? 0;
   const isAdmin = user?.role === 'FM' || user?.role === 'ADMIN';
+  const queryClient = useQueryClient();
 
   const { data: sensors = [], isLoading: sensorsLoading } = useQuery({
     queryKey: ['iot-sensors', communityId],
@@ -105,8 +106,18 @@ export default function CommunityIoTScreen() {
     enabled: communityId > 0,
   });
 
-  const handleResolve = (_id: number) => {
-    // TODO: wire to resolve endpoint when backend is ready
+  const resolveMutation = useMutation({
+    mutationFn: (id: number) => iotService.resolveAnomaly(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['iot-anomalies', communityId] });
+    },
+    onError: (err: unknown) => {
+      Alert.alert('Resolve failed', err instanceof Error ? err.message : 'Unable to resolve sensor anomaly.');
+    },
+  });
+
+  const handleResolve = (id: number) => {
+    resolveMutation.mutate(id);
   };
 
   const isLoading = sensorsLoading || anomaliesLoading;

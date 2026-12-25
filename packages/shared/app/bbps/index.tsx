@@ -1,9 +1,9 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   TextInput, Platform, ActivityIndicator,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { FONTS, SHADOWS } from '@/constants/config';
@@ -26,8 +26,15 @@ const CATEGORIES: { key: BillerCategory; label: string; icon: string; color: str
 
 export default function BBPSBillerPickerScreen() {
   const router = useRouter();
+  const { category } = useLocalSearchParams<{ category?: string }>();
   const [activeCategory, setActiveCategory] = useState<BillerCategory>('ELECTRICITY');
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    if (category && CATEGORIES.some((c) => c.key === category)) {
+      setActiveCategory(category as BillerCategory);
+    }
+  }, [category]);
 
   const { data: billers = [], isLoading } = useQuery<BillerDto[]>({
     queryKey: ['bbps-billers', activeCategory],

@@ -502,8 +502,34 @@ export const personalFinanceService = {
     return tryPaths<ReportPeriodDto>(['/api/v1/personal-finance/reports?period=' + period, '/personal-finance/reports?period=' + period]);
   },
   linkCommunityFinanceTransaction: async (params: { communityInvoiceId: string; amount: number; description?: string; paidDate?: string; accountId?: string; }): Promise<PersonalTransactionDto> => {
-    void params;
-    throw new Error('Community finance transaction linking is not implemented by the backend yet.');
+    let accountId = params.accountId;
+    if (!accountId) {
+      const accounts = await personalFinanceService.getAccounts();
+      const first = accounts[0];
+      if (first) {
+        accountId = first.id;
+      } else {
+        const created = await personalFinanceService.createAccount({
+          name: 'Primary Account',
+          type: 'SAVINGS',
+          balance: 0,
+          currency: 'INR',
+          color: '#0D9488',
+          icon: 'wallet',
+          isActive: true,
+        });
+        accountId = created.id;
+      }
+    }
+    return personalFinanceService.createTransaction({
+      type: 'EXPENSE',
+      amount: params.amount,
+      accountId,
+      description: params.description || `Community Invoice #${params.communityInvoiceId}`,
+      notes: `Linked Community Invoice: ${params.communityInvoiceId}`,
+      tags: 'community-finance',
+      date: params.paidDate,
+    });
   },
   getManaProjections: async (): Promise<PersonalTransactionDto[]> => {
     return tryPaths<PersonalTransactionDto[]>(['/api/v1/personal-finance/mana-projections', '/personal-finance/mana-projections']);

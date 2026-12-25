@@ -123,12 +123,9 @@ export default function JewelleryTryOnScreen() {
   }, [pendingAction, executeAfterConsent]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  const handleLiveAR = () =>
-    Alert.alert(
-      'Live AR Coming Soon',
-      'Live AR try-on requires the MirrAR SDK integration. Use Photo mode for now.',
-      [{ text: 'Use Photo Mode', onPress: () => requestConsent('camera') }]
-    );
+  const handleLiveAR = () => {
+    requestConsent('camera');
+  };
 
   const handleSaveLook = () => {
     if (!selectedProduct) return;

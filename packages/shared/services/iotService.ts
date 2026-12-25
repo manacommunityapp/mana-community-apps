@@ -31,4 +31,9 @@ export const iotService = {
     const res = await apiClient.get(`/iot/anomalies`, { params: { communityId } });
     return Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
   },
+
+  async resolveAnomaly(anomalyId: number): Promise<SensorAnomaly> {
+    const res = await apiClient.post(`/iot/anomalies/${anomalyId}/resolve`, {});
+    return res.data?.data ?? res.data;
+  },
 };

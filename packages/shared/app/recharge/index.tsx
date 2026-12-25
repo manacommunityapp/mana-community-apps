@@ -388,7 +388,12 @@ export default function RechargeScreen() {
                 style={[s.serviceChip, isActive && s.serviceChipActive]}
               onPress={() => {
                 if (tab.key !== 'mobile') {
-                  Alert.alert('Coming soon', `${tab.label} recharge is not connected to a live biller yet.`);
+                  const categoryMap: Record<string, string> = {
+                    dth: 'DTH',
+                    fastag: 'FASTAG',
+                    bills: 'ELECTRICITY',
+                  };
+                  router.push({ pathname: '/bbps' as any, params: { category: categoryMap[tab.key] ?? 'ELECTRICITY' } });
                   return;
                 }
                 setActiveService('mobile');

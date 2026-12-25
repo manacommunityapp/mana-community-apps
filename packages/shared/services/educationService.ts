@@ -1358,4 +1358,58 @@ export const educationService = {
   edusysWebhookEndpoint(institutionId: number): string {
     return `${api.defaults.baseURL ?? ''}/education/edusys/webhooks/${institutionId}`;
   },
+
+  // V777 Enterprise ERP extensions: White-label branding, Surveys, Holistic Progress, Recovery & CCTV
+  async getBranding(institutionId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/branding`);
+    return data ?? {};
+  },
+  async saveBranding(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/branding`, payload);
+    return data;
+  },
+  async listSurveys(institutionId: number, audience?: string): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/surveys`, { params: audience ? { audience } : undefined });
+    return Array.isArray(data) ? data : [];
+  },
+  async createSurvey(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/surveys`, payload);
+    return data;
+  },
+  async submitSurveyResponse(institutionId: number, surveyId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/surveys/${surveyId}/responses`, payload);
+    return data;
+  },
+  async listHolisticRubrics(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/holistic/rubrics`);
+    return Array.isArray(data) ? data : [];
+  },
+  async createHolisticRubric(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/holistic/rubrics`, payload);
+    return data;
+  },
+  async listStudentHolisticAssessments(institutionId: number, studentId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/students/${studentId}/holistic-assessments`);
+    return Array.isArray(data) ? data : [];
+  },
+  async recordHolisticAssessment(institutionId: number, studentId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/students/${studentId}/holistic-assessments`, payload);
+    return data;
+  },
+  async listRecoveryBin(institutionId: number, status = 'ARCHIVED'): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/recovery-bin`, { params: { status } });
+    return Array.isArray(data) ? data : [];
+  },
+  async restoreRecoveryItem(institutionId: number, itemId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/recovery-bin/${itemId}/restore`, {});
+    return data;
+  },
+  async listCctvLinks(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/campus/cctv-links`);
+    return Array.isArray(data) ? data : [];
+  },
+  async createCctvLink(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/campus/cctv-links`, payload);
+    return data;
+  },
 };
