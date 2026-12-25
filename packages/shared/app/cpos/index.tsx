@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
+import * as DocumentPicker from 'expo-document-picker';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
 import { ADMIN_PORTAL_ROLES } from '@/constants/permissions';
@@ -33,6 +34,8 @@ import type {
   TowerSummary,
   TenantKycDocument,
   CrmLead,
+  CrmLeadDocument,
+  CrmEmailTemplate,
   CrmPipelineSummary,
   CrmLeadStage,
   CrmDealType,
@@ -119,6 +122,33 @@ export default function CPOSScreen() {
   // Approval queue (admin)
   const [showApprovalQueue, setShowApprovalQueue] = useState(false);
 
+  // CRM Call Log Modal
+  const [callLead, setCallLead] = useState<CrmLead | null>(null);
+  const [callOutcome, setCallOutcome] = useState<'CONNECTED' | 'MISSED' | 'BUSY'>('CONNECTED');
+  const [callDuration, setCallDuration] = useState('5');
+  const [callNotes, setCallNotes] = useState('');
+  const [callSaving, setCallSaving] = useState(false);
+
+  // CRM Tag, Email & Timeline Modals
+  const [tagLead, setTagLead] = useState<CrmLead | null>(null);
+  const [newTagName, setNewTagName] = useState('');
+  const [newTagColor, setNewTagColor] = useState('#6366F1');
+  const [tagSaving, setTagSaving] = useState(false);
+
+  const [emailLead, setEmailLead] = useState<CrmLead | null>(null);
+  const [emailTo, setEmailTo] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+
+  const [detailLead, setDetailLead] = useState<CrmLead | null>(null);
+  const [detailActivities, setDetailActivities] = useState<Array<{ id: number; activityType: string; note: string; createdBy?: string; createdAt: string }>>([]);
+  const [detailDocs, setDetailDocs] = useState<CrmLeadDocument[]>([]);
+  const [docUploading, setDocUploading] = useState(false);
+  const [detailNote, setDetailNote] = useState('');
+  const [detailVisitDate, setDetailVisitDate] = useState('');
+  const [detailSaving, setDetailSaving] = useState(false);
+
   const goHome = useCallback(() => {
     if (router.canGoBack()) router.back();
     else router.replace('/tabs/feed');
@@ -130,12 +160,16 @@ export default function CPOSScreen() {
         if (nocModalVisible) { setNocModalVisible(false); return true; }
         if (crmModalVisible) { setCrmModalVisible(false); return true; }
         if (smsLead) { setSmsLead(null); return true; }
+        if (emailLead) { setEmailLead(null); return true; }
         if (approvalLead) { setApprovalLead(null); return true; }
+        if (callLead) { setCallLead(null); return true; }
+        if (tagLead) { setTagLead(null); return true; }
+        if (detailLead) { setDetailLead(null); return true; }
         goHome();
         return true;
       });
       return () => sub.remove();
-    }, [goHome, nocModalVisible, crmModalVisible, smsLead, approvalLead])
+    }, [goHome, nocModalVisible, crmModalVisible, smsLead, emailLead, approvalLead, callLead, tagLead, detailLead])
   );
 
   // ── Data Fetching ─────────────────────────────────────────────
@@ -207,6 +241,20 @@ export default function CPOSScreen() {
     queryKey: ['cposCrmSummary'],
     queryFn: cposService.getCrmPipelineSummary,
     staleTime: 30_000,
+    enabled: isAdmin,
+  });
+
+  const { data: crmTags = [], refetch: refetchTags } = useQuery({
+    queryKey: ['cposCrmTags'],
+    queryFn: cposService.getCrmTags,
+    staleTime: 60_000,
+    enabled: isAdmin,
+  });
+
+  const { data: crmEmailTemplates = [] } = useQuery<CrmEmailTemplate[]>({
+    queryKey: ['cposCrmEmailTemplates'],
+    queryFn: cposService.getCrmEmailTemplates,
+    staleTime: 120_000,
     enabled: isAdmin,
   });
 
@@ -873,10 +921,20 @@ export default function CPOSScreen() {
 
               {crmSummary.totalPipelineValue > 0 && (
                 <View style={s.pipelineValueBox}>
-                  <Text style={s.pipelineValueLabel}>Pipeline Value</Text>
-                  <Text style={s.pipelineValueText}>
-                    ₹{(crmSummary.totalPipelineValue / 100000).toFixed(1)}L
-                  </Text>
+                  <View>
+                    <Text style={s.pipelineValueLabel}>Pipeline Value</Text>
+                    <Text style={s.pipelineValueText}>
+                      ₹{(crmSummary.totalPipelineValue / 100000).toFixed(1)}L
+                    </Text>
+                  </View>
+                  {crmSummary.weightedPipelineValue != null && (
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={s.pipelineValueLabel}>Weighted Forecast</Text>
+                      <Text style={s.pipelineValueText}>
+                        ₹{(crmSummary.weightedPipelineValue / 100000).toFixed(1)}L
+                      </Text>
+                    </View>
+                  )}
                 </View>
               )}
             </View>
@@ -961,10 +1019,47 @@ export default function CPOSScreen() {
                   <View style={[s.cardRow, { marginTop: SPACING.sm, gap: 8 }]}>
                     <TouchableOpacity
                       style={s.tenantActionBtn}
-                      onPress={() => Alert.alert('Call', `Calling ${lead.phone}...`)}
+                      onPress={() => { setCallLead(lead); setCallOutcome('CONNECTED'); setCallDuration('5'); setCallNotes(''); }}
                     >
                       <Ionicons name="call-outline" size={13} color={COLORS.primary} />
-                      <Text style={[s.tenantActionText, { color: COLORS.primary }]}>Call</Text>
+                      <Text style={[s.tenantActionText, { color: COLORS.primary }]}>Log Call</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={s.tenantActionBtn}
+                      onPress={async () => {
+                        setDetailLead(lead);
+                        setDetailNote('');
+                        setDetailVisitDate('');
+                        setDetailDocs([]);
+                        const [d, docs] = await Promise.all([
+                          cposService.getLeadDetail(lead.id).catch(() => null),
+                          cposService.getLeadDocuments(lead.id).catch(() => []),
+                        ]);
+                        setDetailActivities(d?.activities ?? []);
+                        setDetailDocs(docs);
+                      }}
+                    >
+                      <Ionicons name="time-outline" size={13} color="#0F766E" />
+                      <Text style={[s.tenantActionText, { color: '#0F766E' }]}>Timeline</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={s.tenantActionBtn}
+                      onPress={() => { setTagLead(lead); setNewTagName(''); }}
+                    >
+                      <Ionicons name="pricetag-outline" size={13} color="#7C3AED" />
+                      <Text style={[s.tenantActionText, { color: '#7C3AED' }]}>Tag</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={s.tenantActionBtn}
+                      onPress={() => {
+                        setEmailLead(lead);
+                        setEmailTo(lead.email || '');
+                        setEmailSubject(`Regarding ${lead.unitNumber || 'Property'} Inquiry`);
+                        setEmailBody('');
+                      }}
+                    >
+                      <Ionicons name="mail-outline" size={13} color="#0284C7" />
+                      <Text style={[s.tenantActionText, { color: '#0284C7' }]}>Email</Text>
                     </TouchableOpacity>
                     {lead.phone ? (
                       <TouchableOpacity
@@ -975,7 +1070,8 @@ export default function CPOSScreen() {
                         <Text style={[s.tenantActionText, { color: '#6366F1' }]}>SMS</Text>
                       </TouchableOpacity>
                     ) : null}
-                    {lead.stage === 'NEGOTIATION' && !lead.approvalStatus && (
+                    {(lead.stage === 'INQUIRY' || lead.stage === 'SITE_VISIT' || lead.stage === 'NEGOTIATION') &&
+                      (!lead.approvalStatus || lead.approvalStatus === 'REJECTED') && (
                       <TouchableOpacity
                         style={s.tenantActionBtn}
                         onPress={() => { setApprovalLead(lead); setApprovalReason(''); setApprovalDecide(null); }}
@@ -1588,6 +1684,436 @@ export default function CPOSScreen() {
                 }
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+      {/* ── Call Log Modal ── */}
+      <Modal visible={!!callLead} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalCard}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Log Call — {callLead?.name}</Text>
+              <TouchableOpacity onPress={() => setCallLead(null)}>
+                <Ionicons name="close" size={22} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <Text style={s.fieldLabel}>Outcome</Text>
+            <View style={s.choiceRow}>
+              {(['CONNECTED', 'MISSED', 'BUSY'] as const).map((o) => (
+                <TouchableOpacity
+                  key={o}
+                  style={[s.choiceChip, callOutcome === o && s.choiceChipActive]}
+                  onPress={() => setCallOutcome(o)}
+                >
+                  <Text style={[s.choiceChipText, callOutcome === o && s.choiceChipTextActive]}>{o}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={s.fieldLabel}>Duration (minutes)</Text>
+            <TextInput
+              style={s.fieldInput}
+              keyboardType="numeric"
+              value={callDuration}
+              onChangeText={setCallDuration}
+              placeholder="5"
+              placeholderTextColor={COLORS.textMuted}
+            />
+            <Text style={s.fieldLabel}>Notes</Text>
+            <TextInput
+              style={[s.fieldInput, { height: 70, textAlignVertical: 'top' }]}
+              multiline
+              value={callNotes}
+              onChangeText={setCallNotes}
+              placeholder="Call summary..."
+              placeholderTextColor={COLORS.textMuted}
+            />
+            <View style={s.modalActions}>
+              <TouchableOpacity style={s.cancelBtn} onPress={() => setCallLead(null)}>
+                <Text style={s.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.confirmBtn, callSaving && { opacity: 0.6 }]}
+                disabled={callSaving}
+                onPress={async () => {
+                  if (!callLead) return;
+                  setCallSaving(true);
+                  try {
+                    await cposService.logCrmCall(
+                      callLead.id,
+                      callOutcome,
+                      Number(callDuration) || 0,
+                      callNotes.trim() || undefined,
+                    );
+                    Alert.alert('Logged', 'Call activity recorded.');
+                    setCallLead(null);
+                  } catch {
+                    Alert.alert('Error', 'Could not log call.');
+                  } finally {
+                    setCallSaving(false);
+                  }
+                }}
+              >
+                {callSaving ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={s.confirmBtnText}>Save</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── Tag Picker & Manager Modal ── */}
+      <Modal visible={!!tagLead} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalCard}>
+            <View style={s.modalHeader}>
+              <Text style={s.modalTitle}>Tags — {tagLead?.name}</Text>
+              <TouchableOpacity onPress={() => setTagLead(null)}>
+                <Ionicons name="close" size={22} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {crmTags.map((t) => {
+                const attached = !!tagLead?.tags?.some((lt) => lt.id === t.id);
+                return (
+                  <View
+                    key={t.id}
+                    style={[
+                      s.tagChip,
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        backgroundColor: attached ? t.color : t.color + '22',
+                        borderColor: t.color,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      onPress={async () => {
+                        if (!tagLead) return;
+                        try {
+                          const updated = attached
+                            ? await cposService.removeTagFromLead(tagLead.id, t.id)
+                            : await cposService.addTagToLead(tagLead.id, t.id);
+                          setTagLead(updated);
+                          refetchCrm();
+                        } catch {
+                          Alert.alert('Error', 'Could not update lead tag.');
+                        }
+                      }}
+                    >
+                      <Text style={[s.tagChipText, { color: attached ? '#FFFFFF' : t.color, fontSize: 12 }]}>
+                        {attached ? '✓ ' : '+ '}
+                        {t.name}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => {
+                        Alert.alert('Delete Tag', `Delete tag "${t.name}" from society?`, [
+                          { text: 'Cancel' },
+                          {
+                            text: 'Delete',
+                            style: 'destructive',
+                            onPress: async () => {
+                              try {
+                                await cposService.deleteCrmTag(t.id);
+                                refetchTags();
+                                refetchCrm();
+                              } catch {
+                                Alert.alert('Error', 'Could not delete tag.');
+                              }
+                            },
+                          },
+                        ]);
+                      }}
+                    >
+                      <Ionicons name="close-circle" size={14} color={attached ? '#FFFFFF' : t.color} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+              {crmTags.length === 0 && (
+                <Text style={s.meta}>No tags yet. Create one below.</Text>
+              )}
+            </View>
+
+            <Text style={[s.fieldLabel, { marginTop: 14 }]}>Create New Tag</Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <TextInput
+                style={[s.fieldInput, { flex: 1 }]}
+                value={newTagName}
+                onChangeText={setNewTagName}
+                placeholder="e.g. Hot Investor"
+                placeholderTextColor={COLORS.textMuted}
+              />
+              <TouchableOpacity
+                style={[s.confirmBtn, { flex: 0, paddingHorizontal: 14 }, (tagSaving || !newTagName.trim()) && { opacity: 0.6 }]}
+                disabled={tagSaving || !newTagName.trim()}
+                onPress={async () => {
+                  setTagSaving(true);
+                  try {
+                    const created = await cposService.createCrmTag(newTagName.trim(), newTagColor);
+                    setNewTagName('');
+                    await refetchTags();
+                    if (tagLead && created?.id) {
+                      const updated = await cposService.addTagToLead(tagLead.id, created.id);
+                      setTagLead(updated);
+                      refetchCrm();
+                    }
+                  } catch {
+                    Alert.alert('Error', 'Could not create tag.');
+                  } finally {
+                    setTagSaving(false);
+                  }
+                }}
+              >
+                <Text style={s.confirmBtnText}>Add</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              {['#6366F1', '#059669', '#D97706', '#DC2626', '#0891B2'].map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  onPress={() => setNewTagColor(c)}
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    backgroundColor: c,
+                    borderWidth: newTagColor === c ? 2.5 : 0,
+                    borderColor: COLORS.text,
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── Lead Email Modal ── */}
+      <Modal visible={!!emailLead} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={[s.modalCard, { maxHeight: '88%' }]}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={s.modalHeader}>
+                <Text style={s.modalTitle}>Email — {emailLead?.name}</Text>
+                <TouchableOpacity onPress={() => setEmailLead(null)}>
+                  <Ionicons name="close" size={22} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              </View>
+              {crmEmailTemplates.length > 0 && (
+                <>
+                  <Text style={s.fieldLabel}>Templates</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: SPACING.xs }}>
+                    {crmEmailTemplates.map((tpl) => (
+                      <TouchableOpacity
+                        key={tpl.id}
+                        style={s.smsTemplateChip}
+                        onPress={() => {
+                          setEmailSubject(tpl.subject);
+                          setEmailBody(tpl.body.replace(/\{\{name\}\}/g, emailLead?.name || 'Customer'));
+                        }}
+                      >
+                        <Text style={s.smsTemplateText}>{tpl.name}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
+              )}
+              <Text style={s.fieldLabel}>Recipient Email *</Text>
+              <TextInput
+                style={s.fieldInput}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={emailTo}
+                onChangeText={setEmailTo}
+                placeholder="lead@example.com"
+                placeholderTextColor={COLORS.textMuted}
+              />
+              <Text style={s.fieldLabel}>Subject *</Text>
+              <TextInput
+                style={s.fieldInput}
+                value={emailSubject}
+                onChangeText={setEmailSubject}
+                placeholder="Brochure & Floor Plan Details"
+                placeholderTextColor={COLORS.textMuted}
+              />
+              <Text style={s.fieldLabel}>Message *</Text>
+              <TextInput
+                style={[s.fieldInput, { height: 110, textAlignVertical: 'top' }]}
+                multiline
+                value={emailBody}
+                onChangeText={setEmailBody}
+                placeholder="Write your email message..."
+                placeholderTextColor={COLORS.textMuted}
+              />
+              <View style={s.modalActions}>
+                <TouchableOpacity style={s.cancelBtn} onPress={() => setEmailLead(null)}>
+                  <Text style={s.cancelBtnText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[s.confirmBtn, (emailSending || !emailTo.trim() || !emailBody.trim()) && { opacity: 0.6 }]}
+                  disabled={emailSending || !emailTo.trim() || !emailBody.trim()}
+                  onPress={async () => {
+                    if (!emailLead) return;
+                    setEmailSending(true);
+                    try {
+                      await cposService.sendLeadEmail(emailLead.id, {
+                        to: emailTo.trim(),
+                        subject: emailSubject.trim() || 'Property Update',
+                        body: emailBody.trim(),
+                      });
+                      Alert.alert('Sent', 'Email dispatched and logged to lead timeline.');
+                      setEmailLead(null);
+                      refetchCrm();
+                    } catch (e: any) {
+                      Alert.alert('Error', e?.response?.data?.message || e?.message || 'Failed to send email.');
+                    } finally {
+                      setEmailSending(false);
+                    }
+                  }}
+                >
+                  {emailSending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={s.confirmBtnText}>Send Email</Text>}
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── Lead Timeline & Site Visit Modal ── */}
+      <Modal visible={!!detailLead} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={[s.modalCard, { maxHeight: '85%' }]}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={s.modalHeader}>
+                <Text style={s.modalTitle}>360° — {detailLead?.name}</Text>
+                <TouchableOpacity onPress={() => setDetailLead(null)}>
+                  <Ionicons name="close" size={22} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              </View>
+              <Text style={s.fieldLabel}>Add Activity Note</Text>
+              <TextInput
+                style={s.fieldInput}
+                value={detailNote}
+                onChangeText={setDetailNote}
+                placeholder="Note or follow-up update..."
+                placeholderTextColor={COLORS.textMuted}
+              />
+              <TouchableOpacity
+                style={[s.confirmBtn, { marginTop: 8 }, detailSaving && { opacity: 0.6 }]}
+                disabled={detailSaving || !detailNote.trim()}
+                onPress={async () => {
+                  if (!detailLead || !detailNote.trim()) return;
+                  setDetailSaving(true);
+                  try {
+                    await cposService.addCrmActivity(detailLead.id, 'NOTE', detailNote.trim());
+                    setDetailNote('');
+                    const d = await cposService.getLeadDetail(detailLead.id);
+                    setDetailActivities(d.activities);
+                    refetchCrm();
+                  } catch {
+                    Alert.alert('Error', 'Could not log note.');
+                  } finally {
+                    setDetailSaving(false);
+                  }
+                }}
+              >
+                <Text style={s.confirmBtnText}>Save Note</Text>
+              </TouchableOpacity>
+
+              <Text style={s.fieldLabel}>Schedule Site Visit (ISO e.g. 2026-12-28T11:00)</Text>
+              <TextInput
+                style={s.fieldInput}
+                value={detailVisitDate}
+                onChangeText={setDetailVisitDate}
+                placeholder="2026-12-28T11:00"
+                placeholderTextColor={COLORS.textMuted}
+              />
+              <TouchableOpacity
+                style={[s.cancelBtn, { marginTop: 8 }]}
+                disabled={detailSaving || !detailVisitDate.trim()}
+                onPress={async () => {
+                  if (!detailLead || !detailVisitDate.trim()) return;
+                  setDetailSaving(true);
+                  try {
+                    await cposService.scheduleCrmSiteVisit(detailLead.id, detailVisitDate.trim());
+                    setDetailVisitDate('');
+                    const d = await cposService.getLeadDetail(detailLead.id);
+                    setDetailActivities(d.activities);
+                    Alert.alert('Scheduled', 'Site visit booked.');
+                  } catch (e: any) {
+                    Alert.alert('Conflict / Error', e?.response?.data?.message || e?.message || 'Could not schedule visit.');
+                  } finally {
+                    setDetailSaving(false);
+                  }
+                }}
+              >
+                <Text style={s.cancelBtnText}>Book Site Visit</Text>
+              </TouchableOpacity>
+
+              <View style={[s.cardRow, { marginTop: 14 }]}>
+                <Text style={[s.fieldLabel, { marginTop: 0, marginBottom: 0 }]}>Documents ({detailDocs.length})</Text>
+                <TouchableOpacity
+                  style={s.addBtn}
+                  disabled={docUploading}
+                  onPress={async () => {
+                    if (!detailLead) return;
+                    try {
+                      const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
+                      if (picked.canceled || !picked.assets?.length) return;
+                      const asset = picked.assets[0];
+                      setDocUploading(true);
+                      await cposService.uploadLeadDocument(detailLead.id, {
+                        uri: asset.uri,
+                        name: asset.name || 'document.pdf',
+                        type: asset.mimeType || 'application/octet-stream',
+                      });
+                      const docs = await cposService.getLeadDocuments(detailLead.id);
+                      setDetailDocs(docs);
+                      Alert.alert('Uploaded', `${asset.name} attached to lead.`);
+                    } catch {
+                      Alert.alert('Error', 'Could not upload document.');
+                    } finally {
+                      setDocUploading(false);
+                    }
+                  }}
+                >
+                  <Ionicons name="cloud-upload-outline" size={13} color="#FFFFFF" />
+                  <Text style={s.addBtnText}>{docUploading ? 'Uploading...' : 'Upload'}</Text>
+                </TouchableOpacity>
+              </View>
+              {detailDocs.map((doc) => (
+                <View key={doc.id} style={[s.cardRow, { paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: COLORS.border }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.text }}>{doc.fileName}</Text>
+                    <Text style={s.meta}>{doc.uploadedBy || 'Agent'}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      if (!detailLead) return;
+                      try {
+                        await cposService.deleteLeadDocument(detailLead.id, doc.id);
+                        setDetailDocs((prev) => prev.filter((d) => d.id !== doc.id));
+                      } catch {
+                        Alert.alert('Error', 'Could not remove document.');
+                      }
+                    }}
+                  >
+                    <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+
+              <Text style={[s.fieldLabel, { marginTop: 14 }]}>Activity Timeline ({detailActivities.length})</Text>
+              {detailActivities.map((act) => (
+                <View key={act.id} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: COLORS.border }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>{act.activityType}</Text>
+                  <Text style={{ fontSize: 12, color: COLORS.text }}>{act.note}</Text>
+                </View>
+              ))}
+            </ScrollView>
           </View>
         </View>
       </Modal>

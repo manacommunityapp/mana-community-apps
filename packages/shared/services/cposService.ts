@@ -85,6 +85,15 @@ export function toCrmLead(raw: any): CrmLead {
 }
 
 /** Pipeline totals counted from the leads (the server's analytics has a different shape). */
+const STAGE_WEIGHT: Record<CrmLeadStage, number> = {
+  INQUIRY: 0.2,
+  SITE_VISIT: 0.55,
+  NEGOTIATION: 0.75,
+  AGREEMENT: 0.75,
+  CLOSED_WON: 1,
+  CLOSED_LOST: 0,
+};
+
 export function crmSummary(leads: CrmLead[]): CrmPipelineSummary {
   const count = (st: CrmLeadStage) => leads.filter((l) => l.stage === st).length;
   return {
@@ -96,6 +105,9 @@ export function crmSummary(leads: CrmLead[]): CrmPipelineSummary {
     closedWon: count('CLOSED_WON'),
     closedLost: count('CLOSED_LOST'),
     totalPipelineValue: leads.reduce((sum, l) => sum + (l.askingPrice ?? 0), 0),
+    weightedPipelineValue: Math.round(
+      leads.reduce((sum, l) => sum + (l.askingPrice ?? 0) * (STAGE_WEIGHT[l.stage] ?? 0), 0),
+    ),
   };
 }
 
@@ -219,6 +231,89 @@ export const cposService = {
   async approveOrRejectLead(id: string, approved: boolean, comment?: string): Promise<CrmLead> {
     const res = await api.post(`${CRM}/leads/${id}/approve`, { approve: approved, comment });
     return toCrmLead(res.data);
+  },
+
+  async logCrmCall(
+    id: string,
+    outcome: 'CONNECTED' | 'MISSED' | 'BUSY',
+    durationMin?: number,
+    notes?: string,
+  ): Promise<void> {
+    await api.post(`${CRM}/leads/${id}/calls`, { outcome, durationMin, notes });
+  },
+
+  async getCrmTags(): Promise<import('@/types/cpos').CrmLeadTag[]> {
+    const res = await api.get<any[]>(`${CRM}/tags`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async createCrmTag(name: string, color: string): Promise<import('@/types/cpos').CrmLeadTag> {
+    const res = await api.post<import('@/types/cpos').CrmLeadTag>(`${CRM}/tags`, { name, color });
+    return res.data;
+  },
+
+  async deleteCrmTag(tagId: number): Promise<void> {
+    await api.delete(`${CRM}/tags/${tagId}`);
+  },
+
+  async addTagToLead(leadId: string, tagId: number): Promise<CrmLead> {
+    const res = await api.post(`${CRM}/leads/${leadId}/tags/${tagId}`);
+    return toCrmLead(res.data);
+  },
+
+  async removeTagFromLead(leadId: string, tagId: number): Promise<CrmLead> {
+    const res = await api.delete(`${CRM}/leads/${leadId}/tags/${tagId}`);
+    return toCrmLead(res.data);
+  },
+
+  async getLeadDetail(id: string): Promise<{ lead: CrmLead; activities: Array<{ id: number; activityType: string; note: string; createdBy?: string; createdAt: string }> }> {
+    const res = await api.get<any>(`${CRM}/leads/${id}`);
+    return {
+      lead: toCrmLead(res.data),
+      activities: Array.isArray(res.data?.activities) ? res.data.activities : [],
+    };
+  },
+
+  async addCrmActivity(id: string, type: string, note: string): Promise<void> {
+    await api.post(`${CRM}/leads/${id}/activities`, { type, note });
+  },
+
+  async scheduleCrmSiteVisit(leadId: string, scheduledAt: string, notes?: string): Promise<void> {
+    await api.post(`${CRM}/leads/${leadId}/site-visits`, { scheduledAt, durationMin: 45, notes });
+  },
+
+  async getLeadDocuments(leadId: string): Promise<import('@/types/cpos').CrmLeadDocument[]> {
+    const res = await api.get<any[]>(`${CRM}/leads/${leadId}/documents`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async uploadLeadDocument(
+    leadId: string,
+    file: { uri: string; name: string; type?: string },
+  ): Promise<import('@/types/cpos').CrmLeadDocument> {
+    const formData = new FormData();
+    formData.append('file', {
+      uri: file.uri,
+      name: file.name,
+      type: file.type || 'application/octet-stream',
+    } as any);
+    const res = await api.post<import('@/types/cpos').CrmLeadDocument>(`${CRM}/leads/${leadId}/documents`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  async deleteLeadDocument(leadId: string, docId: number): Promise<void> {
+    await api.delete(`${CRM}/leads/${leadId}/documents/${docId}`);
+  },
+
+  async getCrmEmailTemplates(): Promise<import('@/types/cpos').CrmEmailTemplate[]> {
+    const res = await api.get<any[]>(`${CRM}/email-templates`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
+  async sendLeadEmail(leadId: string, payload: { to?: string; subject: string; body: string }): Promise<void> {
+    await api.post(`${CRM}/leads/${leadId}/send-email`, payload);
   },
 
   // ── Broker Commissions & Leases ──────────────────────────────────

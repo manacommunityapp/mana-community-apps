@@ -111,6 +111,22 @@ export interface CrmLeadTag {
   color: string;
 }
 
+export interface CrmLeadDocument {
+  id: number;
+  fileName: string;
+  contentType?: string;
+  fileSizeBytes?: number;
+  uploadedBy?: string;
+  createdAt?: string;
+}
+
+export interface CrmEmailTemplate {
+  id: number;
+  name: string;
+  subject: string;
+  body: string;
+}
+
 export type CrmApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 
 export interface CrmLead {
@@ -145,6 +161,7 @@ export interface CrmPipelineSummary {
   closedWon: number;
   closedLost: number;
   totalPipelineValue: number;
+  weightedPipelineValue?: number;
 }
 
 export interface CreateCrmLeadRequest {
