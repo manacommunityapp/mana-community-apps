@@ -20,6 +20,7 @@ try {
 import { useAuth } from '@/hooks/useAuth';
 import { COLORS } from '@/constants/config';
 import api from '@/services/apiClient';
+import { currentAppId } from '@/platform/currentApp';
 
 const STEPS = [
   { emoji: '✅', label: 'Account created'          },
@@ -79,6 +80,7 @@ export default function PendingScreen() {
         await api.post('/users/push-token', {
           token:    tokenData.data,
           platform: require('react-native').Platform.OS,
+          app:      currentAppId,
         });
       } catch { /* non-fatal */ }
       Alert.alert('Notifications on', 'We\'ll ping you the moment your account is approved!');
