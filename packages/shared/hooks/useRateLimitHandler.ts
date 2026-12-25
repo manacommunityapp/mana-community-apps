@@ -7,20 +7,51 @@ interface RateLimitState {
   type: string;
 }
 
-function extractRetryAfter(error: ApiError): number | undefined {
+function extractRateLimitBody(error: any): Record<string, any> | undefined {
+  const candidates = [error?.responseBody, error?.response?.data];
+  for (const body of candidates) {
+    if (body && typeof body === 'object') {
+      if (body.data && typeof body.data === 'object' && ('retryAfterSeconds' in body.data || 'type' in body.data)) {
+        return body.data;
+      }
+      return body;
+    }
+  }
+  return undefined;
+}
+
+function extractRetryAfter(error: any): number | undefined {
   try {
-    const body = (error as any).responseBody;
-    if (body?.retryAfterSeconds) return Number(body.retryAfterSeconds);
+    const body = extractRateLimitBody(error);
+    const fromBody = Number(body?.retryAfterSeconds);
+    if (Number.isFinite(fromBody) && fromBody > 0) return Math.ceil(fromBody);
+
+    const headers = error?.response?.headers;
+    const rawHeader = headers?.['retry-after'] ?? headers?.['Retry-After'] ?? headers?.get?.('retry-after');
+    const fromHeader = Number(rawHeader);
+    if (Number.isFinite(fromHeader) && fromHeader > 0) return Math.ceil(fromHeader);
   } catch {}
   return undefined;
 }
 
-function extractType(error: ApiError): string | undefined {
+function extractType(error: any): string | undefined {
   try {
-    const body = (error as any).responseBody;
-    return body?.type;
+    const body = extractRateLimitBody(error);
+    return typeof body?.type === 'string' && body.type.trim() ? body.type : undefined;
   } catch {}
   return undefined;
+}
+
+/** Parses an HTTP 429 error from either `ApiError` or a raw Axios error. */
+export function parseRateLimitError(error: unknown): RateLimitState | null {
+  const err = error as any;
+  const status = error instanceof ApiError ? error.statusCode : (err?.statusCode ?? err?.response?.status);
+  if (status !== 429) return null;
+  return {
+    isLimited: true,
+    secondsRemaining: extractRetryAfter(err) ?? 60,
+    type: extractType(err) ?? 'REQUEST',
+  };
 }
 
 export function useRateLimitHandler() {
@@ -39,16 +70,10 @@ export function useRateLimitHandler() {
   }, [rateLimitState?.isLimited]);
 
   const handleError = useCallback((error: unknown): boolean => {
-    if (error instanceof ApiError && error.statusCode === 429) {
-      const seconds = extractRetryAfter(error) ?? 60;
-      setRateLimitState({
-        isLimited: true,
-        secondsRemaining: seconds,
-        type: extractType(error) ?? 'REQUEST',
-      });
-      return true;
-    }
-    return false;
+    const parsed = parseRateLimitError(error);
+    if (!parsed) return false;
+    setRateLimitState(parsed);
+    return true;
   }, []);
 
   return {
