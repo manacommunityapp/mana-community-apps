@@ -231,6 +231,8 @@ export function resolveRoute(data: Record<string, unknown>): string | null {
       return '/hrm/expenses';
     case 'HR_MISSED_CHECK_IN':
       return '/hrm/punch';
+    case 'HR_SUPERVISOR_PUNCH':
+      return '/hrm/attendance';
     case 'HR_DOCUMENT_EXPIRY':
       return '/hrm/profile';
     case 'HR_DOCUMENT_EXPIRY_REVIEW':

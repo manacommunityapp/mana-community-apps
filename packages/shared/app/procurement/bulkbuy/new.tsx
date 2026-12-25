@@ -49,6 +49,7 @@ export default function NewBulkBuyCampaign() {
   const [deliveryDate, setDeliveryDate] = useState(DATE_45);
   const [tiers, setTiers] = useState<Tier[]>([{ minQty: '100', price: '' }]);
   const [activateNow, setActivateNow] = useState(true);
+  const [crossCommunity, setCrossCommunity] = useState(false);
 
   const createMut = useMutation({
     mutationFn: async () => {
@@ -70,6 +71,7 @@ export default function NewBulkBuyCampaign() {
         retailPrice: retailPrice ? parseFloat(retailPrice) : undefined,
         deadlineDate,
         deliveryDate: deliveryDate || undefined,
+        crossCommunity,
       });
 
       if (activateNow) {
@@ -372,6 +374,18 @@ export default function NewBulkBuyCampaign() {
         </View>
 
         {/* Activate option */}
+        <View style={s.activateRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.activateLabel}>Open across nearby communities</Text>
+            <Text style={s.activateSub}>Pool demand with neighbouring societies</Text>
+          </View>
+          <Switch
+            value={crossCommunity}
+            onValueChange={setCrossCommunity}
+            trackColor={{ true: '#7C3AED' }}
+          />
+        </View>
+
         <View style={s.activateRow}>
           <View style={{ flex: 1 }}>
             <Text style={s.activateLabel}>Activate immediately</Text>

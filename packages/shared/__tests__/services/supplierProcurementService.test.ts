@@ -50,4 +50,26 @@ describe('supplierProcurementService', () => {
     expect(supplierError({ response: { data: { message: 'The quotation deadline has passed.' } } }, 'x')).toBe('The quotation deadline has passed.');
     expect(supplierError(new Error('boom'), 'Please try again.')).toBe('Please try again.');
   });
+
+  it('manages supplier catalogue products and performance responses via supplier endpoints', async () => {
+    const get = jest.spyOn(api, 'get').mockResolvedValue({ data: [] } as never);
+    const post = jest.spyOn(api, 'post').mockResolvedValue({ data: {} } as never);
+    const put = jest.spyOn(api, 'put').mockResolvedValue({ data: {} } as never);
+    await supplierProcurementService.products();
+    await supplierProcurementService.createProduct({
+      name: 'Liquid Floor Cleaner',
+      category: 'CLEANING_SUPPLIES',
+      unit: 'litres',
+      wholesalePrice: 120,
+      moq: 10,
+    });
+    await supplierProcurementService.updateProduct(9, { inStock: false });
+    await supplierProcurementService.performance();
+    await supplierProcurementService.respondPerformance(14, 'Delivered within agreed window.');
+    expect(get).toHaveBeenCalledWith('/procurement-hub/supplier/products');
+    expect(post).toHaveBeenCalledWith('/procurement-hub/supplier/products', expect.objectContaining({ name: 'Liquid Floor Cleaner' }));
+    expect(put).toHaveBeenCalledWith('/procurement-hub/supplier/products/9', { inStock: false });
+    expect(get).toHaveBeenCalledWith('/procurement-hub/supplier/performance');
+    expect(post).toHaveBeenCalledWith('/procurement-hub/supplier/performance/14/response', { response: 'Delivered within agreed window.' });
+  });
 });

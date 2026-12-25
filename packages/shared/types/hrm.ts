@@ -183,6 +183,10 @@ export interface CheckInOutRequest {
   longitude?: number;
   deviceId?: string;
   source?: string;
+  selfieBase64?: string;
+  /** Offline punch: when the phone recorded it (yyyy-MM-ddTHH:mm:ss), and its id so it is recorded once. */
+  capturedAt?: string;
+  offlinePunchId?: string;
 }
 
 export interface EmploymentHistory {
@@ -767,6 +771,8 @@ export interface MwDutyHandover {
   id: number;
   organizationId: number;
   shiftAssignmentId?: number;
+  handoverFromId?: number;
+  handoverToId?: number;
   handoverFrom?: { id: number; firstName: string; lastName: string };
   handoverTo?: { id: number; firstName: string; lastName: string };
   location?: string;

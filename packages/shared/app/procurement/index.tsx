@@ -8,6 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
+import { ADMIN_PORTAL_ROLES } from '@/constants/permissions';
+import { usePermissions } from '@/hooks/usePermissions';
 import { currentAppOwns } from '@/platform/currentApp';
 import procurementHubService from '@/services/procurementHubService';
 import type { ProcurementRFQ, PurchaseOrder } from '@/types/procurement';
@@ -19,19 +21,19 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const QUICK_ACTIONS = [
-  { emoji: '📋', label: 'New RFQ',         color: '#2563EB', bg: '#EFF6FF', route: '/procurement/rfq/new' },
-  { emoji: '🏭', label: 'Suppliers',       color: '#059669', bg: '#ECFDF5', route: '/procurement/supplier-marketplace' },
-  { emoji: '📦', label: 'Purchase Orders', color: '#7C3AED', bg: '#F5F3FF', route: '/procurement/purchase-orders' },
-  { emoji: '🏢', label: 'Association',     color: '#D97706', bg: '#FFFBEB', route: '/procurement/association' },
-  { emoji: '📊', label: 'Analytics',       color: '#0284C7', bg: '#E0F2FE', route: '/procurement/analytics' },
-  { emoji: '👥', label: 'Manage Suppliers',color: '#374151', bg: '#F3F4F6', route: '/procurement/manage-suppliers' },
-  { emoji: '🏦', label: 'Finance',          color: '#0F766E', bg: '#F0FDFA', route: '/procurement/finance' },
-  { emoji: '🛒', label: 'BulkBuy',          color: '#7C3AED', bg: '#F5F3FF', route: '/procurement/bulkbuy' },
-  { emoji: '🔨', label: 'Auctions',         color: '#4C1D95', bg: '#EDE9FE', route: '/procurement/auction' },
-  { emoji: '📅', label: 'Calendar',         color: '#065F46', bg: '#ECFDF5', route: '/procurement/calendar' },
-  { emoji: '🤖', label: 'Mana Buddy',       color: '#4F46E5', bg: '#EEF2FF', route: '/procurement/mana-buddy' },
-  { emoji: '🔄', label: 'Smart Reorder',    color: '#C2410C', bg: '#FFF7ED', route: '/procurement/reorder-suggestions' },
-  { emoji: '💰', label: 'Savings',          color: '#16A34A', bg: '#DCFCE7', route: '/procurement/savings-dashboard' },
+  { emoji: '📋', label: 'New RFQ',         color: '#2563EB', bg: '#EFF6FF', route: '/procurement/rfq/new', adminOnly: true },
+  { emoji: '🏭', label: 'Suppliers',       color: '#059669', bg: '#ECFDF5', route: '/procurement/supplier-marketplace', adminOnly: false },
+  { emoji: '📦', label: 'Purchase Orders', color: '#7C3AED', bg: '#F5F3FF', route: '/procurement/purchase-orders', adminOnly: true },
+  { emoji: '🏢', label: 'Association',     color: '#D97706', bg: '#FFFBEB', route: '/procurement/association', adminOnly: true },
+  { emoji: '📊', label: 'Analytics',       color: '#0284C7', bg: '#E0F2FE', route: '/procurement/analytics', adminOnly: true },
+  { emoji: '👥', label: 'Manage Suppliers',color: '#374151', bg: '#F3F4F6', route: '/procurement/manage-suppliers', adminOnly: true },
+  { emoji: '🏦', label: 'Finance',          color: '#0F766E', bg: '#F0FDFA', route: '/procurement/finance', adminOnly: true },
+  { emoji: '🛒', label: 'BulkBuy',          color: '#7C3AED', bg: '#F5F3FF', route: '/procurement/bulkbuy', adminOnly: false },
+  { emoji: '🔨', label: 'Auctions',         color: '#4C1D95', bg: '#EDE9FE', route: '/procurement/auction', adminOnly: true },
+  { emoji: '📅', label: 'Calendar',         color: '#065F46', bg: '#ECFDF5', route: '/procurement/calendar', adminOnly: true },
+  { emoji: '🤖', label: 'Mana Buddy',       color: '#4F46E5', bg: '#EEF2FF', route: '/procurement/mana-buddy', adminOnly: true },
+  { emoji: '🔄', label: 'Smart Reorder',    color: '#C2410C', bg: '#FFF7ED', route: '/procurement/reorder-suggestions', adminOnly: true },
+  { emoji: '💰', label: 'Savings',          color: '#16A34A', bg: '#DCFCE7', route: '/procurement/savings-dashboard', adminOnly: true },
 ] as const;
 
 const CATEGORY_ICONS: Record<string, { icon: string; color: string; bg: string }> = {
@@ -64,26 +66,33 @@ function fmt(n: number) {
 
 export default function ProcurementHub() {
   const router = useRouter();
+  const { hasAnyRole } = usePermissions();
+  const isAdmin = hasAnyRole([...ADMIN_PORTAL_ROLES]);
   const [refreshing, setRefreshing] = useState(false);
 
   const { data: stats, refetch: refetchStats } = useQuery({
     queryKey: ['procurement-stats'],
     queryFn: procurementHubService.getProcurementStats,
+    enabled: isAdmin,
   });
   const { data: rfqs = [], isLoading: loadingRFQs, refetch: refetchRFQs } = useQuery({
     queryKey: ['procurement-rfqs'],
     queryFn: () => procurementHubService.getRFQs(),
+    enabled: isAdmin,
   });
   const { data: pos = [], refetch: refetchPOs } = useQuery({
     queryKey: ['procurement-pos'],
     queryFn: () => procurementHubService.getPurchaseOrders(),
+    enabled: isAdmin,
   });
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([refetchStats(), refetchRFQs(), refetchPOs()]);
+    if (isAdmin) {
+      await Promise.all([refetchStats(), refetchRFQs(), refetchPOs()]);
+    }
     setRefreshing(false);
-  }, [refetchStats, refetchRFQs, refetchPOs]);
+  }, [isAdmin, refetchStats, refetchRFQs, refetchPOs]);
 
   const activeRFQs = rfqs.filter(r => ['OPEN', 'QUOTES_RECEIVED', 'COMPARING'].includes(r.status));
   const recentPOs = pos.slice(0, 3);
@@ -109,13 +118,15 @@ export default function ProcurementHub() {
             <Text style={s.headerTitle}>🏭 Procurement Hub</Text>
             <Text style={s.headerSub}>RFQ · Suppliers · Purchase Orders</Text>
           </View>
-          <TouchableOpacity style={s.backBtn} onPress={() => router.push('/procurement/rfq/new' as any)}>
-            <Ionicons name="add" size={22} color="#fff" />
-          </TouchableOpacity>
+          {isAdmin && (
+            <TouchableOpacity style={s.backBtn} onPress={() => router.push('/procurement/rfq/new' as any)}>
+              <Ionicons name="add" size={22} color="#fff" />
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Stats strip */}
-        {stats && (
+        {isAdmin && stats && (
           <View style={s.statsStrip}>
             {[
               { label: 'Active RFQs',    value: String(stats.activeRFQs),    icon: 'document-text' as const },
@@ -136,7 +147,7 @@ export default function ProcurementHub() {
       {/* ── Quick Actions ── */}
       <View style={s.section}>
         <View style={s.quickGrid}>
-          {QUICK_ACTIONS.filter(a => currentAppOwns(a.route)).map(a => (
+          {QUICK_ACTIONS.filter(a => (isAdmin || !a.adminOnly) && currentAppOwns(a.route)).map(a => (
             <TouchableOpacity key={a.route} style={s.quickItem} onPress={() => router.push(a.route as any)} activeOpacity={0.8}>
               <View style={[s.quickIcon, { backgroundColor: a.bg }]}>
                 <Text style={s.quickEmoji}>{a.emoji}</Text>
@@ -148,6 +159,7 @@ export default function ProcurementHub() {
       </View>
 
       {/* ── Active RFQs ── */}
+      {isAdmin && (
       <View style={s.section}>
         <View style={s.sectionHeader}>
           <Text style={s.sectionTitle}>Active RFQs</Text>
@@ -171,9 +183,10 @@ export default function ProcurementHub() {
           </TouchableOpacity>
         )}
       </View>
+      )}
 
       {/* ── Recent Purchase Orders ── */}
-      {recentPOs.length > 0 && (
+      {isAdmin && recentPOs.length > 0 && (
         <View style={s.section}>
           <View style={s.sectionHeader}>
             <Text style={s.sectionTitle}>Recent Orders</Text>

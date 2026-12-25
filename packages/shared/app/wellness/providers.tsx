@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl,
-  ActivityIndicator, Modal, KeyboardAvoidingView, Platform,
+  ActivityIndicator, Modal, KeyboardAvoidingView, Platform, Linking,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, SHADOWS, RADIUS, FONTS, THEMES } from "@/constants/config";
-import { wellnessService } from "@/services/wellnessService";
-import { WellnessProviderDto, ProviderSlotDto, SessionMode } from "@/types/wellness";
+import { getSafeErrorMessage } from "@/security/errorHandler";
+import { localDate, wellnessService } from "@/services/wellnessService";
+import { WellnessProviderDto, ProviderSlotDto, SessionMode, AppointmentBookingDto } from "@/types/wellness";
 
 const PROVIDER_CONFIG: Record<string, { icon: any; color: string; bg: string }> = {
   DIETITIAN: { icon: "nutrition", color: "#10B981", bg: "#ECFDF5" },
@@ -28,7 +29,7 @@ function getNext7Days(): { label: string; short: string; iso: string }[] {
   for (let i = 0; i < 7; i++) {
     const d = new Date(now);
     d.setDate(now.getDate() + i);
-    const iso = d.toISOString().split("T")[0];
+    const iso = localDate(d);
     const short = dayNames[d.getDay()];
     const label = i === 0 ? "Today" : i === 1 ? "Tmr" : `${short} ${d.getDate()}`;
     days.push({ label, short, iso });
@@ -36,7 +37,7 @@ function getNext7Days(): { label: string; short: string; iso: string }[] {
   return days;
 }
 
-const DAYS = getNext7Days();
+const feeText = (p: WellnessProviderDto) => (p.consultationFee == null ? "Ask for the fee" : `Rs. ${p.consultationFee}`);
 
 // ─── Booking Modal ────────────────────────────────────────────────────────────
 
@@ -46,13 +47,15 @@ interface BookingModalProps {
 }
 
 function BookingModal({ provider, onClose }: BookingModalProps) {
+  // Worked out each time a provider is opened, so an app left open overnight shows the right days.
+  const DAYS = useMemo(getNext7Days, [provider]);
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
   const [slots, setSlots] = useState<ProviderSlotDto[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [sessionMode, setSessionMode] = useState<SessionMode>("ONLINE");
   const [step, setStep] = useState<"pick" | "confirm" | "success">("pick");
-  const [booking, setBooking] = useState<{ bookingRef: string } | null>(null);
+  const [booking, setBooking] = useState<AppointmentBookingDto | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -64,8 +67,9 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
     try {
       const s = await wellnessService.getAvailableSlots(provider.id, dayIso);
       setSlots(s);
-    } catch {
+    } catch (e) {
       setSlots([]);
+      setError(getSafeErrorMessage(e));
     } finally {
       setSlotsLoading(false);
     }
@@ -76,7 +80,7 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
       setStep("pick");
       setSelectedDayIdx(0);
       setSelectedSlot(null);
-      setSessionMode("ONLINE");
+      setSessionMode(provider.sessionModes[0] ?? "ONLINE");
       setError("");
       setBooking(null);
       loadSlots(DAYS[0].iso);
@@ -95,16 +99,14 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
     try {
       const result = await wellnessService.bookAppointment(
         provider.id,
-        provider.name,
         DAYS[selectedDayIdx].iso,
         selectedSlot,
         sessionMode,
-        provider.consultationFee,
       );
-      setBooking({ bookingRef: result.bookingRef });
+      setBooking(result);
       setStep("success");
-    } catch (e: any) {
-      setError(e.message || "Booking failed. Please try again.");
+    } catch (e) {
+      setError(getSafeErrorMessage(e));
       setStep("pick");
     } finally {
       setSubmitting(false);
@@ -132,7 +134,7 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.sheetName}>{provider.name}</Text>
-              <Text style={styles.sheetSpec}>{provider.providerType.replace(/_/g, " ")} · Rs. {provider.consultationFee}/session</Text>
+              <Text style={styles.sheetSpec}>{provider.providerType.replace(/_/g, " ")} · {feeText(provider)}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={20} color={COLORS.textMuted} />
@@ -145,15 +147,25 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
               <View style={styles.successIconWrap}>
                 <Ionicons name="checkmark-circle" size={56} color="#10B981" />
               </View>
-              <Text style={styles.successTitle}>Appointment Confirmed!</Text>
+              <Text style={styles.successTitle}>{booking.officeTold ? "Request sent" : "Please call to confirm"}</Text>
               <Text style={styles.successSub}>
-                {DAYS[selectedDayIdx].label} · {selectedSlot} · {sessionMode === "ONLINE" ? "Online" : "In-Person"}
+                {DAYS[selectedDayIdx].label} · {slots.find((s) => s.time === selectedSlot)?.label ?? selectedSlot} · {sessionMode === "ONLINE" ? "Online" : "In-Person"}
               </Text>
               <View style={styles.refBox}>
                 <Text style={styles.refLabel}>Booking Reference</Text>
                 <Text style={styles.refCode}>{booking.bookingRef}</Text>
               </View>
-              <Text style={styles.successNote}>You will receive a confirmation on your registered mobile number.</Text>
+              <Text style={styles.successNote}>
+                {booking.officeTold
+                  ? "This is not confirmed yet. Your society's office has your request and will confirm the time with you."
+                  : `This time is held for you, but nobody has been told. Call ${provider.name} to confirm it.`}
+              </Text>
+              {provider.phone && (
+                <TouchableOpacity style={styles.callBtn} onPress={() => Linking.openURL(`tel:${provider.phone}`)}>
+                  <Ionicons name="call" size={16} color={THEMES.wellness.primary} />
+                  <Text style={styles.callBtnText}>Call {provider.phone}</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity style={styles.doneBtn} onPress={onClose} activeOpacity={0.85}>
                 <Text style={styles.doneBtnText}>Done</Text>
               </TouchableOpacity>
@@ -163,13 +175,13 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
           {/* ── Confirm step ───────────────────────────────────── */}
           {step === "confirm" && (
             <View style={styles.confirmBody}>
-              <Text style={styles.confirmTitle}>Confirm Booking</Text>
+              <Text style={styles.confirmTitle}>Check your request</Text>
               <View style={styles.confirmCard}>
                 <Row label="Provider" value={provider.name} />
                 <Row label="Date" value={DAYS[selectedDayIdx].label} />
-                <Row label="Time" value={selectedSlot ?? ""} />
+                <Row label="Time" value={slots.find((s) => s.time === selectedSlot)?.label ?? selectedSlot ?? ""} />
                 <Row label="Session" value={sessionMode === "ONLINE" ? "Online" : "In-Person"} />
-                <Row label="Fee" value={`Rs. ${provider.consultationFee}`} last />
+                <Row label="Fee" value={feeText(provider)} last />
               </View>
               {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
               <View style={styles.confirmBtns}>
@@ -184,7 +196,7 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
                 >
                   {submitting
                     ? <ActivityIndicator size="small" color="#FFF" />
-                    : <Text style={styles.confirmBookBtnText}>Confirm Booking</Text>
+                    : <Text style={styles.confirmBookBtnText}>Send Request</Text>
                   }
                 </TouchableOpacity>
               </View>
@@ -214,7 +226,7 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
               {slotsLoading
                 ? <ActivityIndicator style={{ marginVertical: 16 }} color={THEMES.wellness.primary} />
                 : availableSlots.length === 0
-                  ? <Text style={styles.noSlots}>No slots available for this day.</Text>
+                  ? <Text style={styles.noSlots}>No times left on this day.</Text>
                   : (
                     <View style={styles.slotGrid}>
                       {availableSlots.map((s) => (
@@ -234,7 +246,7 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
               {/* Session mode */}
               <Text style={styles.sectionLabel}>Session Type</Text>
               <View style={styles.modeRow}>
-                {SESSION_MODES.map((m) => (
+                {SESSION_MODES.filter((m) => provider.sessionModes.includes(m.key)).map((m) => (
                   <TouchableOpacity
                     key={m.key}
                     style={[styles.modeChip, sessionMode === m.key && styles.modeChipActive]}
@@ -255,7 +267,7 @@ function BookingModal({ provider, onClose }: BookingModalProps) {
                 disabled={!canBook}
                 activeOpacity={0.85}
               >
-                <Text style={styles.bookNowBtnText}>Review Booking</Text>
+                <Text style={styles.bookNowBtnText}>Review Request</Text>
               </TouchableOpacity>
 
               <View style={{ height: 24 }} />
@@ -284,10 +296,14 @@ export default function ProvidersScreen() {
   const [providers, setProviders] = useState<WellnessProviderDto[]>([]);
   const [bookingProvider, setBookingProvider] = useState<WellnessProviderDto | null>(null);
 
+  const [failed, setFailed] = useState(false);
+
   const load = useCallback(async () => {
     try {
-      const p = await wellnessService.getProviders();
-      setProviders(p);
+      setProviders(await wellnessService.getProviders());
+      setFailed(false);
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -310,7 +326,15 @@ export default function ProvidersScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEMES.wellness.primary} />}
       >
+        {providers.length === 0 && (
+          <View style={styles.empty}>
+            <Ionicons name={failed ? "cloud-offline-outline" : "nutrition-outline"} size={48} color="#CBD5E1" />
+            <Text style={styles.emptyTitle}>{failed ? "This list could not be loaded" : "No dietitians or trainers yet"}</Text>
+            <Text style={styles.about}>{failed ? "Pull down to try again." : "Your society's admin can add them from the web app."}</Text>
+          </View>
+        )}
         {providers.map((p) => {
+          const canBook = p.sessionModes.length > 0;
           const cfg = PROVIDER_CONFIG[p.providerType] || PROVIDER_CONFIG.DIETITIAN;
           return (
             <View key={p.id} style={styles.card}>
@@ -328,34 +352,36 @@ export default function ProvidersScreen() {
                     )}
                   </View>
                   <Text style={styles.spec}>
-                    {p.providerType.replace(/_/g, " ")} | {p.specialization}
+                    {[p.providerType.replace(/_/g, " "), p.specialization].filter(Boolean).join(" | ")}
                   </Text>
-                  <Text style={styles.exp}>{p.experienceYears} yrs exp | {p.languages.join(", ")}</Text>
+                  {p.experienceYears != null && <Text style={styles.exp}>{p.experienceYears} yrs experience</Text>}
                 </View>
-                <View style={styles.ratingBadge}>
-                  <Text style={styles.ratingText}>{p.rating}</Text>
-                  <Ionicons name="star" size={10} color="#F59E0B" />
-                </View>
+                {p.rating != null && (
+                  <View style={styles.ratingBadge}>
+                    <Text style={styles.ratingText}>{p.rating}</Text>
+                    <Ionicons name="star" size={10} color="#F59E0B" />
+                  </View>
+                )}
               </View>
 
-              <Text style={styles.about} numberOfLines={2}>{p.about}</Text>
+              {p.about && <Text style={styles.about} numberOfLines={2}>{p.about}</Text>}
 
               <View style={styles.footer}>
                 <View style={styles.feeWrap}>
-                  <Text style={styles.fee}>Rs. {p.consultationFee}</Text>
-                  <Text style={styles.feeLabel}>per session</Text>
+                  <Text style={styles.fee}>{feeText(p)}</Text>
+                  {p.consultationFee != null && <Text style={styles.feeLabel}>per session</Text>}
                 </View>
                 <View style={styles.slotWrap}>
-                  <Ionicons name="time-outline" size={12} color={COLORS.textMuted} />
-                  <Text style={styles.slotText}>{p.nextAvailableSlot}</Text>
+                  {p.location && <Ionicons name="location-outline" size={12} color={COLORS.textMuted} />}
+                  {p.location && <Text style={styles.slotText} numberOfLines={1}>{p.location}</Text>}
                 </View>
                 <TouchableOpacity
-                  style={[styles.bookBtn, !p.available && styles.bookBtnDisabled]}
+                  style={[styles.bookBtn, !canBook && styles.bookBtnDisabled]}
                   activeOpacity={0.8}
-                  onPress={() => p.available && setBookingProvider(p)}
-                  disabled={!p.available}
+                  onPress={() => setBookingProvider(p)}
+                  disabled={!canBook}
                 >
-                  <Text style={styles.bookBtnText}>{p.available ? "Book" : "Unavailable"}</Text>
+                  <Text style={styles.bookBtnText}>{canBook ? "Book" : "Unavailable"}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -395,6 +421,11 @@ const styles = StyleSheet.create({
   bookBtn: { backgroundColor: THEMES.wellness.primary, paddingHorizontal: 20, paddingVertical: 8, borderRadius: RADIUS.sm, ...SHADOWS.glowEmerald },
   bookBtnDisabled: { backgroundColor: "#CBD5E1" },
   bookBtnText: { color: "#FFFFFF", fontSize: 13, fontFamily: FONTS.bold },
+
+  empty: { alignItems: "center", paddingVertical: 40, gap: 8 },
+  emptyTitle: { fontSize: 16, fontFamily: FONTS.displayBold, color: COLORS.text },
+  callBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 10 },
+  callBtnText: { fontSize: 14, fontFamily: FONTS.bold, color: THEMES.wellness.primary },
 
   // Modal
   overlay: { flex: 1, justifyContent: "flex-end" },

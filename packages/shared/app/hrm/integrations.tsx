@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, Switch,
-  TextInput, ActivityIndicator, Alert, StyleSheet, FlatList,
+  TextInput, ActivityIndicator, Alert, StyleSheet, Modal,
 } from 'react-native';
 import { Stack } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { COLORS, FONTS, SHADOWS, RADIUS } from '@/constants/config';
 import { hrmService } from '@/services/hrmService';
 import { useHrmOrg } from '@/hooks/useHrmOrg';
-import type { MwIntegrationConfig, MwFreshAssignment } from '@/types/hrm';
+import type { MwIntegrationConfig, MwFreshAssignment, MwOperationalAssignment } from '@/types/hrm';
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { bg: string; text: string }> = {
@@ -40,6 +40,18 @@ export default function IntegrationsScreen() {
     enabled: !!activeOrgId && !!config?.freshEnabled,
   });
 
+  const { data: homesAssignments } = useQuery<MwOperationalAssignment[]>({
+    queryKey: ['homes-assignments', activeOrgId],
+    queryFn: () => hrmService.getHomesAssignments(activeOrgId!),
+    enabled: !!activeOrgId && !!config?.homesEnabled,
+  });
+
+  const { data: sportsAssignments } = useQuery<MwOperationalAssignment[]>({
+    queryKey: ['sports-assignments', activeOrgId],
+    queryFn: () => hrmService.getSportsAssignments(activeOrgId!),
+    enabled: !!activeOrgId && !!config?.sportsEnabled,
+  });
+
   const updateMutation = useMutation({
     mutationFn: (data: Partial<MwIntegrationConfig>) => hrmService.updateIntegrationConfig(activeOrgId!, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['integration-config', activeOrgId] }); Alert.alert('Saved', 'Settings updated'); },
@@ -49,11 +61,26 @@ export default function IntegrationsScreen() {
   const completeMutation = useMutation({
     mutationFn: ({ id, actualKm, onTime, score }: { id: number; actualKm: number; onTime: boolean; score: number }) =>
       hrmService.completeFreshDelivery(activeOrgId!, id, actualKm, onTime, score),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['fresh-deliveries', activeOrgId] }),
+    onSuccess: () => {
+      setCompletingDelivery(null);
+      qc.invalidateQueries({ queryKey: ['fresh-deliveries', activeOrgId] });
+    },
+  });
+
+  const completeEcoMutation = useMutation({
+    mutationFn: ({ module, id }: { module: 'homes' | 'sports'; id: number }) =>
+      module === 'homes'
+        ? hrmService.completeHomesAssignment(activeOrgId!, id, 5)
+        : hrmService.completeSportsAssignment(activeOrgId!, id, 5),
+    onSuccess: (_res, vars) => {
+      qc.invalidateQueries({ queryKey: [vars.module === 'homes' ? 'homes-assignments' : 'sports-assignments', activeOrgId] });
+    },
   });
 
   const [form, setForm] = useState<Partial<MwIntegrationConfig>>({});
   const [payForm, setPayForm] = useState({ baseDeliveryPay: '', perKmRate: '', onTimeBonus: '' });
+  const [completingDelivery, setCompletingDelivery] = useState<MwFreshAssignment | null>(null);
+  const [kmInput, setKmInput] = useState('');
 
   React.useEffect(() => {
     if (config) {
@@ -83,15 +110,18 @@ export default function IntegrationsScreen() {
   }
 
   function promptComplete(item: MwFreshAssignment) {
-    Alert.prompt('Actual Distance (km)', `Estimated: ${item.estimatedKm ?? 'N/A'} km`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Complete', onPress: (km) => {
-          if (!km || isNaN(Number(km))) return;
-          completeMutation.mutate({ id: item.id, actualKm: Number(km), onTime: true, score: 5 });
-        }
-      }
-    ], 'plain-text', item.estimatedKm?.toString() ?? '');
+    setCompletingDelivery(item);
+    setKmInput(item.estimatedKm?.toString() ?? '');
+  }
+
+  function submitComplete() {
+    if (!completingDelivery) return;
+    const km = Number(kmInput);
+    if (!kmInput.trim() || Number.isNaN(km) || km < 0) {
+      Alert.alert('Invalid Distance', 'Please enter a valid non-negative distance in km.');
+      return;
+    }
+    completeMutation.mutate({ id: completingDelivery.id, actualKm: km, onTime: true, score: 5 });
   }
 
   if (!activeOrgId) return <View style={s.center}><Text style={s.empty}>Select an organisation first.</Text></View>;
@@ -193,7 +223,86 @@ export default function IntegrationsScreen() {
             )}
           </>
         )}
+
+        {form.homesEnabled && (
+          <>
+            <Text style={s.sectionTitle}>Mana Homes Assignments</Text>
+            {!homesAssignments || homesAssignments.length === 0 ? (
+              <View style={s.emptyCard}>
+                <Text style={s.empty}>No home-service assignments yet.</Text>
+              </View>
+            ) : (
+              homesAssignments.map(a => (
+                <View key={a.id} style={[s.card, { marginBottom: 10 }]}>
+                  <View style={s.row}>
+                    <Text style={s.orderId}>Booking #{a.sourceRefId}</Text>
+                    <StatusBadge status={a.status} />
+                  </View>
+                  <Text style={s.meta}>{a.assignmentType ?? 'SERVICE_JOB'} · Emp #{a.employeeId}</Text>
+                  {a.status !== 'COMPLETED' && (
+                    <TouchableOpacity style={s.completeBtn} onPress={() => completeEcoMutation.mutate({ module: 'homes', id: a.id })}>
+                      <Text style={s.completeBtnText}>Mark Complete</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))
+            )}
+          </>
+        )}
+
+        {form.sportsEnabled && (
+          <>
+            <Text style={s.sectionTitle}>Mana Sports Assignments</Text>
+            {!sportsAssignments || sportsAssignments.length === 0 ? (
+              <View style={s.emptyCard}>
+                <Text style={s.empty}>No sports staffing assignments yet.</Text>
+              </View>
+            ) : (
+              sportsAssignments.map(a => (
+                <View key={a.id} style={[s.card, { marginBottom: 10 }]}>
+                  <View style={s.row}>
+                    <Text style={s.orderId}>Session #{a.sourceRefId}</Text>
+                    <StatusBadge status={a.status} />
+                  </View>
+                  <Text style={s.meta}>{a.assignmentType ?? 'EVENT_STAFF'} · Emp #{a.employeeId}</Text>
+                  {a.status !== 'COMPLETED' && (
+                    <TouchableOpacity style={s.completeBtn} onPress={() => completeEcoMutation.mutate({ module: 'sports', id: a.id })}>
+                      <Text style={s.completeBtnText}>Mark Complete</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))
+            )}
+          </>
+        )}
       </ScrollView>
+
+      <Modal visible={!!completingDelivery} transparent animationType="fade" onRequestClose={() => setCompletingDelivery(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 24 }}>
+          <View style={[s.card, { padding: 18 }]}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 6 }}>Complete Delivery #{completingDelivery?.freshOrderId}</Text>
+            <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 12 }}>
+              Estimated distance: {completingDelivery?.estimatedKm ?? 'N/A'} km
+            </Text>
+            <Text style={s.inputLabel}>Actual Distance (km)</Text>
+            <TextInput
+              style={s.input}
+              keyboardType="decimal-pad"
+              value={kmInput}
+              onChangeText={setKmInput}
+              placeholder="e.g. 4.5"
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <TouchableOpacity style={[s.completeBtn, { flex: 1, marginTop: 0, borderColor: '#CBD5E1' }]} onPress={() => setCompletingDelivery(null)}>
+                <Text style={[s.completeBtnText, { color: '#475569' }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[s.saveBtn, { flex: 1, marginTop: 0 }]} onPress={submitComplete} disabled={completeMutation.isPending}>
+                <Text style={s.saveBtnText}>{completeMutation.isPending ? 'Saving...' : 'Complete'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </>
   );
 }

@@ -63,4 +63,64 @@ describe('HRM mobile service routes & selfie punch parity', () => {
     await hrmService.saveMyTaxDeclaration(10, { taxRegime: 'OLD', section80c: 150000 });
     expect(putMock).toHaveBeenCalledWith('/v1/hr/payroll/my-tax-declaration?orgId=10', { taxRegime: 'OLD', section80c: 150000 });
   });
+
+  it('routes Mana Workforce 360 pool, jobs, handover, and operational endpoints to exact backend paths', async () => {
+    const getMock = api.get as jest.Mock;
+    const postMock = api.post as jest.Mock;
+    const putMock = api.put as jest.Mock;
+    const patchMock = api.patch as jest.Mock;
+    getMock.mockResolvedValue({ data: [] });
+    postMock.mockResolvedValue({ data: { id: 1 } });
+    putMock.mockResolvedValue({ data: { id: 1 } });
+    patchMock.mockResolvedValue({ data: { id: 1 } });
+
+    await hrmService.respondToPoolApplication(10, 20, 30, 'accept', 'Welcome');
+    expect(postMock).toHaveBeenCalledWith('/api/v1/mw/pool/orgs/10/applications/30/respond', {
+      decision: 'ACCEPTED',
+      employerNote: 'Welcome',
+    });
+
+    await hrmService.getContractByApplication(30);
+    expect(getMock).toHaveBeenCalledWith('/api/v1/mw/pool/applications/30/contract');
+
+    await hrmService.consentToContract(55, 'idem-55');
+    expect(postMock).toHaveBeenCalledWith(
+      '/api/v1/mw/pool/contracts/55/consent',
+      {},
+      { headers: { 'X-Idempotency-Key': 'idem-55' } },
+    );
+
+    await hrmService.getOrgJobListings(10);
+    expect(getMock).toHaveBeenCalledWith('/api/v1/mw/jobs/orgs/10/listings');
+
+    await hrmService.pauseJobListing(10, 77);
+    expect(patchMock).toHaveBeenCalledWith('/api/v1/mw/jobs/orgs/10/listings/77/pause');
+
+    await hrmService.closeJobListing(10, 77);
+    expect(patchMock).toHaveBeenCalledWith('/api/v1/mw/jobs/orgs/10/listings/77/close');
+
+    await hrmService.respondToJobApplication(10, 77, 88, 'SHORTLISTED', 'Next round');
+    expect(postMock).toHaveBeenCalledWith(
+      '/api/v1/mw/jobs/orgs/10/listings/77/applications/88/respond',
+      { status: 'SHORTLISTED', employerNote: 'Next round' },
+    );
+
+    await hrmService.getHandovers(10, '2026-12-24');
+    expect(getMock).toHaveBeenCalledWith('/api/v1/mw/handover/orgs/10/handovers?date=2026-12-24');
+
+    await hrmService.acknowledgeHandover(10, 91);
+    expect(putMock).toHaveBeenCalledWith('/api/v1/mw/handover/orgs/10/handovers/91/acknowledge');
+
+    await hrmService.getOrgAssignments(10, 'MANA_FRESH', 'ASSIGNED');
+    expect(getMock).toHaveBeenCalledWith('/api/v1/mw/operational/orgs/10/assignments?module=MANA_FRESH&status=ASSIGNED');
+
+    await hrmService.getHomesAssignments(10);
+    expect(getMock).toHaveBeenCalledWith('/api/v1/mw/integrations/homes/10/assignments');
+
+    await hrmService.completeSportsAssignment(10, 55, 5, 'Completed');
+    expect(putMock).toHaveBeenCalledWith('/api/v1/mw/integrations/sports/10/assignments/55/complete', {
+      performanceScore: 5,
+      notes: 'Completed',
+    });
+  });
 });

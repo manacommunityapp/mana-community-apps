@@ -1,14 +1,14 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, RefreshControl, Alert,
+  ActivityIndicator, RefreshControl, Alert, Modal, TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { COLORS, RADIUS, SHADOWS } from '@/constants/config';
 import procurementHubService from '@/services/procurementHubService';
-import type { PurchaseOrder, POStatus } from '@/types/procurement';
+import type { PurchaseOrder, POStatus, ProcurementGoodsReceipt, ProcurementSupplierInvoice } from '@/types/procurement';
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
   DRAFT:        { label: 'Draft',         color: '#6B7280', bg: '#F3F4F6' },
@@ -35,10 +35,77 @@ export default function PurchaseOrders() {
   const [statusFilter, setStatusFilter] = useState<POStatus | 'ALL'>('ALL');
   const [refreshing, setRefreshing] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [grnPo, setGrnPo] = useState<PurchaseOrder | null>(null);
+  const [grnQty, setGrnQty] = useState('');
+  const [grnRejected, setGrnRejected] = useState('0');
+  const [grnChallan, setGrnChallan] = useState('');
+  const [grnNotes, setGrnNotes] = useState('');
+  const [invPo, setInvPo] = useState<PurchaseOrder | null>(null);
+  const [invNumber, setInvNumber] = useState('');
+  const [invVoucher, setInvVoucher] = useState('');
+  const [invNotes, setInvNotes] = useState('');
 
   const { data: pos = [], isLoading, refetch } = useQuery({
     queryKey: ['procurement-pos', statusFilter],
     queryFn: () => procurementHubService.getPurchaseOrders(statusFilter === 'ALL' ? undefined : statusFilter),
+  });
+
+  const { data: grns = [] } = useQuery<ProcurementGoodsReceipt[]>({
+    queryKey: ['procurement-grns', expandedId],
+    queryFn: () => procurementHubService.getGoodsReceipts(expandedId!),
+    enabled: expandedId !== null,
+  });
+
+  const { data: invoices = [] } = useQuery<ProcurementSupplierInvoice[]>({
+    queryKey: ['procurement-invoices', expandedId],
+    queryFn: () => procurementHubService.getPurchaseOrderInvoices(expandedId!),
+    enabled: expandedId !== null,
+  });
+
+  const grnMut = useMutation({
+    mutationFn: () => {
+      if (!grnPo) throw new Error('No PO');
+      return procurementHubService.recordGoodsReceipt(grnPo.id, {
+        receivedQuantity: Number(grnQty) || 0,
+        rejectedQuantity: Number(grnRejected) || 0,
+        deliveryChallan: grnChallan.trim() || undefined,
+        inspectionNotes: grnNotes.trim() || undefined,
+        markFulfilled: true,
+        deliveryOutcome: 'DELIVERY_ON_TIME',
+      });
+    },
+    onSuccess: (g) => {
+      qc.invalidateQueries({ queryKey: ['procurement-pos'] });
+      qc.invalidateQueries({ queryKey: ['procurement-grns', g.poId] });
+      qc.invalidateQueries({ queryKey: ['procurement-stats'] });
+      setGrnPo(null);
+      setGrnQty('');
+      setGrnRejected('0');
+      setGrnChallan('');
+      setGrnNotes('');
+      Alert.alert('Goods Receipt Recorded', `GRN ${g.grnNumber} saved.`);
+    },
+    onError: (e: any) => Alert.alert('Error', e?.message || 'Failed to record goods receipt.'),
+  });
+
+  const invMut = useMutation({
+    mutationFn: () => {
+      if (!invPo) throw new Error('No PO');
+      return procurementHubService.recordSupplierInvoice(invPo.id, {
+        invoiceNumber: invNumber.trim(),
+        paymentVoucherRef: invVoucher.trim() || undefined,
+        notes: invNotes.trim() || undefined,
+      });
+    },
+    onSuccess: (inv) => {
+      qc.invalidateQueries({ queryKey: ['procurement-invoices', inv.poId] });
+      setInvPo(null);
+      setInvNumber('');
+      setInvVoucher('');
+      setInvNotes('');
+      Alert.alert('Invoice Recorded', `Invoice ${inv.invoiceNumber} saved.`);
+    },
+    onError: (e: any) => Alert.alert('Error', e?.message || 'Failed to record invoice.'),
   });
 
   const updateMut = useMutation({
@@ -212,15 +279,51 @@ export default function PurchaseOrders() {
                 </View>
 
                 {/* Actions */}
-                {['SENT', 'ACKNOWLEDGED', 'PARTIAL'].includes(po.status) && (
+                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                  {['SENT', 'ACKNOWLEDGED', 'PARTIAL'].includes(po.status) && (
+                    <TouchableOpacity
+                      style={[s.receiveBtn, { flex: 1 }]}
+                      onPress={() => {
+                        const totalQty = po.items.reduce((sum, it) => sum + it.quantity, 0);
+                        setGrnQty(String(totalQty));
+                        setGrnPo(po);
+                      }}
+                    >
+                      <Ionicons name="checkmark-circle-outline" size={17} color="#fff" />
+                      <Text style={s.receiveBtnText}>Record GRN</Text>
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity
-                    style={s.receiveBtn}
-                    onPress={() => handleMarkReceived(po)}
-                    disabled={updateMut.isPending}
+                    style={[s.receiveBtn, { flex: 1, backgroundColor: '#2563EB' }]}
+                    onPress={() => setInvPo(po)}
                   >
-                    <Ionicons name="checkmark-circle-outline" size={17} color="#fff" />
-                    <Text style={s.receiveBtnText}>Mark Goods Received</Text>
+                    <Ionicons name="receipt-outline" size={17} color="#fff" />
+                    <Text style={s.receiveBtnText}>Add Invoice</Text>
                   </TouchableOpacity>
+                </View>
+
+                {grns.length > 0 && (
+                  <View style={s.itemsBox}>
+                    <Text style={s.boxTitle}>Goods Receipts ({grns.length})</Text>
+                    {grns.map(g => (
+                      <Text key={g.id} style={s.poMetaText}>
+                        {g.grnNumber} · {g.status} · Rec: {g.receivedQuantity}, Rej: {g.rejectedQuantity}
+                        {g.deliveryChallan ? ` · Challan ${g.deliveryChallan}` : ''}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+
+                {invoices.length > 0 && (
+                  <View style={s.itemsBox}>
+                    <Text style={s.boxTitle}>Invoices ({invoices.length})</Text>
+                    {invoices.map(inv => (
+                      <Text key={inv.id} style={s.poMetaText}>
+                        {inv.invoiceNumber} · {fmt(inv.totalAmount)} · {inv.status}
+                        {inv.paymentVoucherRef ? ` · Voucher ${inv.paymentVoucherRef}` : ''}
+                      </Text>
+                    ))}
+                  </View>
                 )}
               </View>
             )}
@@ -234,6 +337,49 @@ export default function PurchaseOrders() {
       })}
 
       <View style={{ height: 32 }} />
+
+      <Modal visible={grnPo !== null} animationType="slide" transparent onRequestClose={() => setGrnPo(null)}>
+        <View style={s.modalBackdrop}>
+          <View style={s.modalCard}>
+            <Text style={s.modalTitle}>Record Goods Receipt · {grnPo?.poNumber}</Text>
+            <TextInput style={s.modalInput} placeholder="Received quantity" keyboardType="number-pad" value={grnQty} onChangeText={setGrnQty} />
+            <TextInput style={s.modalInput} placeholder="Rejected / returned quantity" keyboardType="number-pad" value={grnRejected} onChangeText={setGrnRejected} />
+            <TextInput style={s.modalInput} placeholder="Delivery challan / LR number" value={grnChallan} onChangeText={setGrnChallan} />
+            <TextInput style={[s.modalInput, { height: 64 }]} placeholder="Inspection notes" multiline value={grnNotes} onChangeText={setGrnNotes} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity style={[s.receiveBtn, { flex: 1, backgroundColor: '#E2E8F0' }]} onPress={() => setGrnPo(null)}>
+                <Text style={[s.receiveBtnText, { color: '#1E293B' }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[s.receiveBtn, { flex: 1 }]} disabled={grnMut.isPending} onPress={() => grnMut.mutate()}>
+                <Text style={s.receiveBtnText}>{grnMut.isPending ? 'Saving…' : 'Save GRN'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={invPo !== null} animationType="slide" transparent onRequestClose={() => setInvPo(null)}>
+        <View style={s.modalBackdrop}>
+          <View style={s.modalCard}>
+            <Text style={s.modalTitle}>Record Supplier Invoice · {invPo?.poNumber}</Text>
+            <TextInput style={s.modalInput} placeholder="Invoice number *" value={invNumber} onChangeText={setInvNumber} />
+            <TextInput style={s.modalInput} placeholder="Payment voucher ref (optional)" value={invVoucher} onChangeText={setInvVoucher} />
+            <TextInput style={[s.modalInput, { height: 64 }]} placeholder="Notes" multiline value={invNotes} onChangeText={setInvNotes} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity style={[s.receiveBtn, { flex: 1, backgroundColor: '#E2E8F0' }]} onPress={() => setInvPo(null)}>
+                <Text style={[s.receiveBtnText, { color: '#1E293B' }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.receiveBtn, { flex: 1, backgroundColor: '#2563EB' }]}
+                disabled={invMut.isPending || !invNumber.trim()}
+                onPress={() => invMut.mutate()}
+              >
+                <Text style={s.receiveBtnText}>{invMut.isPending ? 'Saving…' : 'Save Invoice'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -316,4 +462,16 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 9, borderWidth: 1, borderColor: '#BFDBFE',
   },
   goBtnText: { fontSize: 13, fontWeight: '700', color: '#2563EB' },
+  modalBackdrop: {
+    flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20,
+    padding: 20, gap: 10,
+  },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: '#1E293B' },
+  modalInput: {
+    borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10,
+    paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, color: '#1E293B',
+  },
 });

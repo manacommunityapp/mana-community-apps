@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput,
   ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
@@ -6,8 +6,9 @@ import {
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, SHADOWS, RADIUS, FONTS, THEMES, SPACING } from "@/constants/config";
-import { wellnessService } from "@/services/wellnessService";
-import { MealItemDto, MealType, AiMealAnalysisResponse } from "@/types/wellness";
+import { getSafeErrorMessage } from "@/security/errorHandler";
+import { ownItem, wellnessService, withQuantity } from "@/services/wellnessService";
+import { MealItemDto, MealType, UnknownFood } from "@/types/wellness";
 
 const MEAL_TYPES: { key: MealType; label: string; icon: any; color: string; bg: string }[] = [
   { key: "BREAKFAST", label: "Breakfast", icon: "sunny", color: "#F97316", bg: "#FFF7ED" },
@@ -16,27 +17,99 @@ const MEAL_TYPES: { key: MealType; label: string; icon: any; color: string; bg: 
   { key: "SNACK", label: "Snack", icon: "cafe", color: "#8B5CF6", bg: "#F5F3FF" },
 ];
 
+/** A food that was not found: the member can pick a close match or type the calories. */
+function UnknownFoodRow({ food, onPick, onAdd, onSkip }: {
+  food: UnknownFood;
+  onPick: (name: string) => void;
+  onAdd: (calories: number) => void;
+  onSkip: () => void;
+}) {
+  const [calories, setCalories] = useState("");
+  const kcal = Number(calories);
+  const ok = calories.trim() !== "" && Number.isInteger(kcal) && kcal >= 0 && kcal <= 10000;
+  return (
+    <View style={styles.unknownRow}>
+      <View style={styles.unknownHeader}>
+        <Text style={styles.unknownName}>{food.text}</Text>
+        <TouchableOpacity onPress={onSkip} accessibilityLabel={`Leave out ${food.text}`} hitSlop={8}>
+          <Ionicons name="close" size={16} color="#92400E" />
+        </TouchableOpacity>
+      </View>
+      {food.similar.length > 0 && (
+        <View style={styles.suggestionChips}>
+          <Text style={styles.unknownHint}>Did you mean</Text>
+          {food.similar.map((name) => (
+            <TouchableOpacity key={name} style={styles.chip} onPress={() => onPick(name)}>
+              <Text style={styles.chipText}>{name}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+      <View style={styles.unknownAdd}>
+        <TextInput
+          style={styles.kcalInput}
+          value={calories}
+          onChangeText={setCalories}
+          keyboardType="number-pad"
+          placeholder="Calories, if you know"
+          placeholderTextColor="#94A3B8"
+          accessibilityLabel={`Calories in ${food.text}`}
+          maxLength={5}
+        />
+        <TouchableOpacity style={[styles.addBtn, !ok && styles.analyzeBtnDisabled]} disabled={!ok} onPress={() => onAdd(kcal)}>
+          <Text style={styles.addBtnText}>Add</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
 export default function LogMealScreen() {
   const router = useRouter();
   const [selectedMeal, setSelectedMeal] = useState<MealType>("LUNCH");
   const [inputText, setInputText] = useState("");
-  const [analyzing, setAnalyzing] = useState(false);
-  const [result, setResult] = useState<AiMealAnalysisResponse | null>(null);
+  const [reading, setReading] = useState(false);
   const [items, setItems] = useState<MealItemDto[]>([]);
+  const [notFound, setNotFound] = useState<UnknownFood[]>([]);
   const [saving, setSaving] = useState(false);
-  const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
+  const [search, setSearch] = useState("");
+  const [found, setFound] = useState<MealItemDto[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  // What was typed for the foods now on screen, kept with the saved meal.
+  const [typed, setTyped] = useState<string[]>([]);
 
-  const handleAnalyze = async () => {
-    if (!inputText.trim()) return;
-    setAnalyzing(true);
+  const read = async (text: string): Promise<boolean> => {
+    setReading(true);
     try {
-      const response = await wellnessService.analyzeMealText(inputText.trim(), selectedMeal);
-      setResult(response);
-      setItems(response.items);
+      const result = await wellnessService.readMeal(text, selectedMeal);
+      setItems((prev) => [...prev, ...result.items]);
+      setNotFound((prev) => [...prev, ...result.notFound]);
+      return true;
     } catch (e) {
-      Alert.alert("Error", "Could not analyze your meal. Please try again.");
+      Alert.alert("Could not look up your meal", getSafeErrorMessage(e));
+      return false;
     } finally {
-      setAnalyzing(false);
+      setReading(false);
+    }
+  };
+
+  const handleRead = async () => {
+    const text = inputText.trim();
+    if (text && await read(text)) {
+      setTyped((prev) => [...prev, text]);
+      setInputText("");
+    }
+  };
+
+  const handleSearch = async () => {
+    if (!search.trim()) return;
+    setSearching(true);
+    try {
+      setFound(await wellnessService.searchFood(search.trim()));
+    } catch (e) {
+      Alert.alert("Could not search", getSafeErrorMessage(e));
+    } finally {
+      setSearching(false);
     }
   };
 
@@ -44,54 +117,23 @@ export default function LogMealScreen() {
     if (items.length === 0) return;
     setSaving(true);
     try {
-      const totals = items.reduce((acc, item) => ({
-        calories: acc.calories + item.calories,
-        protein: acc.protein + item.protein,
-        carbs: acc.carbs + item.carbs,
-        fat: acc.fat + item.fat,
-      }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
-
-      await wellnessService.logMeal({
-        memberId: "m-1",
-        mealType: selectedMeal,
-        mealTime: new Date().toISOString(),
-        items,
-        totalCalories: totals.calories,
-        totalProtein: totals.protein,
-        totalCarbs: totals.carbs,
-        totalFat: totals.fat,
-        notes: inputText,
-        status: "CONFIRMED",
-      });
+      await wellnessService.logMeal({ mealType: selectedMeal, items, typed: typed.join(", ").slice(0, 1000) || undefined });
       Alert.alert("Saved!", "Your meal has been logged successfully.", [
         { text: "OK", onPress: () => router.back() },
       ]);
     } catch (e) {
-      Alert.alert("Error", "Could not save meal. Please try again.");
+      Alert.alert("Could not save your meal", getSafeErrorMessage(e));
     } finally {
       setSaving(false);
     }
   };
 
-  const removeItem = (id: string) => {
-    setItems(prev => prev.filter(i => i.id !== id));
-  };
+  const dropUnknown = (food: UnknownFood) => setNotFound((prev) => prev.filter((f) => f !== food));
 
-  const updateItemQuantity = (id: string, delta: number) => {
-    setItems(prev => prev.map(item => {
-      if (item.id !== id) return item;
-      const ratio = (item.quantity + delta) / item.quantity;
-      if (item.quantity + delta < 0.5) return item;
-      return {
-        ...item,
-        quantity: Math.round((item.quantity + delta) * 10) / 10,
-        calories: Math.round(item.calories * ratio),
-        protein: Math.round(item.protein * ratio * 10) / 10,
-        carbs: Math.round(item.carbs * ratio * 10) / 10,
-        fat: Math.round(item.fat * ratio * 10) / 10,
-      };
-    }));
-  };
+  const removeItem = (id: string) => setItems((prev) => prev.filter((i) => i.id !== id));
+
+  const changeQuantity = (id: string, delta: number) => setItems((prev) => prev.map((item) =>
+    item.id !== id || item.quantity + delta < 0.5 ? item : withQuantity(item, item.quantity + delta)));
 
   const totals = items.reduce((acc, item) => ({
     calories: acc.calories + item.calories,
@@ -126,18 +168,17 @@ export default function LogMealScreen() {
           ))}
         </View>
 
-        {/* AI Input Section */}
+        {/* Typed meal */}
         <View style={styles.aiSection}>
           <View style={styles.aiHeader}>
-            <Ionicons name="sparkles" size={18} color={THEMES.wellness.primary} />
+            <Ionicons name="create-outline" size={18} color={THEMES.wellness.primary} />
             <Text style={styles.aiTitle}>Describe your meal</Text>
           </View>
           <Text style={styles.aiHint}>
-            Type what you ate, e.g. "2 idlis, sambar, and coffee" or "rice, dal, palak paneer and roti"
+            Type each food and how much, e.g. "2 idlis, sambar and tea" or "1 cup rice, dal and 2 rotis"
           </Text>
           <View style={styles.inputRow}>
             <TextInput
-              ref={inputRef}
               style={styles.input}
               value={inputText}
               onChangeText={setInputText}
@@ -145,66 +186,67 @@ export default function LogMealScreen() {
               placeholderTextColor="#94A3B8"
               multiline
               maxLength={500}
-              onSubmitEditing={handleAnalyze}
             />
             <TouchableOpacity
-              style={[styles.analyzeBtn, (!inputText.trim() || analyzing) && styles.analyzeBtnDisabled]}
-              onPress={handleAnalyze}
-              disabled={!inputText.trim() || analyzing}
+              style={[styles.analyzeBtn, (!inputText.trim() || reading) && styles.analyzeBtnDisabled]}
+              onPress={handleRead}
+              disabled={!inputText.trim() || reading}
+              accessibilityLabel="Look up these foods"
             >
-              {analyzing ? (
+              {reading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Ionicons name="sparkles" size={20} color="#FFFFFF" />
+                <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
               )}
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Analysis Result */}
-        {result && items.length > 0 && (
+        {/* Foods that are not in the list: never guessed */}
+        {notFound.length > 0 && (
+          <View style={styles.unknownCard}>
+            <Text style={styles.unknownTitle}>Not found in the food list</Text>
+            <Text style={styles.unknownHint}>These are not counted unless you add them.</Text>
+            {notFound.map((food, i) => (
+              <UnknownFoodRow
+                key={`${food.text}-${i}`}
+                food={food}
+                onPick={async (name) => { if (await read(name)) dropUnknown(food); }}
+                onAdd={(calories) => { setItems((prev) => [...prev, ownItem(food.text, calories)]); dropUnknown(food); }}
+                onSkip={() => dropUnknown(food)}
+              />
+            ))}
+          </View>
+        )}
+
+        {/* Foods in this meal */}
+        {items.length > 0 && (
           <View style={styles.resultCard}>
-            <View style={styles.resultHeader}>
-              <Text style={styles.resultTitle}>AI Analysis</Text>
-              {result.confidence < 0.8 && (
-                <View style={styles.confidenceBadge}>
-                  <Ionicons name="information-circle" size={12} color="#D97706" />
-                  <Text style={styles.confidenceText}>Approximate</Text>
-                </View>
-              )}
-            </View>
+            <Text style={styles.resultTitle}>Your meal</Text>
 
             {/* Items */}
             {items.map((item) => (
               <View key={item.id} style={styles.resultItem}>
                 <View style={styles.resultItemInfo}>
                   <Text style={styles.resultItemName}>{item.name}</Text>
-                  <Text style={styles.resultItemMeta}>{item.calories} kcal | P: {item.protein}g  C: {item.carbs}g  F: {item.fat}g</Text>
+                  <Text style={styles.resultItemMeta}>
+                    {item.calories} kcal | {item.addedByMember ? "calories entered by you" : `P: ${item.protein}g  C: ${item.carbs}g  F: ${item.fat}g`}
+                  </Text>
                 </View>
                 <View style={styles.qtyControl}>
-                  <TouchableOpacity style={styles.qtyBtn} onPress={() => updateItemQuantity(item.id, -0.5)}>
+                  <TouchableOpacity style={styles.qtyBtn} onPress={() => changeQuantity(item.id, -0.5)} accessibilityLabel={`Less ${item.name}`}>
                     <Ionicons name="remove" size={14} color={COLORS.textSecondary} />
                   </TouchableOpacity>
                   <Text style={styles.qtyValue}>{item.quantity} {item.servingUnit}</Text>
-                  <TouchableOpacity style={styles.qtyBtn} onPress={() => updateItemQuantity(item.id, 0.5)}>
+                  <TouchableOpacity style={styles.qtyBtn} onPress={() => changeQuantity(item.id, 0.5)} accessibilityLabel={`More ${item.name}`}>
                     <Ionicons name="add" size={14} color={COLORS.textSecondary} />
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.removeBtn} onPress={() => removeItem(item.id)}>
+                  <TouchableOpacity style={styles.removeBtn} onPress={() => removeItem(item.id)} accessibilityLabel={`Remove ${item.name}`}>
                     <Ionicons name="close" size={14} color={COLORS.error} />
                   </TouchableOpacity>
                 </View>
               </View>
             ))}
-
-            {/* Follow-up Questions */}
-            {result.followUpQuestions && result.followUpQuestions.length > 0 && (
-              <View style={styles.followUpSection}>
-                <Text style={styles.followUpTitle}>AI wants to know:</Text>
-                {result.followUpQuestions.map((q, i) => (
-                  <Text key={i} style={styles.followUpQ}>{q}</Text>
-                ))}
-              </View>
-            )}
 
             {/* Totals */}
             <View style={styles.totalsRow}>
@@ -226,10 +268,6 @@ export default function LogMealScreen() {
               </View>
             </View>
 
-            {result.notes && (
-              <Text style={styles.aiNote}>{result.notes}</Text>
-            )}
-
             {/* Save Button */}
             <TouchableOpacity style={styles.saveBtn} onPress={handleSave} disabled={saving} activeOpacity={0.8}>
               {saving ? (
@@ -244,18 +282,48 @@ export default function LogMealScreen() {
           </View>
         )}
 
+        {/* Look up one food */}
+        <View style={styles.suggestionsCard}>
+          <Text style={styles.suggestionsTitle}>Find a food</Text>
+          <View style={styles.unknownAdd}>
+            <TextInput
+              style={styles.kcalInput}
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search the food list"
+              placeholderTextColor="#94A3B8"
+              returnKeyType="search"
+              onSubmitEditing={handleSearch}
+              maxLength={50}
+            />
+            <TouchableOpacity style={[styles.addBtn, (!search.trim() || searching) && styles.analyzeBtnDisabled]} disabled={!search.trim() || searching} onPress={handleSearch}>
+              <Text style={styles.addBtnText}>{searching ? "..." : "Search"}</Text>
+            </TouchableOpacity>
+          </View>
+          {found?.length === 0 && <Text style={styles.resultItemMeta}>No food with that name in the list yet.</Text>}
+          {found?.map((food) => (
+            <TouchableOpacity key={food.id} style={styles.resultItem} onPress={() => { setItems((prev) => [...prev, food]); setFound(null); setSearch(""); }}>
+              <View style={styles.resultItemInfo}>
+                <Text style={styles.resultItemName}>{food.name}</Text>
+                <Text style={styles.resultItemMeta}>{food.quantity} {food.servingUnit} | {food.calories} kcal</Text>
+              </View>
+              <Ionicons name="add-circle" size={22} color={THEMES.wellness.primary} />
+            </TouchableOpacity>
+          ))}
+        </View>
+
         {/* Suggestions */}
-        {!result && (
+        {items.length === 0 && notFound.length === 0 && (
           <View style={styles.suggestionsCard}>
             <Text style={styles.suggestionsTitle}>Quick suggestions</Text>
             <View style={styles.suggestionChips}>
               {[
-                "2 idlis, sambar and coffee",
-                "rice, dal, roti and curd",
+                "2 idlis, sambar and tea",
+                "1 cup rice, dal, 2 rotis and curd",
                 "poha and tea",
-                "dosa with chutney",
-                "biryani and raita",
-                "roti, paneer and salad",
+                "2 dosas and sambar",
+                "chicken biryani",
+                "2 boiled eggs and a banana",
               ].map((s) => (
                 <TouchableOpacity
                   key={s}
@@ -296,11 +364,19 @@ const styles = StyleSheet.create({
   analyzeBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: THEMES.wellness.primary, justifyContent: "center", alignItems: "center", ...SHADOWS.glowEmerald },
   analyzeBtnDisabled: { backgroundColor: "#CBD5E1" },
 
+  unknownCard: { backgroundColor: "#FFFBEB", borderRadius: RADIUS.squircle, padding: 16, gap: 10, borderWidth: 1, borderColor: "#FDE68A" },
+  unknownTitle: { fontSize: 15, fontFamily: FONTS.displayBold, color: "#92400E" },
+  unknownHint: { fontSize: 12, fontFamily: FONTS.regular, color: "#78350F" },
+  unknownRow: { gap: 8, borderTopWidth: 1, borderTopColor: "#FDE68A", paddingTop: 10 },
+  unknownHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  unknownName: { flex: 1, fontSize: 14, fontFamily: FONTS.semiBold, color: COLORS.text },
+  unknownAdd: { flexDirection: "row", gap: 8 },
+  kcalInput: { flex: 1, minWidth: 0, backgroundColor: "#FFFFFF", borderRadius: RADIUS.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, fontFamily: FONTS.regular, color: COLORS.text, borderWidth: 1, borderColor: "#E2E8F0" },
+  addBtn: { justifyContent: "center", paddingHorizontal: 16, borderRadius: RADIUS.md, backgroundColor: THEMES.wellness.primary },
+  addBtnText: { fontSize: 13, fontFamily: FONTS.bold, color: "#FFFFFF" },
+
   resultCard: { backgroundColor: "#FFFFFF", borderRadius: RADIUS.squircle, padding: 16, gap: 12, borderWidth: 1, borderColor: "#E2E8F0", ...SHADOWS.card },
-  resultHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   resultTitle: { fontSize: 15, fontFamily: FONTS.displayBold, color: COLORS.text },
-  confidenceBadge: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "#FFFBEB", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  confidenceText: { fontSize: 10, fontFamily: FONTS.medium, color: "#D97706" },
 
   resultItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#F1F5F9" },
   resultItemInfo: { flex: 1 },
@@ -311,23 +387,19 @@ const styles = StyleSheet.create({
   qtyValue: { fontSize: 12, fontFamily: FONTS.medium, color: COLORS.text, minWidth: 60, textAlign: "center" },
   removeBtn: { width: 26, height: 26, borderRadius: 13, backgroundColor: "#FEE2E2", justifyContent: "center", alignItems: "center", marginLeft: 4 },
 
-  followUpSection: { backgroundColor: "#FFFBEB", borderRadius: RADIUS.sm, padding: 10, gap: 4 },
-  followUpTitle: { fontSize: 12, fontFamily: FONTS.semiBold, color: "#92400E" },
-  followUpQ: { fontSize: 12, fontFamily: FONTS.regular, color: "#78350F" },
 
   totalsRow: { flexDirection: "row", justifyContent: "space-around", backgroundColor: "#F8FAFC", borderRadius: RADIUS.md, paddingVertical: 12 },
   totalItem: { alignItems: "center" },
   totalValue: { fontSize: 18, fontFamily: FONTS.displayBold, color: THEMES.wellness.primaryDark },
   totalLabel: { fontSize: 10, fontFamily: FONTS.regular, color: COLORS.textMuted },
 
-  aiNote: { fontSize: 11, fontFamily: FONTS.regular, color: COLORS.textMuted, fontStyle: "italic", textAlign: "center" },
 
   saveBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: THEMES.wellness.primary, paddingVertical: 14, borderRadius: RADIUS.md, ...SHADOWS.glowEmerald },
   saveBtnText: { color: "#FFFFFF", fontSize: 15, fontFamily: FONTS.bold },
 
   suggestionsCard: { backgroundColor: "#FFFFFF", borderRadius: RADIUS.squircle, padding: 16, gap: 10, borderWidth: 1, borderColor: "#E2E8F0", ...SHADOWS.card },
   suggestionsTitle: { fontSize: 14, fontFamily: FONTS.semiBold, color: COLORS.text },
-  suggestionChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  suggestionChips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   chip: { backgroundColor: THEMES.wellness.bg, paddingHorizontal: 12, paddingVertical: 8, borderRadius: RADIUS.full, borderWidth: 1, borderColor: THEMES.wellness.accentBorder },
   chipText: { fontSize: 12, fontFamily: FONTS.medium, color: THEMES.wellness.primaryDark },
 });
