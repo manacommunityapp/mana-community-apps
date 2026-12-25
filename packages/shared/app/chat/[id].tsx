@@ -258,7 +258,9 @@ function formatLastSeen(lastSeenAt?: string | null): string {
 // ── Main Screen ────────────────────────────────────────────────
 export default function ChatWindowScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const conversationId = Number(id);
+  const rawConvId = id ?? '';
+  const numericConvId = Number(rawConvId);
+  const conversationId: string | number = Number.isNaN(numericConvId) ? rawConvId : numericConvId;
   const router  = useRouter();
   const { user } = useAuth();
   const listRef = useRef<FlatList<LocalMessage>>(null);
@@ -266,6 +268,7 @@ export default function ChatWindowScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
+  const [replyTarget, setReplyTarget] = useState<LocalMessage | null>(null);
 
   const { data: conversations = [] } = useQuery({
     queryKey: ['conversations'],
@@ -273,7 +276,7 @@ export default function ChatWindowScreen() {
     staleTime: 60_000,
   });
 
-  const conversation = conversations.find((c) => c.id === conversationId);
+  const conversation = conversations.find((c) => String(c.id) === String(conversationId));
   const other = conversation?.participants?.find((p) => p.userId !== user?.id) || conversation?.contact;
   const isGroup = conversation?.isGroup ?? (conversation?.type !== 'DIRECT');
   const otherUserId = !isGroup
@@ -283,6 +286,7 @@ export default function ChatWindowScreen() {
   const {
     messages, isLoading, isSending, isLoadingMore,
     hasMore, typingNames, otherPresence, sendMessage, sendWithAttachments,
+    sendLocation, reactToMessage, deleteMessage, toggleStar, togglePin, votePoll, reportMessage,
     loadMore, publishTyping, connected,
   } = useChatWindow(conversationId, user?.id ?? 0, otherUserId);
 
@@ -360,14 +364,34 @@ export default function ChatWindowScreen() {
 
   const handleMessageLongPress = useCallback((msg: LocalMessage) => {
     const actions: { text: string; onPress?: () => void; style?: 'cancel' | 'destructive' }[] = [
-      { text: 'Copy text', onPress: () => Share.share({ message: msg.content }).catch(() => {}) },
+      { text: 'Copy / Share', onPress: () => Share.share({ message: msg.content }).catch(() => {}) },
     ];
+    // Messages still on the old chat service have no id these actions can use.
+    if (msg._commId) {
+      const run = (action: Promise<void>, done?: string) => {
+        action
+          .then(() => { if (done) Alert.alert(done); })
+          .catch(() => Alert.alert('That did not work', 'Check your connection and try again.'));
+      };
+      actions.unshift(
+        { text: 'Reply', onPress: () => setReplyTarget(msg) },
+        { text: '👍 React', onPress: () => run(reactToMessage(msg, '👍')) },
+        { text: '❤️ React', onPress: () => run(reactToMessage(msg, '❤️')) },
+        { text: msg._isStarred ? 'Unstar' : '⭐ Star', onPress: () => run(toggleStar(msg)) },
+        { text: msg._isPinned ? 'Unpin' : '📌 Pin', onPress: () => run(togglePin(msg)) },
+      );
+      if (msg.senderId === user?.id) {
+        actions.push({ text: 'Delete for everyone', style: 'destructive', onPress: () => run(deleteMessage(msg, 'EVERYONE')) });
+      } else {
+        actions.push({ text: 'Report message', style: 'destructive', onPress: () => run(reportMessage(msg, 'SPAM', 'Reported from mobile app'), 'Report sent') });
+      }
+    }
     if (msg.senderId === user?.id && msg._optimisticId) {
-      actions.push({ text: 'Retry send', onPress: () => sendMessage(msg.content) });
+      actions.push({ text: 'Retry send', onPress: () => sendMessage(msg.content, null, msg._clientMessageId) });
     }
     actions.push({ text: 'Cancel', style: 'cancel' });
-    Alert.alert('Message', undefined, actions);
-  }, [user?.id, sendMessage]);
+    Alert.alert('Message Actions', undefined, actions);
+  }, [user?.id, sendMessage, reactToMessage, toggleStar, togglePin, deleteMessage, reportMessage]);
 
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<LocalMessage>) => {
@@ -389,10 +413,12 @@ export default function ChatWindowScreen() {
           searchQuery={isSearching ? searchQuery : undefined}
           isCurrentMatch={isCurrentMatch}
           onLongPress={handleMessageLongPress}
+          onReact={reactToMessage}
+          onVotePoll={votePoll}
         />
       );
     },
-    [messages, invertedMessages, user?.id, isSearching, searchQuery, matchIndices, currentMatchIndex, handleMessageLongPress],
+    [messages, invertedMessages, user?.id, isSearching, searchQuery, matchIndices, currentMatchIndex, handleMessageLongPress, reactToMessage, votePoll],
   );
 
   const handleScroll = useCallback(
@@ -489,9 +515,16 @@ export default function ChatWindowScreen() {
         <TypingIndicator names={typingNames} />
 
         <ChatInput
-          onSend={sendMessage}
+          onSend={async (txt) => {
+            const replyId = replyTarget?._commId ?? null;
+            setReplyTarget(null);
+            await sendMessage(txt, replyId);
+          }}
           onSendAttachments={sendWithAttachments}
+          onSendLocation={sendLocation}
           onTyping={publishTyping}
+          replyPreview={replyTarget ? { senderName: replyTarget.senderName, content: replyTarget.content } : null}
+          onCancelReply={() => setReplyTarget(null)}
           isSending={isSending}
           disabled={!user}
         />

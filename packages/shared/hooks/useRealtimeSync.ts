@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { websocketManager } from '@/services/websocketManager';
+import { commService } from '@/services/commService';
 import { useAuth } from '@/hooks/useAuth';
 import { secureLog } from '@/security';
 import type { ChatConversationEventDto, ConversationDto } from '@/types/api';
@@ -219,9 +220,22 @@ export function useRealtimeSync(enabled: boolean = true) {
       }
     });
 
+    const unsubscribeCommUser = websocketManager.subscribe(
+      `/topic/comm/user/${userId}`,
+      () => {
+        void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        void queryClient.invalidateQueries({ queryKey: ['comm-conversations'] });
+      }
+    );
+
     const unsubscribeConnect = websocketManager.onConnect(() => {
       resyncFeed();
       sendPresenceHeartbeat();
+      void commService.flushOfflineQueue(userId).then((flushed) => {
+        if (flushed > 0) {
+          void queryClient.invalidateQueries({ queryKey: ['comm-conversations'] });
+        }
+      });
     });
 
     // Subscriptions can be installed after the shared socket is already open.
@@ -234,6 +248,7 @@ export function useRealtimeSync(enabled: boolean = true) {
       clearInterval(heartbeatTimer);
       appStateSub.remove();
       unsubscribeConnect();
+      unsubscribeCommUser();
       unsubscribeChatUser();
       unsubscribe.forEach((stop) => stop());
     };

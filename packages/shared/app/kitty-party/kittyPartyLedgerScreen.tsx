@@ -91,10 +91,7 @@ export default function KittyPartyLedgerScreen() {
       try {
         summary = await kittyPartyService.getCircleActiveCycle(circleId);
       } catch {
-        // fallback
-      }
-      if (!summary?.id) {
-        summary = await kittyPartyService.getCycleSummary(circleId);
+        // No active cycle yet; ledger remains in empty state.
       }
       if (summary?.id) {
         setCycle(summary);

@@ -129,6 +129,8 @@ interface Props {
   searchQuery?: string;
   isCurrentMatch?: boolean;
   onLongPress?: (message: LocalMessage) => void;
+  onReact?: (message: LocalMessage, emoji: string) => void;
+  onVotePoll?: (message: LocalMessage, optionId: string) => void;
 }
 
 function HighlightedText({
@@ -178,7 +180,7 @@ function HighlightedText({
 }
 
 export const MessageBubble = memo(function MessageBubble({
-  message, isMine, showAvatar, prevMessage, searchQuery, isCurrentMatch, onLongPress,
+  message, isMine, showAvatar, prevMessage, searchQuery, isCurrentMatch, onLongPress, onReact, onVotePoll,
 }: Props) {
   if (message.type === 'system') {
     return <SystemBubble content={message.content} />;
@@ -210,13 +212,59 @@ export const MessageBubble = memo(function MessageBubble({
             <Text style={bub.senderName}>{message.senderName}</Text>
           )}
 
+          {/* Reply preview */}
+          {message._replyToPreview && (
+            <View style={{ borderLeftWidth: 2, borderLeftColor: isMine ? '#fff' : COLORS.primary, paddingLeft: 8, marginBottom: 4, opacity: 0.9 }}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: isMine ? '#fff' : COLORS.primary }} numberOfLines={1}>
+                {message._replyToPreview.senderName}
+              </Text>
+              <Text style={{ fontSize: 11, color: isMine ? 'rgba(255,255,255,0.8)' : COLORS.textMuted }} numberOfLines={1}>
+                {message._replyToPreview.contentPreview || '[Media]'}
+              </Text>
+            </View>
+          )}
+
           {/* Attachments */}
           {message.attachments && message.attachments.length > 0 && (
             <AttachmentList attachments={message.attachments} isMine={isMine} />
           )}
 
+          {/* Interactive Poll */}
+          {message._commType === 'POLL' && Array.isArray(message._metadata?.options) ? (
+            <View style={{ gap: 6, marginVertical: 4 }}>
+              <Text style={[bub.content, isMine ? bub.contentMine : bub.contentTheirs, { fontWeight: '700' }]}>
+                📊 {message._metadata?.question || message.content}
+              </Text>
+              {(message._metadata.options as Array<{ id: string; label: string }>).map((opt) => {
+                const count = Number(message._metadata?.voteCounts?.[opt.id] ?? 0);
+                const voted = (message._metadata?.myVotes as string[] | undefined)?.includes(opt.id);
+                return (
+                  <TouchableOpacity
+                    key={opt.id}
+                    onPress={() => onVotePoll?.(message, opt.id)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: voted ? '#FDE047' : 'rgba(148,163,184,0.4)',
+                      backgroundColor: voted ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.06)',
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: voted ? '700' : '500', color: isMine ? '#fff' : COLORS.text }}>
+                      {opt.label}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: isMine ? '#fff' : COLORS.textMuted }}>{count}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+
           {/* Text content — hide placeholder "[attachment]" when files are present */}
-          {!(message.attachments?.length && message.content === '[attachment]') && (
+          {message._commType !== 'POLL' && !(message.attachments?.length && message.content === '[attachment]') && (
             <HighlightedText
               text={message.content}
               query={searchQuery}
@@ -225,9 +273,33 @@ export const MessageBubble = memo(function MessageBubble({
             />
           )}
 
+          {message._reactions && message._reactions.length > 0 && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+              {message._reactions.map((r) => (
+                <TouchableOpacity
+                  key={r.emoji}
+                  onPress={() => onReact?.(message, r.emoji)}
+                  style={{
+                    paddingHorizontal: 7,
+                    paddingVertical: 2,
+                    borderRadius: 12,
+                    backgroundColor: r.reactedByMe ? 'rgba(79,70,229,0.2)' : 'rgba(148,163,184,0.15)',
+                  }}
+                >
+                  <Text style={{ fontSize: 12, color: isMine ? '#fff' : COLORS.text }}>{r.emoji} {r.count}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
           <View style={bub.meta}>
+            {message._isPinned && <Text style={{ fontSize: 10, marginRight: 3 }}>📌</Text>}
+            {message._isStarred && <Text style={{ fontSize: 10, marginRight: 3 }}>⭐</Text>}
+            {message._isEdited && (
+              <Text style={[bub.time, isMine ? bub.timeMine : bub.timeTheirs, { marginRight: 4 }]}>edited</Text>
+            )}
             {message._failed && (
-              <Text style={bub.failedLabel}>Failed</Text>
+              <Text style={bub.failedLabel}>{message._clientMessageId ? 'Queued' : 'Failed'}</Text>
             )}
             <Text style={[bub.time, isMine ? bub.timeMine : bub.timeTheirs]}>
               {format(msgDate, 'h:mm a')}
