@@ -69,7 +69,10 @@ export interface EmergencyIncidentDto {
   acknowledgedAt?: string;
   resolvedAt?: string;
   notes?: string;
+  /** Emergency contacts this SOS is sent to. */
   alertsSent?: number;
+  /** Guards and admins this SOS is sent to. */
+  staffAlerted?: number;
   notifications?: EmergencyNotificationDto[];
 }
 

@@ -151,6 +151,12 @@ export const safetyService = {
     }
   },
 
+  /** The same list for guards: fails when it can't load, so nobody mistakes an error for "no alerts". */
+  async loadActiveAlerts(): Promise<SosIncidentResponse[]> {
+    const res = await api.get<SosIncidentResponse[]>('/emergency/sos/active');
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
   async getActiveAlerts(): Promise<SosIncidentResponse[]> {
     try {
       const res = await api.get<SosIncidentResponse[]>('/emergency/sos/active');
