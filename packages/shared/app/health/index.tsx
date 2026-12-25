@@ -108,6 +108,7 @@ export default function HealthHubScreen() {
         <Text style={styles.sectionTitle}>Healthcare Services</Text>
         <View style={styles.grid}>
           {[
+            { title: "Health Intelligence", desc: "Biomarkers & Lab Trends", icon: "analytics", route: "/health/intelligence", color: "#0F766E", bg: "#CCFBF1" },
             { title: "Care Journey", desc: "Track Full Journey", icon: "git-merge", route: "/health/care-journey", color: "#4F46E5", bg: "#EEF2FF" },
             { title: "Find Doctors", desc: "Book a visit", icon: "medkit", route: "/health/doctors", color: "#0D9488", bg: "#CCFBF1" },
             { title: "Clubhouse Camps", desc: "Screening Drives", icon: "fitness", route: "/health/camps", color: "#059669", bg: "#D1FAE5" },

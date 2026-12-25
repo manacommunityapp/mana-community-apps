@@ -470,3 +470,186 @@ export interface ProviderProfileDto {
   acceptingNewPatients: boolean;
   emergencySlotAvailable: boolean;
 }
+
+export interface BiomarkerReferenceRangeDto {
+  rangeTier: string;
+  sex: string;
+  lowValue?: number | null;
+  highValue?: number | null;
+  unit: string;
+  sourceName: string;
+  clinicalContext?: string | null;
+}
+
+export interface BiomarkerCatalogItemDto {
+  code: string;
+  name: string;
+  category: string;
+  defaultUnit: string;
+  fhirLoincCode?: string | null;
+  educationalSummary?: string | null;
+  referenceRanges: BiomarkerReferenceRangeDto[];
+}
+
+export interface ExtractedMeasurementDto {
+  biomarkerCode: string;
+  biomarkerName: string;
+  category: string;
+  numericValue: number;
+  unit: string;
+  labReferenceLow?: number | null;
+  labReferenceHigh?: number | null;
+  labReferenceText?: string | null;
+  statusFlag: string;
+  confidence: string;
+  needsVerification: boolean;
+  rawLine?: string | null;
+}
+
+export interface ReportExtractionDto {
+  extractionUuid: string;
+  patientId: string;
+  medicalRecordId?: number | null;
+  sourceFilename?: string | null;
+  sourceMimeType?: string | null;
+  labName?: string | null;
+  reportDate?: string | null;
+  status: string;
+  extractedMeasurements: ExtractedMeasurementDto[];
+  warnings: string[];
+  createdAt?: string | null;
+  verifiedAt?: string | null;
+}
+
+export interface BiomarkerObservationDto {
+  id: number;
+  observationUuid: string;
+  patientId: string;
+  medicalRecordId?: number | null;
+  biomarkerCode: string;
+  biomarkerName: string;
+  category: string;
+  numericValue: number;
+  unit: string;
+  labReferenceLow?: number | null;
+  labReferenceHigh?: number | null;
+  labReferenceText?: string | null;
+  referenceSource?: string | null;
+  statusFlag: string;
+  labName?: string | null;
+  observedDate: string;
+  verifiedByResident: boolean;
+  notes?: string | null;
+}
+
+export interface BiomarkerTrendDto {
+  patientId: string;
+  definition: BiomarkerCatalogItemDto;
+  points: BiomarkerObservationDto[];
+  latest?: BiomarkerObservationDto | null;
+  previous?: BiomarkerObservationDto | null;
+  deltaFromPrevious?: number | null;
+  percentChange?: number | null;
+  trendDirection: string;
+  trendExplanation: string;
+}
+
+export interface ReportComparisonRowDto {
+  biomarkerCode: string;
+  biomarkerName: string;
+  category: string;
+  unit: string;
+  baselineValue?: number | null;
+  baselineStatus?: string | null;
+  comparisonValue?: number | null;
+  comparisonStatus?: string | null;
+  delta?: number | null;
+  percentChange?: number | null;
+  direction: string;
+}
+
+export interface CompareReportsResponseDto {
+  patientId: string;
+  baselineDate: string;
+  comparisonDate: string;
+  rows: ReportComparisonRowDto[];
+  missingInBaseline: string[];
+  missingInComparison: string[];
+}
+
+export interface MedicationSupplementDto {
+  id: number;
+  itemUuid: string;
+  patientId: string;
+  itemType: "MEDICATION" | "SUPPLEMENT" | string;
+  name: string;
+  dosage?: string | null;
+  frequency?: string | null;
+  scheduleTime?: string | null;
+  startDate: string;
+  endDate?: string | null;
+  prescribedBy?: string | null;
+  linkedRecordId?: number | null;
+  reminderEnabled: boolean;
+  isActive: boolean;
+  notes?: string | null;
+}
+
+export interface HealthConsentGrantDto {
+  grantUuid: string;
+  patientId: string;
+  ownerUserId: number;
+  granteeUserId?: number | null;
+  granteeName: string;
+  granteeRole: string;
+  allowedScopes: string[];
+  purpose: string;
+  validFrom: string;
+  validUntil?: string | null;
+  revoked: boolean;
+  revokedAt?: string | null;
+}
+
+export interface HealthOverviewDto {
+  patientId: string;
+  patientName: string;
+  recordsCount: number;
+  upcomingAppointmentsCount: number;
+  activeCareJourneysCount: number;
+  biomarkersTrackedCount: number;
+  activeMedicationsCount: number;
+  activeConsentsCount: number;
+  latestRecord?: MedicalRecordDto | null;
+  recentMeasurements: BiomarkerObservationDto[];
+  nextSteps: { id: string; title: string; description: string; actionType: string }[];
+}
+
+export interface HealthAiSessionDto {
+  sessionUuid: string;
+  patientId: string;
+  title?: string | null;
+  aiConsentAcked: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HealthAiMessageDto {
+  id: number;
+  role: string;
+  content: string;
+  sources: { sourceType: string; title: string; date?: string | null; detail?: string | null }[];
+  missingDataNotes?: string | null;
+  safetyNotice?: string | null;
+  createdAt: string;
+}
+
+export interface HealthExportBundleDto {
+  exportedAt: string;
+  patientId: string;
+  patientName: string;
+  medicalRecords: MedicalRecordDto[];
+  biomarkerObservations: BiomarkerObservationDto[];
+  medicationsAndSupplements: MedicationSupplementDto[];
+  consentGrants: HealthConsentGrantDto[];
+  accessLogs: { id: number; accessorId: number; accessorType: string; recordType: string; recordId: string; accessPurpose?: string | null; accessedAt?: string | null }[];
+}
