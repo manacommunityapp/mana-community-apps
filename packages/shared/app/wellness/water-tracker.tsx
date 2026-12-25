@@ -6,6 +6,7 @@ import {
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, SHADOWS, RADIUS, FONTS, THEMES } from "@/constants/config";
+import { getSafeErrorMessage } from "@/security/errorHandler";
 import { wellnessService } from "@/services/wellnessService";
 import { WaterLogDto, NutritionGoalDto } from "@/types/wellness";
 
@@ -22,18 +23,11 @@ export default function WaterTrackerScreen() {
   const [goals, setGoals] = useState<NutritionGoalDto | null>(null);
 
   const loadData = async () => {
-    try {
-      const [w, g] = await Promise.all([
-        wellnessService.getWaterLogs(),
-        wellnessService.getGoals(),
-      ]);
-      setLogs(w);
-      setGoals(g);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
+    const [w, g] = await Promise.allSettled([wellnessService.getWaterLogs(), wellnessService.getGoals()]);
+    if (w.status === "fulfilled") setLogs(w.value);
+    else Alert.alert("Could not load today's water", getSafeErrorMessage(w.reason));
+    if (g.status === "fulfilled") setGoals(g.value);
+    setLoading(false);
   };
 
   useEffect(() => { loadData(); }, []);
@@ -48,7 +42,7 @@ export default function WaterTrackerScreen() {
   };
 
   const totalMl = logs.reduce((sum, l) => sum + l.amountMl, 0);
-  const target = goals?.waterTarget || 3000;
+  const target = goals?.waterTarget || 2500;
   const pct = Math.min(Math.round((totalMl / target) * 100), 100);
   const glasses = Math.floor(totalMl / 250);
 

@@ -13,23 +13,25 @@ export type ConsentType = "ACCOUNTABILITY_PARTNER" | "CHALLENGE_PROGRESS" | "WEL
 export type CoachingStyle = "GENTLE" | "MOTIVATIONAL" | "STRICT" | "DATA_FOCUSED";
 export type ProviderType = "DIETITIAN" | "NUTRITIONIST" | "PERSONAL_TRAINER" | "YOGA_INSTRUCTOR" | "GYM";
 
+/** Every field is optional: a member who has not set up a profile gets an empty one. */
 export interface WellnessProfileDto {
-  id: string;
-  memberId: string;
-  communityId: string;
-  goalType: GoalType;
-  activityLevel: ActivityLevel;
-  coachingStyle: CoachingStyle;
-  currentWeight?: number;
-  targetWeight?: number;
-  heightCm?: number;
-  age?: number;
-  gender?: "MALE" | "FEMALE" | "OTHER";
-  dietaryPreferences?: string[];
-  allergies?: string[];
-  visibility: SharingPreference;
-  createdAt: string;
-  updatedAt: string;
+  goalType?: GoalType | null;
+  activityLevel?: ActivityLevel | null;
+  coachingStyle?: CoachingStyle | null;
+  weightKg?: number | null;
+  targetWeightKg?: number | null;
+  heightCm?: number | null;
+  age?: number | null;
+  gender?: string | null;
+  dietaryRestrictions?: string | null;
+  allergies?: string | null;
+  healthConditions?: string | null;
+  sharingPreference?: SharingPreference | null;
+  dailyCalorieTarget?: number | null;
+  dailyProteinTarget?: number | null;
+  dailyCarbsTarget?: number | null;
+  dailyFatTarget?: number | null;
+  dailyWaterTargetMl?: number | null;
 }
 
 export interface NutritionGoalDto {
@@ -44,40 +46,28 @@ export interface NutritionGoalDto {
   fiberTarget?: number;
 }
 
-export interface FoodItemDto {
-  id: string;
-  name: string;
-  regionalName?: string;
-  servingSize: string;
-  servingUnit: string;
+/** What one amount of a food contains. Changing the amount scales from here, so nothing drifts. */
+export interface FoodAmount {
+  quantity: number;
   calories: number;
   protein: number;
   carbs: number;
   fat: number;
-  fiber?: number;
-  source: "VERIFIED_DB" | "AI_ESTIMATED" | "USER_ADDED";
-  isIndian?: boolean;
-  category?: string;
+  fiber: number;
 }
 
-export interface MealItemDto {
+export interface MealItemDto extends FoodAmount {
   id: string;
-  foodId?: string;
+  foodId?: number;
   name: string;
-  quantity: number;
   servingUnit: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  fiber?: number;
-  confidence: number;
-  source: MealSourceType;
+  /** The member typed the calories: the food is not in the food list. */
+  addedByMember?: boolean;
+  base?: FoodAmount;
 }
 
 export interface MealLogDto {
   id: string;
-  memberId: string;
   mealType: MealType;
   mealTime: string;
   items: MealItemDto[];
@@ -85,11 +75,18 @@ export interface MealLogDto {
   totalProtein: number;
   totalCarbs: number;
   totalFat: number;
-  imageUrl?: string;
   notes?: string;
-  aiConversation?: string;
-  status: "DRAFT" | "CONFIRMED";
-  createdAt: string;
+}
+
+/** Something the member typed that is not in the food list. */
+export interface UnknownFood {
+  text: string;
+  similar: string[];
+}
+
+export interface MealReading {
+  items: MealItemDto[];
+  notFound: UnknownFood[];
 }
 
 export interface DailyNutritionSummary {
@@ -133,32 +130,9 @@ export interface WellnessChallengeDto {
   targetUnit: string;
   participantCount: number;
   maxParticipants?: number;
-  createdBy: string;
-  rules?: string;
-  badges?: ChallengeBadgeDto[];
-  coverImageUrl?: string;
-  isJoined?: boolean;
-}
-
-export interface ChallengeParticipantDto {
-  id: string;
-  challengeId: string;
-  memberId: string;
-  memberName: string;
-  joinedAt: string;
-  currentProgress: number;
-  sharingPreference: SharingPreference;
-  rank?: number;
-}
-
-export interface ChallengeBadgeDto {
-  id: string;
-  name: string;
-  description: string;
-  icon: string;
-  requirement: number;
-  earned?: boolean;
-  earnedAt?: string;
+  badgeName?: string;
+  isJoined: boolean;
+  myProgress: number;
 }
 
 export interface AccountabilityPartnerDto {
@@ -177,17 +151,14 @@ export interface WellnessProviderDto {
   name: string;
   providerType: ProviderType;
   specialization?: string;
-  experienceYears: number;
-  rating: number;
-  reviewCount: number;
-  consultationFee: number;
-  available: boolean;
+  experienceYears?: number;
+  rating?: number;
+  consultationFee?: number;
+  sessionModes: SessionMode[];
   verified: boolean;
-  languages: string[];
-  location: string;
-  distanceKm?: number;
+  location?: string;
   about?: string;
-  nextAvailableSlot?: string;
+  phone?: string;
 }
 
 export interface ProviderSlotDto {
@@ -205,28 +176,12 @@ export interface AppointmentBookingDto {
   date: string;
   timeSlot: string;
   sessionMode: SessionMode;
-  fee: number;
-  status: 'CONFIRMED' | 'PENDING' | 'CANCELLED';
+  fee?: number;
+  status: string;
   bookingRef: string;
-}
-
-export interface AiMealAnalysisRequest {
-  imageBase64?: string;
-  textDescription?: string;
-  mealType: MealType;
-}
-
-export interface AiMealAnalysisResponse {
-  items: MealItemDto[];
-  totalCalories: number;
-  totalProtein: number;
-  totalCarbs: number;
-  totalFat: number;
-  confidence: number;
-  followUpQuestions?: string[];
-  notes?: string;
-  junkFoodScore?: number;
-  isJunkFood?: boolean;
+  providerPhone?: string;
+  /** The society's admins were told. When false, the member has to phone the provider. */
+  officeTold: boolean;
 }
 
 export type AccountabilityAlertType = 'CALORIE_OVERAGE' | 'MISSED_DAY' | 'JUNK_FOOD' | 'BUDDY_CHANGES';

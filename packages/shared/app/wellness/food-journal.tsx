@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, RefreshControl,
   ActivityIndicator,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, SHADOWS, RADIUS, FONTS, THEMES } from "@/constants/config";
-import { wellnessService } from "@/services/wellnessService";
+import { mealTimeLabel, wellnessService } from "@/services/wellnessService";
 import { MealLogDto, DailyNutritionSummary } from "@/types/wellness";
 
 export default function FoodJournalScreen() {
@@ -16,23 +16,19 @@ export default function FoodJournalScreen() {
   const [meals, setMeals] = useState<MealLogDto[]>([]);
   const [summary, setSummary] = useState<DailyNutritionSummary | null>(null);
 
-  const loadData = async () => {
-    try {
-      const [m, s] = await Promise.all([
-        wellnessService.getMeals(),
-        wellnessService.getDailySummary(),
-      ]);
-      setMeals(m);
-      setSummary(s);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => { loadData(); }, []);
+  const loadData = useCallback(async () => {
+    const [m, s] = await Promise.allSettled([wellnessService.getMeals(), wellnessService.getDailySummary()]);
+    if (m.status === "fulfilled") setMeals(m.value);
+    if (s.status === "fulfilled") setSummary(s.value);
+    setFailed(m.status === "rejected");
+    setLoading(false);
+    setRefreshing(false);
+  }, []);
+
+  // Runs again when the member comes back from logging a meal.
+  useFocusEffect(useCallback(() => { loadData(); }, [loadData]));
 
   if (loading) {
     return <View style={styles.loading}><ActivityIndicator size="large" color={THEMES.wellness.primary} /></View>;
@@ -102,11 +98,19 @@ export default function FoodJournalScreen() {
 
         {/* Meal List */}
         <Text style={styles.sectionTitle}>Today's Meals</Text>
-        {meals.length === 0 ? (
+        {failed ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="cloud-offline-outline" size={48} color="#CBD5E1" />
+            <Text style={styles.emptyTitle}>Your meals could not be loaded</Text>
+            <TouchableOpacity style={styles.emptyBtn} onPress={() => { setLoading(true); loadData(); }}>
+              <Text style={styles.emptyBtnText}>Try Again</Text>
+            </TouchableOpacity>
+          </View>
+        ) : meals.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="restaurant-outline" size={48} color="#CBD5E1" />
             <Text style={styles.emptyTitle}>No meals logged yet</Text>
-            <Text style={styles.emptyDesc}>Tap the + button or use AI to scan your meal photo</Text>
+            <Text style={styles.emptyDesc}>Tap the + button and type what you ate</Text>
             <TouchableOpacity style={styles.emptyBtn} onPress={() => router.push("/wellness/log-meal")}>
               <Text style={styles.emptyBtnText}>Log Your First Meal</Text>
             </TouchableOpacity>
@@ -122,7 +126,7 @@ export default function FoodJournalScreen() {
                   <Text style={styles.mealType}>
                     {meal.mealType.charAt(0) + meal.mealType.slice(1).toLowerCase()}
                   </Text>
-                  <Text style={styles.mealTime}>{formatTime(meal.mealTime)}</Text>
+                  <Text style={styles.mealTime}>{mealTimeLabel(meal.mealTime)}</Text>
                 </View>
                 <View style={styles.mealCalBadge}>
                   <Text style={styles.mealCalValue}>{meal.totalCalories}</Text>
@@ -154,12 +158,6 @@ export default function FoodJournalScreen() {
                     Fat {meal.totalFat}g
                   </Text>
                 </View>
-                {meal.items.some(i => i.source === "AI_PHOTO" || i.source === "AI_TEXT") && (
-                  <View style={styles.aiBadge}>
-                    <Ionicons name="sparkles" size={12} color={THEMES.wellness.primary} />
-                    <Text style={styles.aiText}>AI estimated</Text>
-                  </View>
-                )}
               </View>
 
               {meal.notes && <Text style={styles.mealNotes}>{meal.notes}</Text>}
@@ -188,10 +186,6 @@ function getMealBg(type: string) {
 function getMealTint(type: string) {
   switch (type) { case "BREAKFAST": return "#F97316"; case "LUNCH": return "#10B981"; case "DINNER": return "#3B82F6"; case "SNACK": return "#8B5CF6"; default: return "#64748B"; }
 }
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F8FAFC" },
   loading: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" },
@@ -243,8 +237,6 @@ const styles = StyleSheet.create({
   mealFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   mealMacros: { flexDirection: "row", gap: 4 },
   macTag: { fontSize: 10, fontFamily: FONTS.bold, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  aiBadge: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: THEMES.wellness.bg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  aiText: { fontSize: 10, fontFamily: FONTS.medium, color: THEMES.wellness.primary },
   mealNotes: { fontSize: 11, fontFamily: FONTS.regular, color: COLORS.textMuted, fontStyle: "italic" },
 
   fab: { position: "absolute", bottom: 24, right: 20, backgroundColor: THEMES.wellness.primary, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 18, paddingVertical: 12, borderRadius: RADIUS.full, ...SHADOWS.glowEmerald },
