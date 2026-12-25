@@ -151,7 +151,7 @@
     "entry": "/auth/login", "home": "/home",
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "MODERATOR", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "HELPDESK_AGENT", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN", "VISITORS_ADMIN", "COMMUNITY_FEED_ADMIN"],
-    "include": ["admin", "admin-role", "helpdesk", "maintenance", "amc", "inventory", "procurement", "projects", "governance", "iot", "meter"],
+    "include": ["admin", "admin-role", "cpos", "helpdesk", "maintenance", "amc", "inventory", "procurement", "projects", "governance", "iot", "meter"],
     "exclude": ["admin/assign-role", "admin/audit-logs", "admin/bulk-upload", "admin/community-settings", "admin/privacy", "admin/roles"],
     "hub": [
       { "title": "Dashboard", "subtitle": "Dues, complaints, visitors and alerts at a glance", "icon": "speedometer-outline", "route": "/admin-role/tabs/dashboard" },
@@ -166,7 +166,8 @@
       { "title": "Inventory and assets", "subtitle": "Stock, audits and asset maintenance", "icon": "cube-outline", "route": "/inventory", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
       { "title": "Projects", "subtitle": "Repairs and upgrades with budgets", "icon": "hammer-outline", "route": "/projects", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
       { "title": "Meters and sensors", "subtitle": "Utility meters and IoT devices", "icon": "speedometer-outline", "route": "/iot", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
-      { "title": "Governance", "subtitle": "Meetings, elections, voting and records", "icon": "library-outline", "route": "/governance", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "READONLY_ADMIN"] }
+      { "title": "Governance", "subtitle": "Meetings, elections, voting and records", "icon": "library-outline", "route": "/governance", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "READONLY_ADMIN"] },
+      { "title": "Property & CRM", "subtitle": "Leads, leases, units, KYC, NOCs and commissions", "icon": "business-outline", "route": "/cpos", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] }
     ]
   },
   "workforce": {
