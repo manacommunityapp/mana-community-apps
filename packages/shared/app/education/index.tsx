@@ -18,6 +18,7 @@ import { EducationP1ParityPanel } from '@/components/education/EducationP1Parity
 import { EducationP2ConsolidationPanel } from '@/components/education/EducationP2ConsolidationPanel';
 import { EducationP3EnhancementsPanel } from '@/components/education/EducationP3EnhancementsPanel';
 import { EducationV777EnterprisePanel } from '@/components/education/EducationV777EnterprisePanel';
+import { EducationEduSysPanel } from '@/components/education/EducationEduSysPanel';
 import { EducationS3UploadPicker } from '@/components/education/EducationS3UploadPicker';
 import { EDUCATION_LOCALES, useEducationI18n } from '@/services/educationI18n';
 
@@ -406,6 +407,7 @@ export default function EducationHomeScreen() {
           <EducationP2ConsolidationPanel institutionId={institutionId} communityId={Number(institution?.community_id ?? 0)} institutionCode={value(institution, 'code')} mode="overview" branches={branches.data ?? []} sections={sections.data ?? []} students={students.data ?? []} />
           <EducationP3EnhancementsPanel institutionId={institutionId} mode="overview" students={students.data ?? []} sections={sections.data ?? []} />
           <EducationV777EnterprisePanel institutionId={institutionId} mode="overview" students={students.data ?? []} />
+          <EducationEduSysPanel institutionId={institutionId} />
         </View>
       )}
 
