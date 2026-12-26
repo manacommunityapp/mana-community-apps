@@ -22,6 +22,8 @@ jobs:
       - if: ${{ always() && steps.install.outcome == 'success' }}
         run: npm test
       - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run test:jest:prod -w @mana/shared
+      - if: ${{ always() && steps.install.outcome == 'success' }}
         run: npm run lint
 
   app:
@@ -38,6 +40,8 @@ jobs:
         run: npm ci
       - if: ${{ always() && steps.install.outcome == 'success' }}
         run: npm run typecheck -w @mana/${{ matrix.app }}
+      - if: ${{ always() && steps.install.outcome == 'success' }}
+        run: npm run test:apps -- --app=${{ matrix.app }}
       - if: ${{ always() && steps.install.outcome == 'success' }}
         run: npm run expo:check -w @mana/${{ matrix.app }}
       - if: ${{ always() && steps.install.outcome == 'success' }}

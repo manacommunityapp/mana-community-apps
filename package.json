@@ -22,6 +22,7 @@
     "healthpro": "npm start -w @mana/healthpro --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test -w @mana/shared",
+    "test:apps": "node tools/test-apps.mjs",
     "lint": "npm run lint -w @mana/shared",
     "postinstall": "node tools/patch-cashfree.mjs"
   },
