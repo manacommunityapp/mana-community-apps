@@ -75,7 +75,7 @@
     "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
     "workforceGate": true,
-    "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/face-setup", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/tax-declaration", "hrm/shifts", "hrm/profile", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
+    "include": ["mobility/driver", "bus-crew", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/face-setup", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/tax-declaration", "hrm/shifts", "hrm/profile", "analytics", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
     "exclude": [],
     "hub": [
       { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
@@ -90,6 +90,7 @@
       { "title": "My shifts", "subtitle": "Weekly schedule and shift swaps", "icon": "repeat-outline", "route": "/hrm/shifts", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
       { "title": "My payslips", "subtitle": "Salary slips and deductions", "icon": "document-text-outline", "route": "/hrm/payslips", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
       { "title": "HR profile", "subtitle": "Employment details and emergency contacts", "icon": "person-outline", "route": "/hrm/profile", "roles": ["STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN"] },
+      { "title": "Analytics Hub", "subtitle": "My attendance, leaves and work insights", "icon": "bar-chart-outline", "route": "/analytics" },
       { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
       { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
       { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }

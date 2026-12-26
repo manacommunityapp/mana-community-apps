@@ -17,6 +17,7 @@ import { EducationEnhancementsPanel } from '@/components/education/EducationEnha
 import { EducationP1ParityPanel } from '@/components/education/EducationP1ParityPanel';
 import { EducationP2ConsolidationPanel } from '@/components/education/EducationP2ConsolidationPanel';
 import { EducationP3EnhancementsPanel } from '@/components/education/EducationP3EnhancementsPanel';
+import { EducationV777EnterprisePanel } from '@/components/education/EducationV777EnterprisePanel';
 import { EducationS3UploadPicker } from '@/components/education/EducationS3UploadPicker';
 import { EDUCATION_LOCALES, useEducationI18n } from '@/services/educationI18n';
 
@@ -404,6 +405,7 @@ export default function EducationHomeScreen() {
           </View>
           <EducationP2ConsolidationPanel institutionId={institutionId} communityId={Number(institution?.community_id ?? 0)} institutionCode={value(institution, 'code')} mode="overview" branches={branches.data ?? []} sections={sections.data ?? []} students={students.data ?? []} />
           <EducationP3EnhancementsPanel institutionId={institutionId} mode="overview" students={students.data ?? []} sections={sections.data ?? []} />
+          <EducationV777EnterprisePanel institutionId={institutionId} mode="overview" students={students.data ?? []} />
         </View>
       )}
 
@@ -530,6 +532,7 @@ export default function EducationHomeScreen() {
           <EducationEnhancementsPanel institutionId={institutionId} mode="academics" branches={branches.data ?? []} students={students.data ?? []} courses={courses.data ?? []} years={years.data ?? []} sections={sections.data ?? []} />
           <EducationP1ParityPanel institutionId={institutionId} mode="academics" branches={branches.data ?? []} students={students.data ?? []} courses={courses.data ?? []} years={years.data ?? []} sections={sections.data ?? []} />
           <EducationP3EnhancementsPanel institutionId={institutionId} mode="academics" students={students.data ?? []} sections={sections.data ?? []} />
+          <EducationV777EnterprisePanel institutionId={institutionId} mode="academics" students={students.data ?? []} />
         </View>
       )}
 
@@ -556,6 +559,7 @@ export default function EducationHomeScreen() {
           <EducationCampusPanel institutionId={institutionId} branches={branches.data ?? []} students={students.data ?? []} />
           <EducationExtendedPanel institutionId={institutionId} mode="campus" branches={branches.data ?? []} students={students.data ?? []} courses={courses.data ?? []} years={years.data ?? []} />
           <EducationP1ParityPanel institutionId={institutionId} mode="campus" branches={branches.data ?? []} students={students.data ?? []} courses={courses.data ?? []} years={years.data ?? []} sections={sections.data ?? []} />
+          <EducationV777EnterprisePanel institutionId={institutionId} mode="campus" students={students.data ?? []} />
         </>
       )}
 
@@ -612,6 +616,7 @@ export default function EducationHomeScreen() {
           <EducationExtendedPanel institutionId={institutionId} mode="family" branches={branches.data ?? []} students={students.data ?? []} courses={courses.data ?? []} years={years.data ?? []} />
           <EducationEnhancementsPanel institutionId={institutionId} mode="family" branches={branches.data ?? []} students={students.data ?? []} courses={courses.data ?? []} years={years.data ?? []} sections={sections.data ?? []} />
           {institutionId > 0 && <EducationP2ConsolidationPanel institutionId={institutionId} communityId={Number(institution?.community_id ?? 0)} institutionCode={value(institution ?? {}, 'code')} mode="family" branches={branches.data ?? []} sections={sections.data ?? []} students={students.data ?? []} />}
+          {institutionId > 0 && <EducationV777EnterprisePanel institutionId={institutionId} mode="family" students={students.data ?? []} />}
         </View>
       )}
 
@@ -622,6 +627,7 @@ export default function EducationHomeScreen() {
           {tab === 'ecosystem' && <EducationEnhancementsPanel institutionId={institutionId} mode="ecosystem" branches={branches.data ?? []} students={students.data ?? []} courses={courses.data ?? []} years={years.data ?? []} sections={sections.data ?? []} />}
           {tab === 'ecosystem' && institutionId > 0 && <EducationP2ConsolidationPanel institutionId={institutionId} communityId={Number(institution?.community_id ?? 0)} institutionCode={value(institution ?? {}, 'code')} mode="ecosystem" branches={branches.data ?? []} sections={sections.data ?? []} students={students.data ?? []} />}
           {tab === 'ecosystem' && institutionId > 0 && <EducationP3EnhancementsPanel institutionId={institutionId} mode="ecosystem" students={students.data ?? []} sections={sections.data ?? []} />}
+          {tab === 'ecosystem' && institutionId > 0 && <EducationV777EnterprisePanel institutionId={institutionId} mode="ecosystem" students={students.data ?? []} />}
         </>
       )}
 
