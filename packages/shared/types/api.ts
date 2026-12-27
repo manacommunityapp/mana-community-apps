@@ -1437,21 +1437,26 @@ export interface CommunityPreviewDto {
 export type GovtIdType = 'AADHAAR' | 'PASSPORT' | 'VOTER_ID' | 'DRIVING_LICENSE' | 'PAN';
 
 // ── Notification Preferences ───────────────────────────────────
-export interface NotificationPreferenceDto {
-  id?: number;
-  userId?: number;
-  notificationType: string;
-  smsEnabled: boolean;
-  whatsappEnabled: boolean;
-  pushEnabled?: boolean;
-  preferredLanguage?: string;
+export type NotificationPreferenceCategory =
+  | 'EMERGENCY_SOS'
+  | 'GATE_ACCESS'
+  | 'FINANCIAL_BILLING'
+  | 'HELPDESK_TICKET'
+  | 'COMMUNITY_NOTICE'
+  | 'AMENITY_BOOKING'
+  | 'CHAT_MESSAGE'
+  | 'GENERAL';
+
+export type NotificationPreferenceChannel = 'IN_APP' | 'PUSH' | 'EMAIL' | 'SMS' | 'WHATSAPP';
+
+export interface NotificationPreferenceUpdateRequest {
+  category: NotificationPreferenceCategory;
+  channel: NotificationPreferenceChannel;
+  isEnabled: boolean;
 }
 
-export interface UserSmsPreferenceRequest {
-  notificationType: string;
-  smsEnabled: boolean;
-  whatsappEnabled: boolean;
-  preferredLanguage?: string;
+export interface NotificationPreferenceDto extends NotificationPreferenceUpdateRequest {
+  id?: number;
 }
 
 // ── Media Presigned S3 ─────────────────────────────────────────
