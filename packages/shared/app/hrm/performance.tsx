@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { hrmService } from '@/services/hrmService';
+import { getErrorMessage } from '@/utils/reportUnhandledMutation';
 import type { Goal, Okr, OkrKeyResult } from '@/types/hrm';
 
 type Tab = 'goals' | 'okrs' | 'appraisal';
@@ -18,41 +19,102 @@ function ProgressBar({ value }: { value: number }) {
   );
 }
 
+function ErrorBanner({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <View style={styles.errorBanner}>
+      <Text style={styles.errorBannerText}>{message}</Text>
+      {onRetry && (
+        <TouchableOpacity onPress={onRetry}>
+          <Text style={styles.retryLink}>Retry</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
 function GoalsSection({ employeeId, orgId }: { employeeId: number; orgId: number }) {
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [weightage, setWeightage] = useState('10');
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const { data: goals = [], isLoading } = useQuery({
+  const { data: goals = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['hrm-goals', employeeId],
     queryFn: () => hrmService.getGoals(orgId, employeeId),
   });
 
   const createGoal = useMutation({
-    mutationFn: (data: Partial<Goal>) => hrmService.createGoal(orgId, employeeId, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['hrm-goals', employeeId] }); setShowForm(false); setTitle(''); },
+    mutationFn: (data: Partial<Goal>) => {
+      setActionError(null);
+      return hrmService.createGoal(orgId, employeeId, data);
+    },
+    onSuccess: () => {
+      setActionError(null);
+      qc.invalidateQueries({ queryKey: ['hrm-goals', employeeId] });
+      setShowForm(false);
+      setTitle('');
+    },
+    onError: (err) => {
+      const msg = getErrorMessage(err, 'Failed to create goal.');
+      setActionError(msg);
+      Alert.alert('Could not create goal', msg);
+    },
   });
 
   const updateProgress = useMutation({
-    mutationFn: ({ goalId, pct }: { goalId: number; pct: number }) => hrmService.updateGoalProgress(orgId, goalId, pct),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['hrm-goals', employeeId] }),
+    mutationFn: ({ goalId, pct }: { goalId: number; pct: number }) => {
+      setActionError(null);
+      return hrmService.updateGoalProgress(orgId, goalId, pct);
+    },
+    onSuccess: () => {
+      setActionError(null);
+      qc.invalidateQueries({ queryKey: ['hrm-goals', employeeId] });
+    },
+    onError: (err) => {
+      const msg = getErrorMessage(err, 'Failed to update goal progress.');
+      setActionError(msg);
+      Alert.alert('Could not update progress', msg);
+    },
   });
 
+  const submitGoal = () => {
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      const msg = 'Please enter a goal title.';
+      setActionError(msg);
+      Alert.alert('Invalid goal', msg);
+      return;
+    }
+    const parsedWeightage = weightage.trim() ? Number(weightage) : 0;
+    if (!Number.isFinite(parsedWeightage) || parsedWeightage < 0 || parsedWeightage > 100) {
+      const msg = 'Weightage must be a number between 0 and 100.';
+      setActionError(msg);
+      Alert.alert('Invalid weightage', msg);
+      return;
+    }
+    createGoal.mutate({ title: trimmedTitle, weightage: Math.round(parsedWeightage) });
+  };
+
   if (isLoading) return <ActivityIndicator style={{ marginTop: 32 }} />;
+
+  if (isError) {
+    return <ErrorBanner message={getErrorMessage(error, 'Could not load goals.')} onRetry={() => { void refetch(); }} />;
+  }
 
   return (
     <View>
       <TouchableOpacity style={styles.addBtn} onPress={() => setShowForm(v => !v)}>
         <Text style={styles.addBtnText}>+ Add Goal</Text>
       </TouchableOpacity>
+      {actionError && <ErrorBanner message={actionError} />}
       {showForm && (
         <View style={styles.form}>
           <Text style={styles.label}>Goal Title</Text>
           <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="e.g. Improve CSAT to 95%" />
           <Text style={styles.label}>Weightage (%)</Text>
           <TextInput style={styles.input} value={weightage} onChangeText={setWeightage} keyboardType="numeric" />
-          <TouchableOpacity style={styles.submitBtn} onPress={() => createGoal.mutate({ title, weightage: Number(weightage) })} disabled={!title || createGoal.isPending}>
+          <TouchableOpacity style={styles.submitBtn} onPress={submitGoal} disabled={!title.trim() || createGoal.isPending}>
             <Text style={styles.submitBtnText}>{createGoal.isPending ? 'Saving…' : 'Create Goal'}</Text>
           </TouchableOpacity>
         </View>
@@ -71,6 +133,7 @@ function GoalsSection({ employeeId, orgId }: { employeeId: number; orgId: number
           <View style={styles.pctRow}>
             {[25, 50, 75, 100].map(pct => (
               <TouchableOpacity key={pct} style={styles.pctBtn}
+                disabled={updateProgress.isPending}
                 onPress={() => updateProgress.mutate({ goalId: g.id, pct })}>
                 <Text style={styles.pctBtnText}>{pct}%</Text>
               </TouchableOpacity>
@@ -89,35 +152,76 @@ function OkrSection({ employeeId, orgId }: { employeeId: number; orgId: number }
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [objective, setObjective] = useState('');
-  const [quarter, setQuarter] = useState('Q1');
+  const [quarter] = useState('Q1');
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const { data: okrs = [], isLoading } = useQuery({
+  const { data: okrs = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['hrm-okrs', employeeId],
     queryFn: () => hrmService.getOkrs(orgId, employeeId),
   });
 
   const updateKr = useMutation({
-    mutationFn: ({ krId, pct }: { krId: number; pct: number }) => hrmService.updateKeyResult(orgId, krId, pct),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['hrm-okrs', employeeId] }),
+    mutationFn: ({ krId, pct }: { krId: number; pct: number }) => {
+      setActionError(null);
+      return hrmService.updateKeyResult(orgId, krId, pct);
+    },
+    onSuccess: () => {
+      setActionError(null);
+      qc.invalidateQueries({ queryKey: ['hrm-okrs', employeeId] });
+    },
+    onError: (err) => {
+      const msg = getErrorMessage(err, 'Failed to update key result.');
+      setActionError(msg);
+      Alert.alert('Could not update key result', msg);
+    },
   });
 
   const createOkr = useMutation({
-    mutationFn: () => hrmService.createOkr(orgId, { employeeId, objective, quarter, year: new Date().getFullYear(), keyResults: [] }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['hrm-okrs', employeeId] }); setShowForm(false); setObjective(''); },
+    mutationFn: (trimmedObjective: string) => {
+      setActionError(null);
+      return hrmService.createOkr(orgId, { employeeId, objective: trimmedObjective, quarter, year: new Date().getFullYear(), keyResults: [] });
+    },
+    onSuccess: () => {
+      setActionError(null);
+      qc.invalidateQueries({ queryKey: ['hrm-okrs', employeeId] });
+      setShowForm(false);
+      setObjective('');
+    },
+    onError: (err) => {
+      const msg = getErrorMessage(err, 'Failed to create OKR.');
+      setActionError(msg);
+      Alert.alert('Could not create OKR', msg);
+    },
   });
 
   if (isLoading) return <ActivityIndicator style={{ marginTop: 32 }} />;
+
+  if (isError) {
+    return <ErrorBanner message={getErrorMessage(error, 'Could not load OKRs.')} onRetry={() => { void refetch(); }} />;
+  }
 
   return (
     <View>
       <TouchableOpacity style={styles.addBtn} onPress={() => setShowForm(v => !v)}>
         <Text style={styles.addBtnText}>+ Add OKR</Text>
       </TouchableOpacity>
+      {actionError && <ErrorBanner message={actionError} />}
       {showForm && (
         <View style={styles.form}>
           <Text style={styles.label}>Objective</Text>
           <TextInput style={styles.input} value={objective} onChangeText={setObjective} placeholder="e.g. Improve team productivity" />
-          <TouchableOpacity style={styles.submitBtn} onPress={() => createOkr.mutate()} disabled={!objective || createOkr.isPending}>
+          <TouchableOpacity style={styles.submitBtn}
+            onPress={() => {
+              const trimmed = objective.trim();
+              if (!trimmed) {
+                const msg = 'Please enter an objective.';
+                setActionError(msg);
+                Alert.alert('Invalid OKR', msg);
+                return;
+              }
+              createOkr.mutate(trimmed);
+            }}
+            disabled={!objective.trim() || createOkr.isPending}>
             <Text style={styles.submitBtnText}>{createOkr.isPending ? 'Saving…' : 'Create OKR'}</Text>
           </TouchableOpacity>
         </View>
@@ -140,6 +244,7 @@ function OkrSection({ employeeId, orgId }: { employeeId: number; orgId: number }
               <View style={styles.pctRow}>
                 {[25, 50, 75, 100].map(pct => (
                   <TouchableOpacity key={pct} style={styles.pctBtnSm}
+                    disabled={updateKr.isPending}
                     onPress={() => updateKr.mutate({ krId: kr.id, pct })}>
                     <Text style={styles.pctBtnText}>{pct}%</Text>
                   </TouchableOpacity>
@@ -157,12 +262,11 @@ function OkrSection({ employeeId, orgId }: { employeeId: number; orgId: number }
 }
 
 function AppraisalSection({ employeeId, orgId }: { employeeId: number; orgId: number }) {
-  const qc = useQueryClient();
   const [rating, setRating] = useState(3);
   const [comments, setComments] = useState('');
-  const [activeCycleId, setActiveCycleId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const { data: cycles = [] } = useQuery({
+  const { data: cycles = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['hrm-cycles', orgId],
     queryFn: () => hrmService.getAppraisalCycles(orgId),
   });
@@ -170,9 +274,27 @@ function AppraisalSection({ employeeId, orgId }: { employeeId: number; orgId: nu
   const activeCycles = cycles.filter(c => c.status === 'ACTIVE');
 
   const submitSelf = useMutation({
-    mutationFn: (cycleId: number) => hrmService.submitSelfAppraisal(orgId, employeeId, cycleId, rating, comments),
-    onSuccess: () => { Alert.alert('Submitted', 'Self appraisal submitted successfully.'); setComments(''); },
+    mutationFn: (cycleId: number) => {
+      setActionError(null);
+      return hrmService.submitSelfAppraisal(orgId, employeeId, cycleId, rating, comments);
+    },
+    onSuccess: () => {
+      setActionError(null);
+      Alert.alert('Submitted', 'Self appraisal submitted successfully.');
+      setComments('');
+    },
+    onError: (err) => {
+      const msg = getErrorMessage(err, 'Failed to submit self appraisal.');
+      setActionError(msg);
+      Alert.alert('Could not submit appraisal', msg);
+    },
   });
+
+  if (isLoading) return <ActivityIndicator style={{ marginTop: 32 }} />;
+
+  if (isError) {
+    return <ErrorBanner message={getErrorMessage(error, 'Could not load appraisal cycles.')} onRetry={() => { void refetch(); }} />;
+  }
 
   if (activeCycles.length === 0) {
     return <Text style={styles.empty}>No active appraisal cycles at this time.</Text>;
@@ -180,6 +302,7 @@ function AppraisalSection({ employeeId, orgId }: { employeeId: number; orgId: nu
 
   return (
     <View>
+      {actionError && <ErrorBanner message={actionError} />}
       {activeCycles.map(cycle => (
         <View key={cycle.id} style={styles.card}>
           <Text style={styles.cardTitle}>{cycle.name}</Text>
@@ -211,13 +334,57 @@ function AppraisalSection({ employeeId, orgId }: { employeeId: number; orgId: nu
 export default function PerformanceScreen() {
   const [tab, setTab] = useState<Tab>('goals');
 
-  const { activeOrgId: orgId, initialize } = useHrmOrg();
-  useEffect(() => { initialize(); }, []);
-  const { data: profile } = useQuery({ queryKey: ['hrm-profile', orgId], queryFn: () => hrmService.getMyProfile(orgId!), enabled: !!orgId });
+  const { activeOrgId: orgId, loading: orgLoading, initialized: orgInitialized, error: orgError, initialize } = useHrmOrg();
+  useEffect(() => { initialize(); }, [initialize]);
+  const {
+    data: profile,
+    isLoading: profileLoading,
+    isError: profileIsError,
+    error: profileError,
+    refetch: refetchProfile,
+  } = useQuery({
+    queryKey: ['hrm-profile', orgId],
+    queryFn: () => hrmService.getMyProfile(orgId!),
+    enabled: !!orgId,
+  });
   const employeeId = profile?.id;
 
-  if (!orgId || !employeeId) {
+  if (orgLoading || (!orgInitialized && !orgId) || (!!orgId && profileLoading)) {
     return <ActivityIndicator style={{ flex: 1, justifyContent: 'center' }} />;
+  }
+
+  if (orgError) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.errorTitle}>Could not load HR organisation</Text>
+        <Text style={styles.errorDesc}>{orgError}</Text>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => { void initialize(true); }}>
+          <Text style={styles.retryBtnText}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (!orgId) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.empty}>No HR organisation found for your account.</Text>
+      </View>
+    );
+  }
+
+  if (profileIsError || !employeeId) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.errorTitle}>Could not load employee profile</Text>
+        <Text style={styles.errorDesc}>
+          {getErrorMessage(profileError, 'No active employee profile found in this HR organisation.')}
+        </Text>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => { void refetchProfile(); }}>
+          <Text style={styles.retryBtnText}>Retry</Text>
+        </TouchableOpacity>
+      </View>
+    );
   }
 
   return (
@@ -274,5 +441,13 @@ const styles = StyleSheet.create({
   ratingBtnActive: { borderColor: '#6366f1', backgroundColor: '#6366f1' },
   ratingBtnText: { fontSize: 16, fontWeight: '600', color: '#374151' },
   ratingBtnActiveText: { color: '#fff' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#f8f9fa' },
+  errorTitle: { fontSize: 16, fontWeight: '600', color: '#111827', marginBottom: 4, textAlign: 'center' },
+  errorDesc: { fontSize: 13, color: '#6b7280', textAlign: 'center' },
+  errorBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', borderRadius: 8, padding: 12, marginBottom: 12, gap: 8 },
+  errorBannerText: { flex: 1, fontSize: 13, color: '#B91C1C' },
+  retryLink: { fontSize: 13, fontWeight: '600', color: '#6366f1' },
+  retryBtn: { marginTop: 12, backgroundColor: '#6366f1', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  retryBtnText: { color: '#fff', fontWeight: '600', fontSize: 13 },
   empty: { textAlign: 'center', color: '#9ca3af', marginTop: 48, fontSize: 14 },
 });
