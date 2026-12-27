@@ -9,7 +9,7 @@
       "device-mode", "lobby-display",
       "guard", "vendor", "vendor-finance", "mobility/driver", "home-services/provider-deck",
       "health/provider", "interiors/designer", "jewellery/merchant", "vehicle-care/vendor", "access/kiosk",
-      "forensics", "recovery", "intercom-matrix",
+      "forensics", "recovery", "intercom-matrix", "platform",
       "academy/admin",
       "admin/assign-role", "admin/audit-logs", "admin/bulk-upload", "admin/community-settings", "admin/privacy", "admin/roles",
       "automation",
@@ -213,6 +213,23 @@
       { "title": "Compliance", "subtitle": "PF, ESI and labour law alerts", "icon": "shield-outline", "route": "/hrm/compliance", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
       { "title": "Forecasting", "subtitle": "Staffing needs ahead", "icon": "trending-up-outline", "route": "/hrm/forecasting", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
       { "title": "Analytics Hub", "subtitle": "Personal attendance and workspace insights", "icon": "stats-chart-outline", "route": "/analytics" }
+    ]
+  },
+  "platform": {
+    "name": "Mana Control", "slug": "mana-control", "scheme": "mana-control",
+    "identifier": "com.manacommunity.platform", "easProjectId": "",
+    "tagline": "SUPER_ADMIN on-call triage and approvals", "phase": "P4",
+    "entry": "/auth/login", "home": "/home",
+    "loginRole": "Staff", "selfRegister": false,
+    "allowedRoles": ["SUPER_ADMIN"],
+    "include": ["platform"],
+    "exclude": [],
+    "hub": [
+      { "title": "Platform Health", "subtitle": "Live status, latency, DB pool and outbox", "icon": "pulse-outline", "route": "/platform", "roles": ["SUPER_ADMIN"] },
+      { "title": "Incidents & Alerts", "subtitle": "Acknowledge incidents and resolve alerts", "icon": "alert-circle-outline", "route": "/platform/incidents", "roles": ["SUPER_ADMIN"] },
+      { "title": "Change Approvals", "subtitle": "Two-person approve or reject queue", "icon": "checkmark-done-outline", "route": "/platform/approvals", "roles": ["SUPER_ADMIN"] },
+      { "title": "Jobs & Webhooks", "subtitle": "Retry failed idempotent jobs and webhooks", "icon": "refresh-circle-outline", "route": "/platform/jobs", "roles": ["SUPER_ADMIN"] },
+      { "title": "Tenant Status", "subtitle": "Read-only community health lookup", "icon": "business-outline", "route": "/platform/tenants", "roles": ["SUPER_ADMIN"] }
     ]
   }
 }

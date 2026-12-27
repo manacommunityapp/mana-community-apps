@@ -13,6 +13,7 @@ Nine installable apps built from one shared codebase.
 | Mana Health Pro | `apps/healthpro` | `com.manacommunity.healthpro` | Doctors, care teams | P2 |
 | Mana Manage | `apps/manage` | `com.manacommunity.manage` | Committee, facility managers, helpdesk | P3 |
 | Mana Workforce | `apps/workforce` | `com.manacommunity.workforce` | Employees, managers, HR | P3 |
+| Mana Control | `apps/platform` | `com.manacommunity.platform` | `SUPER_ADMIN` on-call triage & approvals (biometric gate, 5 screens) | P4 |
 
 Community keeps its admin, event-admin and sports-admin workspaces, so committee
 members who are residents don't need Manage. [docs/APPS_ROADMAP.md](docs/APPS_ROADMAP.md)
