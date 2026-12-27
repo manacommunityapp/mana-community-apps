@@ -217,7 +217,7 @@
   },
   "platform": {
     "name": "Mana Control", "slug": "mana-control", "scheme": "mana-control",
-    "identifier": "com.manacommunity.platform", "easProjectId": "",
+    "identifier": "com.manacommunity.platform", "easProjectId": "64ce460d-2c00-4de2-a418-5c9431b7c1fe",
     "tagline": "SUPER_ADMIN on-call triage and approvals", "phase": "P4",
     "entry": "/auth/login", "home": "/home",
     "loginRole": "Staff", "selfRegister": false,

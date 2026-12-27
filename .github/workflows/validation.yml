@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [community, gate, partner, field, sports, education, healthpro, manage, workforce]
+        app: [community, gate, partner, field, sports, education, healthpro, manage, workforce, platform]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
