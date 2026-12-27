@@ -604,7 +604,7 @@ export interface HrAuditLog {
 
 export interface HrComplianceAlert {
   id: number;
-  employee?: { id: number; fullName: string };
+  employee?: { id: number; firstName: string; lastName?: string };
   alertType: 'PROBATION_ENDING' | 'CONTRACT_EXPIRY' | 'DOCUMENT_EXPIRY' | 'VISA_EXPIRY' | 'BIRTHDAY' | 'WORK_ANNIVERSARY';
   title: string;
   description?: string;

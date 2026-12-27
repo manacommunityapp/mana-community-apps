@@ -369,6 +369,8 @@ export interface NotificationDto {
   body: string;
   read: boolean;
   createdAt: string;
+  /** The web address the notice is about. */
+  actionUrl?: string | null;
 }
 
 // ── Paginated Response ─────────────────────────────────────────

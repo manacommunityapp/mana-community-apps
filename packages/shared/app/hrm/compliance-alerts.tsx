@@ -30,7 +30,7 @@ function AlertCard({ item, onAcknowledge, onDismiss }: {
         <Text style={styles.type}>{item.alertType.replace(/_/g, ' ')}</Text>
       </View>
       <Text style={[styles.title, { color: sev.text }]}>{item.title}</Text>
-      {item.employee && <Text style={styles.employee}>{item.employee.fullName}</Text>}
+      {item.employee && <Text style={styles.employee}>{[item.employee.firstName, item.employee.lastName].filter(Boolean).join(' ')}</Text>}
       {item.description ? <Text style={styles.desc} numberOfLines={2}>{item.description}</Text> : null}
       <Text style={styles.due}>Due: {new Date(item.dueDate).toLocaleDateString()}</Text>
       {item.status === 'OPEN' && (

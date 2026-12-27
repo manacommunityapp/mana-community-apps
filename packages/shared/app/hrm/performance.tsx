@@ -26,7 +26,7 @@ function GoalsSection({ employeeId, orgId }: { employeeId: number; orgId: number
 
   const { data: goals = [], isLoading } = useQuery({
     queryKey: ['hrm-goals', employeeId],
-    queryFn: () => hrmService.getGoals(employeeId),
+    queryFn: () => hrmService.getGoals(orgId, employeeId),
   });
 
   const createGoal = useMutation({
@@ -35,7 +35,7 @@ function GoalsSection({ employeeId, orgId }: { employeeId: number; orgId: number
   });
 
   const updateProgress = useMutation({
-    mutationFn: ({ goalId, pct }: { goalId: number; pct: number }) => hrmService.updateGoalProgress(goalId, pct),
+    mutationFn: ({ goalId, pct }: { goalId: number; pct: number }) => hrmService.updateGoalProgress(orgId, goalId, pct),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['hrm-goals', employeeId] }),
   });
 
@@ -93,16 +93,16 @@ function OkrSection({ employeeId, orgId }: { employeeId: number; orgId: number }
 
   const { data: okrs = [], isLoading } = useQuery({
     queryKey: ['hrm-okrs', employeeId],
-    queryFn: () => hrmService.getOkrs(employeeId),
+    queryFn: () => hrmService.getOkrs(orgId, employeeId),
   });
 
   const updateKr = useMutation({
-    mutationFn: ({ krId, pct }: { krId: number; pct: number }) => hrmService.updateKeyResult(krId, pct),
+    mutationFn: ({ krId, pct }: { krId: number; pct: number }) => hrmService.updateKeyResult(orgId, krId, pct),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['hrm-okrs', employeeId] }),
   });
 
   const createOkr = useMutation({
-    mutationFn: () => hrmService.createOkr(orgId, { objective, quarter, year: new Date().getFullYear(), keyResults: [] }),
+    mutationFn: () => hrmService.createOkr(orgId, { employeeId, objective, quarter, year: new Date().getFullYear(), keyResults: [] }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['hrm-okrs', employeeId] }); setShowForm(false); setObjective(''); },
   });
 
@@ -170,7 +170,7 @@ function AppraisalSection({ employeeId, orgId }: { employeeId: number; orgId: nu
   const activeCycles = cycles.filter(c => c.status === 'ACTIVE');
 
   const submitSelf = useMutation({
-    mutationFn: () => hrmService.submitSelfAppraisal(employeeId, activeCycleId!, rating, comments),
+    mutationFn: (cycleId: number) => hrmService.submitSelfAppraisal(orgId, employeeId, cycleId, rating, comments),
     onSuccess: () => { Alert.alert('Submitted', 'Self appraisal submitted successfully.'); setComments(''); },
   });
 
@@ -189,7 +189,7 @@ function AppraisalSection({ employeeId, orgId }: { employeeId: number; orgId: nu
             {[1, 2, 3, 4, 5].map(r => (
               <TouchableOpacity key={r}
                 style={[styles.ratingBtn, rating === r && styles.ratingBtnActive]}
-                onPress={() => { setRating(r); setActiveCycleId(cycle.id); }}>
+                onPress={() => setRating(r)}>
                 <Text style={[styles.ratingBtnText, rating === r && styles.ratingBtnActiveText]}>{r}</Text>
               </TouchableOpacity>
             ))}
@@ -198,7 +198,7 @@ function AppraisalSection({ employeeId, orgId }: { employeeId: number; orgId: nu
           <TextInput style={[styles.input, { height: 100, textAlignVertical: 'top' }]}
             value={comments} onChangeText={setComments} multiline placeholder="Describe your achievements…" />
           <TouchableOpacity style={styles.submitBtn}
-            onPress={() => { setActiveCycleId(cycle.id); submitSelf.mutate(); }}
+            onPress={() => submitSelf.mutate(cycle.id)}
             disabled={submitSelf.isPending}>
             <Text style={styles.submitBtnText}>{submitSelf.isPending ? 'Submitting…' : 'Submit Self Appraisal'}</Text>
           </TouchableOpacity>

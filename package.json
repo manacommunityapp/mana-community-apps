@@ -20,6 +20,8 @@
     "sports": "npm start -w @mana/sports --",
     "education": "npm start -w @mana/education --",
     "healthpro": "npm start -w @mana/healthpro --",
+    "manage": "npm start -w @mana/manage --",
+    "workforce": "npm start -w @mana/workforce --",
     "platform": "npm start -w @mana/platform --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test -w @mana/shared",

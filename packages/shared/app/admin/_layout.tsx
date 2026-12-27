@@ -24,6 +24,10 @@ export default function AdminLayout() {
       <Stack.Screen name="announcements" />
       <Stack.Screen name="community-settings" />
       <Stack.Screen name="audit-logs" />
+      <Stack.Screen name="role-history" />
+      <Stack.Screen name="access-requests" />
+      <Stack.Screen name="temporary-roles" />
+      <Stack.Screen name="access-reviews" />
       <Stack.Screen name="bulk-upload" />
       <Stack.Screen name="privacy" />
     </Stack>

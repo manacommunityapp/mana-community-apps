@@ -6,6 +6,7 @@ import { profileService } from '@/services/profileService';
 import { commService } from '@/services/commService';
 import { chatDeviceId } from '@/utils/chatDevice';
 import { tokenStore } from '@/services/apiClient';
+import { accessNoticeRoute } from '@/services/accessRequestService';
 import Constants from 'expo-constants';
 import { secureLog } from '@/security';
 import { currentAppOwns } from '@/platform/currentApp';
@@ -133,6 +134,8 @@ export async function clearAppBadge(): Promise<void> {
 }
 
 export function resolveRoute(data: Record<string, unknown>): string | null {
+  const accessRoute = accessNoticeRoute(data?.actionUrl);
+  if (accessRoute) return accessRoute;
   const type = data?.type as string | undefined;
   switch (type) {
     // Chat

@@ -72,6 +72,14 @@ export default function AdminDashboard() {
       emoji: '🛡️', label: 'Roles & Access', sub: 'Manage roles & assign',
       route: '/admin/roles',               color: '#7C3AED',
     },
+    {
+      emoji: '🙋', label: 'Access Requests', sub: 'Approve or decline',
+      route: '/admin/access-requests',     color: '#0891B2',
+    },
+    {
+      emoji: '🔎', label: 'Access Reviews', sub: 'Who keeps which role',
+      route: '/admin/access-reviews',      color: '#7C3AED',
+    },
   ];
 
   return (

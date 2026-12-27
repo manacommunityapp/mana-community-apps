@@ -13,6 +13,7 @@ import {
   inferCategory,
   type NotificationCategory,
 } from '@/services/notificationService';
+import { accessNoticeRoute } from '@/services/accessRequestService';
 import { COLORS, SHADOWS, RADIUS } from '@/constants/config';
 import { syncAppBadge, clearAppBadge } from '@/hooks/usePushNotifications';
 import { formatDistanceToNow } from 'date-fns';
@@ -166,8 +167,10 @@ export default function NotificationsScreen() {
   const handlePress = useCallback(
     (n: NotificationDto) => {
       if (!n.read) markReadMutation.mutate(n.id);
+      const accessRoute = accessNoticeRoute(n.actionUrl);
       const t = n.type?.toUpperCase() ?? '';
-      if (t.includes('MESSAGE'))             router.push('/tabs/chat');
+      if (accessRoute)                       router.push(accessRoute);
+      else if (t.includes('MESSAGE'))             router.push('/tabs/chat');
       else if (t.includes('VISITOR'))        router.push('/visitors');
       else if (t.includes('AUCTION'))        router.push('/auction');
       else if (t.includes('SPORTS') || t.includes('TOURNAMENT')) router.push('/sports');

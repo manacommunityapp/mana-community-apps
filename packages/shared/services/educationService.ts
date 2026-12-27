@@ -1412,4 +1412,526 @@ export const educationService = {
     const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/campus/cctv-links`, payload);
     return data;
   },
+
+  // Ported from mana-community-mobile (864b2f6): P0-P3 education backend endpoints
+  async myAccess(institutionId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/access/me`);
+    return data;
+  },
+  async documentTemplates(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/documents/templates`);
+    return Array.isArray(data) ? data : [];
+  },
+  async saveDocumentTemplate(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/documents/templates`, payload);
+    return data;
+  },
+
+  // P0 gaps: discipline & behaviour register
+  async disciplineIncidents(institutionId: number, filters: { studentId?: number; status?: string; severity?: string } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/discipline/incidents`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+  async createDisciplineIncident(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/discipline/incidents`, payload);
+    return data;
+  },
+  async updateDisciplineIncident(institutionId: number, incidentId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.patch<EducationRecord>(`/education/institutions/${institutionId}/discipline/incidents/${incidentId}`, payload);
+    return data;
+  },
+  async disciplineFollowups(institutionId: number, incidentId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/discipline/incidents/${incidentId}/followups`);
+    return Array.isArray(data) ? data : [];
+  },
+  async addDisciplineFollowup(institutionId: number, incidentId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/discipline/incidents/${incidentId}/followups`, payload);
+    return data;
+  },
+  async completeDisciplineFollowup(institutionId: number, followupId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/discipline/followups/${followupId}/complete`, {});
+    return data;
+  },
+  async disciplineSummary(institutionId: number, studentId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/students/${studentId}/discipline/summary`);
+    return data;
+  },
+
+  // P0 gaps: parent-teacher meetings
+  async ptmSlots(institutionId: number, filters: { from?: string; teacherUserId?: number } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/ptm/slots`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+  async createPtmSlots(institutionId: number, payload: EducationRecord): Promise<EducationRecord[]> {
+    const { data } = await api.post<EducationRecord[]>(`/education/institutions/${institutionId}/ptm/slots`, payload);
+    return Array.isArray(data) ? data : [];
+  },
+  async cancelPtmSlot(institutionId: number, slotId: number): Promise<EducationRecord> {
+    const { data } = await api.delete<EducationRecord>(`/education/institutions/${institutionId}/ptm/slots/${slotId}`);
+    return data;
+  },
+  async bookPtmSlot(institutionId: number, slotId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/ptm/slots/${slotId}/book`, payload);
+    return data;
+  },
+  async ptmBookings(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/ptm/bookings`);
+    return Array.isArray(data) ? data : [];
+  },
+  async cancelPtmBooking(institutionId: number, bookingId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/ptm/bookings/${bookingId}/cancel`, {});
+    return data;
+  },
+  async completePtmBooking(institutionId: number, bookingId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/ptm/bookings/${bookingId}/complete`, payload);
+    return data;
+  },
+
+  // P0 gaps: complaint workflow
+  async complaints(institutionId: number, filters: { status?: string; mine?: boolean } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/complaints`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+  async createComplaint(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/complaints`, payload);
+    return data;
+  },
+  async assignComplaint(institutionId: number, ticketId: number, assigneeUserId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/complaints/${ticketId}/assign`, { assigneeUserId });
+    return data;
+  },
+  async complaintComments(institutionId: number, ticketId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/complaints/${ticketId}/comments`);
+    return Array.isArray(data) ? data : [];
+  },
+  async addComplaintComment(institutionId: number, ticketId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/complaints/${ticketId}/comments`, payload);
+    return data;
+  },
+
+  // P0 gaps: report centre
+  async reportCatalog(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/report-center/catalog`);
+    return Array.isArray(data) ? data : [];
+  },
+  async reportPreview(institutionId: number, code: string, filters: Record<string, string> = {}): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/report-center/${code}`, { params: filters });
+    return data;
+  },
+  reportExportUrl(institutionId: number, code: string, format: 'xlsx' | 'pdf' = 'pdf'): string {
+    return `${api.defaults.baseURL ?? ''}/education/institutions/${institutionId}/report-center/${code}/export?format=${format}`;
+  },
+
+  // P0 gaps: attendance correction approvals
+  async requestAttendanceCorrection(institutionId: number, entryId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/timetable-entries/${entryId}/attendance-corrections`, payload);
+    return data;
+  },
+  async attendanceCorrections(institutionId: number, status?: string): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/attendance-corrections`, { params: { status } });
+    return Array.isArray(data) ? data : [];
+  },
+  async decideAttendanceCorrection(institutionId: number, requestId: number, decision: 'APPROVED' | 'REJECTED', note?: string): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/attendance-corrections/${requestId}/decision`, { decision, ...(note ? { note } : {}) });
+    return data;
+  },
+  async cancelAttendanceCorrection(institutionId: number, requestId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/attendance-corrections/${requestId}/cancel`, {});
+    return data;
+  },
+
+  // P1 gaps: library reservations and fines
+  async librarySettings(institutionId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/library/settings`);
+    return data;
+  },
+  async updateLibrarySettings(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/library/settings`, payload);
+    return data;
+  },
+  async reserveBook(institutionId: number, bookId: number, studentId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/library/books/${bookId}/reservations`, { studentId });
+    return data;
+  },
+  async libraryReservations(institutionId: number, filters: { studentId?: number; status?: string } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/library/reservations`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+  async cancelReservation(institutionId: number, reservationId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/library/reservations/${reservationId}/cancel`, {});
+    return data;
+  },
+  async libraryFines(institutionId: number, filters: { studentId?: number; status?: string } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/library/fines`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+  async settleLibraryFine(institutionId: number, fineId: number, status: 'PAID' | 'WAIVED', note?: string): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/library/fines/${fineId}/settle`, { status, ...(note ? { note } : {}) });
+    return data;
+  },
+  async libraryOverdue(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/library/overdue`);
+    return Array.isArray(data) ? data : [];
+  },
+
+  // P1 gaps: hostel roll call and mess menu
+  async rollCallSheet(institutionId: number, date: string, session: string): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/hostel/roll-call`, { params: { date, session } });
+    return Array.isArray(data) ? data : [];
+  },
+  async markRollCall(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/hostel/roll-call`, payload);
+    return data;
+  },
+  async rollCallHistory(institutionId: number, studentId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/students/${studentId}/hostel/roll-calls`);
+    return Array.isArray(data) ? data : [];
+  },
+  async setMessMenu(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/hostel/mess-menu`, payload);
+    return data;
+  },
+  async messMenu(institutionId: number, from?: string, to?: string): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/hostel/mess-menu`, { params: { from, to } });
+    return Array.isArray(data) ? data : [];
+  },
+
+  // P1 gaps: transport maintenance, fuel and route overview
+  async transportVehicles(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/transport/vehicles`);
+    return Array.isArray(data) ? data : [];
+  },
+  async addVehicleMaintenance(institutionId: number, vehicleId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/transport/vehicles/${vehicleId}/maintenance`, payload);
+    return data;
+  },
+  async vehicleMaintenance(institutionId: number, vehicleId?: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/transport/maintenance`, { params: { vehicleId } });
+    return Array.isArray(data) ? data : [];
+  },
+  async vehicleMaintenanceDue(institutionId: number, withinDays = 30): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/transport/maintenance/due`, { params: { withinDays } });
+    return Array.isArray(data) ? data : [];
+  },
+  async addFuelLog(institutionId: number, vehicleId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/transport/vehicles/${vehicleId}/fuel`, payload);
+    return data;
+  },
+  async fuelLogs(institutionId: number, vehicleId?: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/transport/fuel`, { params: { vehicleId } });
+    return Array.isArray(data) ? data : [];
+  },
+  async fuelSummary(institutionId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/transport/fuel/summary`);
+    return data;
+  },
+  async routeOverview(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/transport/route-overview`);
+    return Array.isArray(data) ? data : [];
+  },
+
+  // P1 gaps: health room
+  async recordNurseVisit(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/health/nurse-visits`, payload);
+    return data;
+  },
+  async nurseVisits(institutionId: number, filters: { studentId?: number; injuriesOnly?: boolean } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/health/nurse-visits`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+  async recordCheckup(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/health/checkups`, payload);
+    return data;
+  },
+  async healthCheckups(institutionId: number, studentId?: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/health/checkups`, { params: { studentId } });
+    return Array.isArray(data) ? data : [];
+  },
+  async healthCheckupsDue(institutionId: number, withinDays = 30): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/health/checkups/due`, { params: { withinDays } });
+    return Array.isArray(data) ? data : [];
+  },
+
+  // P1 gaps: admissions pipeline
+  async admissionsPipeline(institutionId: number, onlyFlagged = false): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/admissions/pipeline`, { params: { onlyFlagged } });
+    return Array.isArray(data) ? data : [];
+  },
+  async scheduleAdmissionTest(institutionId: number, enquiryId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/enquiries/${enquiryId}/tests`, payload);
+    return data;
+  },
+  async admissionTests(institutionId: number, filters: { enquiryId?: number; status?: string } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/admission-tests`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+  async admissionTestOutcome(institutionId: number, testId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/admission-tests/${testId}/outcome`, payload);
+    return data;
+  },
+  async setAdmissionDocument(institutionId: number, enquiryId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/enquiries/${enquiryId}/documents`, payload);
+    return data;
+  },
+  async admissionDocuments(institutionId: number, enquiryId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/enquiries/${enquiryId}/documents`);
+    return Array.isArray(data) ? data : [];
+  },
+  async addAdmissionFollowup(institutionId: number, enquiryId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/enquiries/${enquiryId}/followups`, payload);
+    return data;
+  },
+  async admissionFollowups(institutionId: number, enquiryId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/enquiries/${enquiryId}/followups`);
+    return Array.isArray(data) ? data : [];
+  },
+  async completeAdmissionFollowup(institutionId: number, followupId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/admission-followups/${followupId}/complete`, {});
+    return data;
+  },
+
+  // P1 gaps: vendors, purchase requests, assets
+  async vendors(institutionId: number, activeOnly = false): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/vendors`, { params: { activeOnly } });
+    return Array.isArray(data) ? data : [];
+  },
+  async createVendor(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/vendors`, payload);
+    return data;
+  },
+  async setVendorActive(institutionId: number, vendorId: number, active: boolean): Promise<EducationRecord> {
+    const { data } = await api.patch<EducationRecord>(`/education/institutions/${institutionId}/vendors/${vendorId}/active`, { active });
+    return data;
+  },
+  async purchaseRequests(institutionId: number, status?: string): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/purchase-requests`, { params: { status } });
+    return Array.isArray(data) ? data : [];
+  },
+  async purchaseRequest(institutionId: number, requestId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/purchase-requests/${requestId}`);
+    return data;
+  },
+  async createPurchaseRequest(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/purchase-requests`, payload);
+    return data;
+  },
+  async submitPurchaseRequest(institutionId: number, requestId: number, payload: EducationRecord = {}): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/purchase-requests/${requestId}/submit`, payload);
+    return data;
+  },
+  async decidePurchaseRequest(institutionId: number, requestId: number, payload: EducationRecord = {}): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/purchase-requests/${requestId}/decision`, payload);
+    return data;
+  },
+  async orderPurchaseRequest(institutionId: number, requestId: number, payload: EducationRecord = {}): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/purchase-requests/${requestId}/order`, payload);
+    return data;
+  },
+  async receivePurchaseRequest(institutionId: number, requestId: number, payload: EducationRecord = {}): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/purchase-requests/${requestId}/receive`, payload);
+    return data;
+  },
+  async cancelPurchaseRequest(institutionId: number, requestId: number, payload: EducationRecord = {}): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/purchase-requests/${requestId}/cancel`, payload);
+    return data;
+  },
+  async assets(institutionId: number, status?: string): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/assets`, { params: { status } });
+    return Array.isArray(data) ? data : [];
+  },
+  async createAsset(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/assets`, payload);
+    return data;
+  },
+  async updateAsset(institutionId: number, assetId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.patch<EducationRecord>(`/education/institutions/${institutionId}/assets/${assetId}`, payload);
+    return data;
+  },
+  async scheduleAssetMaintenance(institutionId: number, assetId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/assets/${assetId}/maintenance`, payload);
+    return data;
+  },
+  async completeAssetMaintenance(institutionId: number, maintenanceId: number, payload: EducationRecord = {}): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/asset-maintenance/${maintenanceId}/complete`, payload);
+    return data;
+  },
+  async assetMaintenance(institutionId: number, filters: { assetId?: number; dueOnly?: boolean } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/asset-maintenance`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+
+  // P2 gaps: houses and points
+  async houses(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/houses`);
+    return Array.isArray(data) ? data : [];
+  },
+  async houseMembers(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/houses/members`);
+    return Array.isArray(data) ? data : [];
+  },
+  async createHouse(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/houses`, payload);
+    return data;
+  },
+  async updateHouse(institutionId: number, houseId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.patch<EducationRecord>(`/education/institutions/${institutionId}/houses/${houseId}`, payload);
+    return data;
+  },
+  async assignHouseMembers(institutionId: number, houseId: number, studentIds: number[]): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/houses/${houseId}/members`, { studentIds });
+    return data;
+  },
+  async autoAssignHouses(institutionId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/houses/auto-assign`, {});
+    return data;
+  },
+  async houseCategories(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/houses/categories`);
+    return Array.isArray(data) ? data : [];
+  },
+  async createHouseCategory(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/houses/categories`, payload);
+    return data;
+  },
+  async awardHousePoints(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/houses/points`, payload);
+    return data;
+  },
+  async reverseHousePoints(institutionId: number, pointId: number, reason: string): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/houses/points/${pointId}/reverse`, { reason });
+    return data;
+  },
+  async housePointsLedger(institutionId: number, filters: { houseId?: number; studentId?: number } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/houses/points`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+  async houseLeaderboard(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/houses/leaderboard`);
+    return Array.isArray(data) ? data : [];
+  },
+  async houseStudent(institutionId: number, studentId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/houses/students/${studentId}`);
+    return data;
+  },
+
+  // P2 gaps: document preview, generation, signatures and expiry
+  async previewDocument(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/documents/preview`, payload);
+    return data;
+  },
+  async generateDocument(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/documents`, payload);
+    return data;
+  },
+  async generatedDocuments(institutionId: number, filters: { studentId?: number; status?: string } = {}): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/documents`, { params: filters });
+    return Array.isArray(data) ? data : [];
+  },
+  async signDocument(institutionId: number, documentId: number): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/documents/${documentId}/sign`, {});
+    return data;
+  },
+  async revokeDocument(institutionId: number, documentId: number, reason: string): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/documents/${documentId}/revoke`, { reason });
+    return data;
+  },
+  async documentIntegrity(institutionId: number, documentId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/documents/${documentId}/integrity`);
+    return data;
+  },
+  documentPdfUrl(institutionId: number, documentId: number): string {
+    return `${api.defaults.baseURL ?? ''}/education/institutions/${institutionId}/documents/${documentId}/pdf`;
+  },
+  async expiringDocuments(institutionId: number, withinDays = 30): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/documents/expiring`, { params: { withinDays } });
+    return Array.isArray(data) ? data : [];
+  },
+  async setStudentDocumentExpiry(institutionId: number, documentId: number, expiresOn: string | null): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/student-documents/${documentId}/expiry`, { expiresOn });
+    return data;
+  },
+  async verifyDocument(token: string): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/public/documents/verify/${encodeURIComponent(token)}`);
+    return data;
+  },
+
+  // P2 gaps: HR bridge
+  async hrStatus(institutionId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/hr`);
+    return data;
+  },
+  async hrLink(institutionId: number, hrOrganizationId: number): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/hr/link`, { hrOrganizationId });
+    return data;
+  },
+  async hrUnlink(institutionId: number): Promise<EducationRecord> {
+    const { data } = await api.delete<EducationRecord>(`/education/institutions/${institutionId}/hr/link`);
+    return data;
+  },
+  async hrProvision(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/hr/provision`, payload);
+    return data;
+  },
+  async hrOffboard(institutionId: number, payload: EducationRecord): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/hr/offboard`, payload);
+    return data;
+  },
+  async hrDirectory(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/hr/directory`);
+    return Array.isArray(data) ? data : [];
+  },
+  async hrVacancies(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/hr/vacancies`);
+    return Array.isArray(data) ? data : [];
+  },
+  async hrAppraisals(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/hr/appraisals`);
+    return Array.isArray(data) ? data : [];
+  },
+  async hrOffboarding(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/hr/offboarding`);
+    return Array.isArray(data) ? data : [];
+  },
+  async publicVacancies(code: string): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/public/institutions/${encodeURIComponent(code)}/vacancies`);
+    return Array.isArray(data) ? data : [];
+  },
+
+  // P3 gaps: roles, permission matrix, campus scope and the campus dashboard
+  async accessCatalogue(institutionId: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/access/catalogue`);
+    return data;
+  },
+  async setRolePermissions(institutionId: number, roleCode: string, permissions: string[]): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/access/roles/${roleCode}/permissions`, { permissions });
+    return data;
+  },
+  async resetRolePermissions(institutionId: number, roleCode: string): Promise<EducationRecord> {
+    const { data } = await api.post<EducationRecord>(`/education/institutions/${institutionId}/access/roles/${roleCode}/reset`, {});
+    return data;
+  },
+  async accessMembers(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/access/members`);
+    return Array.isArray(data) ? data : [];
+  },
+  async assignMemberRoles(institutionId: number, userId: number, roles: string[]): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/access/members/${userId}/roles`, { roles });
+    return data;
+  },
+  async setMemberCampuses(institutionId: number, userId: number, branchIds: number[]): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/access/members/${userId}/campuses`, { branchIds });
+    return data;
+  },
+  async setClassTeacher(institutionId: number, sectionId: number, userId: number | null): Promise<EducationRecord> {
+    const { data } = await api.put<EducationRecord>(`/education/institutions/${institutionId}/access/sections/${sectionId}/class-teacher`, { userId });
+    return data;
+  },
+  async accessAudit(institutionId: number): Promise<EducationRecord[]> {
+    const { data } = await api.get<EducationRecord[]>(`/education/institutions/${institutionId}/access/audit`);
+    return Array.isArray(data) ? data : [];
+  },
+  async campusDashboard(institutionId: number, branchId?: number): Promise<EducationRecord> {
+    const { data } = await api.get<EducationRecord>(`/education/institutions/${institutionId}/dashboard`, { params: { branchId } });
+    return data;
+  },
 };

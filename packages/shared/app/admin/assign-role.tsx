@@ -127,6 +127,14 @@ export default function AssignRoleScreen() {
                     <Text style={s.errorText}>{assignError}</Text>
                   </View>
                 ) : null}
+                <TouchableOpacity
+                  style={s.temporaryBtn}
+                  onPress={() => router.push({ pathname: '/admin/temporary-roles', params: { userId: String(userId), userName: userName ?? '' } })}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="hourglass-outline" size={18} color={COLORS.primary} />
+                  <Text style={s.temporaryText}>Temporary role</Text>
+                </TouchableOpacity>
                 <Text style={s.sectionLabel}>SELECT ROLES</Text>
               </>
             }
@@ -248,6 +256,9 @@ const s = StyleSheet.create({
   },
   userName: { fontSize: 16, fontWeight: '700', color: COLORS.text, fontFamily: 'Outfit-Bold' },
   userSub: { fontSize: 12, color: COLORS.textMuted, fontFamily: 'DMSans-Regular', marginTop: 2 },
+
+  temporaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginBottom: 8 },
+  temporaryText: { fontSize: 14, fontWeight: '700', color: COLORS.primary, fontFamily: 'Outfit-Bold' },
 
   sectionLabel: {
     fontSize: 11, fontWeight: '700', color: COLORS.textMuted, letterSpacing: 0.8,

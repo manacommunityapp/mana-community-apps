@@ -964,6 +964,7 @@ export default function ProfileScreen() {
             { key: 'notices', visible: showNotices, icon: 'newspaper-outline', label: 'Notices & Circulars', sublabel: 'Official RWA announcements & guidelines', onPress: () => router.push('/notices'), iconColor: '#0284C7', iconBg: '#E0F2FE' },
             { key: 'governance', visible: showGovernance, icon: 'business-outline', label: 'Society Governance & AGM', sublabel: 'Committee meetings, agenda & resolutions', onPress: () => router.push('/governance'), iconColor: '#7C3AED', iconBg: '#EDE9FE' },
             { key: 'polls', visible: showPolls, icon: 'bar-chart-outline', label: 'Polls & Voting', sublabel: 'Participate in community decisions', onPress: () => router.push('/polls'), iconColor: '#9333EA', iconBg: '#F3E8FF' },
+            { key: 'my-access', visible: true, icon: 'key-outline', label: 'My Access', sublabel: 'Ask your society for a role', onPress: () => router.push('/profile/my-access'), iconColor: '#0891B2', iconBg: '#CFFAFE' },
           ]}
         />
 
