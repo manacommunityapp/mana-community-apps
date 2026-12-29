@@ -144,4 +144,21 @@ describe('maintenanceDuesService explicit API error handling', () => {
       /not confirmed by the server/
     );
   });
+
+  it('passes status, date, and charge category filters to getStatementCsv', async () => {
+    const getSpy = jest.spyOn(api, 'get').mockResolvedValueOnce({ data: 'Invoice Number,Maintenance\r\n' } as any);
+
+    const csv = await maintenanceDuesService.getStatementCsv({
+      fromDate: '2026-05-01',
+      toDate: '2026-05-31',
+      status: 'UNPAID',
+      category: 'WATER',
+    });
+
+    expect(csv).toContain('Invoice Number');
+    expect(getSpy).toHaveBeenCalledWith(
+      '/finance/maintenance/bills/statement?fromDate=2026-05-01&toDate=2026-05-31&status=UNPAID&category=WATER',
+      { responseType: 'text' },
+    );
+  });
 });

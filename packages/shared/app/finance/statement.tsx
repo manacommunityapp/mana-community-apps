@@ -7,12 +7,21 @@ import { maintenanceDuesService } from "@/services/maintenanceDuesService";
 import { shareCsv } from "@/utils/sharePdf";
 
 const STATUSES = ["", "PAID", "UNPAID", "OVERDUE", "PARTIAL"] as const;
+const CATEGORIES = [
+  ["", "All charges"],
+  ["MAINTENANCE", "Maintenance"],
+  ["WATER", "Water"],
+  ["SINKING_FUND", "Sinking fund"],
+  ["PARKING", "Parking"],
+  ["PENALTY", "Penalty"],
+] as const;
 
 export default function MaintenanceStatementScreen() {
   const router = useRouter();
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [status, setStatus] = useState<string>("");
+  const [category, setCategory] = useState<string>("");
   const [csv, setCsv] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -27,6 +36,7 @@ export default function MaintenanceStatementScreen() {
         fromDate: fromDate || undefined,
         toDate: toDate || undefined,
         status: status || undefined,
+        category: category || undefined,
       });
       setCsv(statement);
       if (!statement.split(/\r?\n/).slice(1).some((line) => line.trim())) {
@@ -58,7 +68,7 @@ export default function MaintenanceStatementScreen() {
         </TouchableOpacity>
         <Text style={styles.title}>Maintenance Statement</Text>
       </View>
-      <Text style={styles.subtitle}>Choose a date range and invoice status. Your statement includes charges, tax, total, and community.</Text>
+      <Text style={styles.subtitle}>Choose a date range, status, and charge category. Your statement includes itemized charges, tax, total, and community.</Text>
       <View style={styles.filters}>
         <TextInput style={styles.dateInput} placeholder="From (YYYY-MM-DD)" value={fromDate} onChangeText={setFromDate} autoCapitalize="none" />
         <TextInput style={styles.dateInput} placeholder="To (YYYY-MM-DD)" value={toDate} onChangeText={setToDate} autoCapitalize="none" />
@@ -68,6 +78,14 @@ export default function MaintenanceStatementScreen() {
         {STATUSES.map((item) => (
           <TouchableOpacity key={item || "ALL"} onPress={() => setStatus(item)} style={[styles.statusChip, status === item && styles.statusChipSelected]}>
             <Text style={[styles.statusText, status === item && styles.statusTextSelected]}>{item || "All"}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Text style={styles.label}>Charge category</Text>
+      <View style={styles.statuses}>
+        {CATEGORIES.map(([key, label]) => (
+          <TouchableOpacity key={key || "ALL_CAT"} onPress={() => setCategory(key)} style={[styles.statusChip, category === key && styles.statusChipSelected]}>
+            <Text style={[styles.statusText, category === key && styles.statusTextSelected]}>{label}</Text>
           </TouchableOpacity>
         ))}
       </View>

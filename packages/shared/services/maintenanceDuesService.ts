@@ -13,6 +13,8 @@ export interface MaintenanceBillDto {
   maintenanceAmount: number;
   waterCharges: number;
   sinkingFund: number;
+  parkingCharges?: number;
+  discountAmount?: number;
   penaltyLateFee: number;
   totalAmount: number;
   paidAmount?: number;
@@ -92,11 +94,12 @@ export const maintenanceDuesService = {
   /**
    * GET /finance/maintenance/bills/statement
    */
-  async getStatementCsv(filters: { fromDate?: string; toDate?: string; status?: string } = {}): Promise<string> {
+  async getStatementCsv(filters: { fromDate?: string; toDate?: string; status?: string; category?: string } = {}): Promise<string> {
     const params = new URLSearchParams();
     if (filters.fromDate) params.set("fromDate", filters.fromDate);
     if (filters.toDate) params.set("toDate", filters.toDate);
     if (filters.status) params.set("status", filters.status);
+    if (filters.category) params.set("category", filters.category);
     const query = params.toString();
     const response = await api.get<string>(
       `/finance/maintenance/bills/statement${query ? `?${query}` : ""}`,
