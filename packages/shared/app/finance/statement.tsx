@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { THEME } from "@/constants/theme";
 import { maintenanceDuesService } from "@/services/maintenanceDuesService";
+import { shareCsv } from "@/utils/sharePdf";
 
 const STATUSES = ["", "PAID", "UNPAID", "OVERDUE", "PARTIAL"] as const;
 
@@ -40,8 +41,9 @@ export default function MaintenanceStatementScreen() {
 
   const shareStatement = async () => {
     if (!csv) return;
+    const suffix = [fromDate, toDate].filter(Boolean).join("_to_") || "all";
     try {
-      await Share.share({ title: "Maintenance statement", message: csv });
+      await shareCsv(csv, `maintenance-statement-${suffix}.csv`, "Maintenance statement");
     } catch {
       Alert.alert("Share unavailable", "Your statement could not be shared.");
     }
