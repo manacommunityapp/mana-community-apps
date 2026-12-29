@@ -45,6 +45,7 @@ export interface RegisterRequest {
   block?: string;
   tower?: string;
   consentToPrivacyNotice?: boolean;
+  consentNoticeVersion?: string;
   userType?: string;
   occupancyStatus?: string;
   residentType?: string;

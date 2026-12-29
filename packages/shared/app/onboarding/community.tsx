@@ -21,6 +21,7 @@ export default function CommunityStep() {
   const [community, setCommunityLocal] = useState<CommunityPreviewDto | null>(savedCommunity);
   const [loading,   setLoading]   = useState(false);
   const [skipLoading, setSkipLoading] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [error,     setError]     = useState('');
 
   async function handleLookup() {
@@ -50,6 +51,10 @@ export default function CommunityStep() {
   }
 
   async function handleSkipCommunity() {
+    if (!privacyAccepted) {
+      setError('Please accept the Privacy Notice before creating your account.');
+      return;
+    }
     const { name, email, phone, password } = useOnboarding.getState();
     if (!name || !email || !password) {
       router.push('/onboarding/account');
@@ -67,6 +72,7 @@ export default function CommunityStep() {
         mobile: cleanPhone10,
         password,
         consentToPrivacyNotice: true,
+        consentNoticeVersion: '2026-10-13-v1',
       });
       useOnboarding.getState().clearPassword();
       router.replace('/tabs/feed');
@@ -172,7 +178,23 @@ export default function CommunityStep() {
           </View>
 
           <TouchableOpacity
-            style={s.skipCard}
+            style={s.consentRow}
+            onPress={() => { setPrivacyAccepted((v) => !v); if (error) setError(''); }}
+            activeOpacity={0.8}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: privacyAccepted }}
+          >
+            <View style={[s.checkbox, privacyAccepted && s.checkboxActive]}>
+              {privacyAccepted ? <Text style={s.checkmark}>✓</Text> : null}
+            </View>
+            <Text style={s.consentText}>
+              I consent to the processing of my account information in accordance with the{' '}
+              <Text style={s.consentLink}>Privacy Notice</Text>.
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[s.skipCard, !privacyAccepted && s.nextBtnDisabled]}
             onPress={handleSkipCommunity}
             disabled={skipLoading}
             activeOpacity={0.85}
@@ -233,4 +255,10 @@ const s = StyleSheet.create({
   skipTitle:       { fontSize: 14, fontWeight: '700', color: COLORS.text },
   skipSub:         { fontSize: 11.5, color: COLORS.textMuted, lineHeight: 16 },
   skipArrow:       { fontSize: 18, fontWeight: '700', color: COLORS.primary },
+  consentRow:      { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 },
+  checkbox:        { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginTop: 1, backgroundColor: COLORS.surface },
+  checkboxActive:  { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  checkmark:       { color: '#fff', fontSize: 12, fontWeight: '800' },
+  consentText:     { flex: 1, fontSize: 12.5, lineHeight: 18, color: COLORS.textMuted },
+  consentLink:     { color: COLORS.primary, fontWeight: '700' },
 });

@@ -25,7 +25,7 @@ export default function DetailsStep() {
   const [block,      setBlock]      = useState(savedBlock);
   const [familySize, setFamilySize] = useState(savedFamily);
   const [gender,     setGender]     = useState(savedGender || 'OTHER');
-  const [consent,    setConsent]    = useState(savedConsent !== false);
+  const [consent,    setConsent]    = useState(savedConsent === true);
   const [loading,    setLoading]    = useState(false);
   const [errors,     setErrors]     = useState<Record<string, string>>({});
 
@@ -60,6 +60,7 @@ export default function DetailsStep() {
         tower: block.trim() || undefined,
         gender,
         consentToPrivacyNotice: consent,
+        consentNoticeVersion: '2026-10-13-v1',
       });
       useOnboarding.getState().clearPassword();
       router.push('/onboarding/verify');

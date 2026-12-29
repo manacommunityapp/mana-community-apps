@@ -46,7 +46,7 @@ export function normalizeRegisterPayload(data: RegisterRequest): RegisterRequest
   const resolvedFlatNo = (data.flatNo || data.flatNumber || '').trim() || undefined;
   const resolvedBlock = (data.block || data.tower || '').trim() || undefined;
   const resolvedGender = (data.gender || 'OTHER').trim().toUpperCase() || 'OTHER';
-  const consent = data.consentToPrivacyNotice !== undefined ? Boolean(data.consentToPrivacyNotice) : true;
+  const consent = data.consentToPrivacyNotice === true;
 
   const payload: RegisterRequest = {
     ...data,
