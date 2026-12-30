@@ -513,10 +513,10 @@ export default function DiscoverScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.roleCard, { backgroundColor: palette.surfaceSubtle }]}
-                onPress={() => router.push('/vendor/settlements' as any)}
+                onPress={() => router.push('/vendor/tabs/bookings' as any)}
               >
-                <Ionicons name="cash" size={20} color={palette.success} />
-                <Text style={[styles.roleCardText, { color: palette.text }]}>Payouts</Text>
+                <Ionicons name="calendar" size={20} color={palette.success} />
+                <Text style={[styles.roleCardText, { color: palette.text }]}>Bookings</Text>
               </TouchableOpacity>
             </View>
           </View>

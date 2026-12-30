@@ -149,7 +149,7 @@ export default function AuctionListScreen() {
   );
 
   const {
-    data, isLoading, fetchNextPage, hasNextPage,
+    data, isLoading, isError, fetchNextPage, hasNextPage,
     isFetchingNextPage, refetch, isRefetching,
   } = useInfiniteQuery({
     queryKey:        ['auctions', tab],
@@ -221,6 +221,17 @@ export default function AuctionListScreen() {
         <View style={s.loaderContainer}>
           <ActivityIndicator color={COLORS.primary} size="large" />
           <Text style={s.loaderText}>Loading auctions...</Text>
+        </View>
+      ) : isError ? (
+        <View style={s.empty}>
+          <View style={s.emptyIconCircle}>
+            <Text style={{ fontSize: 32 }}>⚠️</Text>
+          </View>
+          <Text style={s.emptyTitle}>Auctions unavailable</Text>
+          <Text style={s.emptyText}>Resident marketplace auctions are not enabled right now. Check Sports or Events for live auctions.</Text>
+          <TouchableOpacity onPress={goHome} style={{ marginTop: 14, backgroundColor: COLORS.primary, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>Go Back</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <FlatList

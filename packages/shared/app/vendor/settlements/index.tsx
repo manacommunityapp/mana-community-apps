@@ -32,7 +32,7 @@ export default function VendorSettlementsScreen() {
     }
   }, [accessLoading, canViewFinance, router]);
 
-  const { data: settlements = [], isLoading } = useQuery({
+  const { data: settlements = [], isLoading, isError } = useQuery({
     queryKey: ['vendor-settlements', vendorId],
     queryFn: () => vendorService.getSettlements(vendorId),
     enabled: !accessLoading && canViewFinance,
@@ -66,6 +66,18 @@ export default function VendorSettlementsScreen() {
       <View style={s.center}>
         <ActivityIndicator size="large" color={COLORS.primary} />
         <Text style={s.loadingText}>Loading settlement ledger...</Text>
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={s.center}>
+        <Ionicons name="alert-circle-outline" size={40} color={COLORS.textMuted} />
+        <Text style={s.loadingText}>Settlement ledger is unavailable until vendor ordering is configured.</Text>
+        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: COLORS.primary, borderRadius: 8 }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>Go Back</Text>
+        </TouchableOpacity>
       </View>
     );
   }

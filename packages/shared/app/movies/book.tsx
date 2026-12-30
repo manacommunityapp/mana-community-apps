@@ -136,12 +136,7 @@ function BookingPass({ result, movieEmoji, movieTitle, theater, date, time, form
   }
 
   async function openUpi() {
-    const apps = [
-      result.phone_pe_url,
-      result.upi_intent_url,
-      `tez://upi/pay?pa=movies@setu&pn=Mana+Movies&am=${totalWithFee}&cu=INR&tr=${result.transaction_ref}`,
-      `paytmmp://pay?pa=movies@setu&pn=Mana+Movies&am=${totalWithFee}&cu=INR`,
-    ];
+    const apps = [result.phone_pe_url, result.upi_intent_url].filter((u): u is string => Boolean(u));
     for (const url of apps) {
       const can = await Linking.canOpenURL(url).catch(() => false);
       if (can) { await Linking.openURL(url); return; }
@@ -237,18 +232,16 @@ function BookingPass({ result, movieEmoji, movieTitle, theater, date, time, form
       </View>
 
       {/* UPI payment section */}
-      {upiPending ? (
+      {upiPending && (result.phone_pe_url || result.upi_intent_url) ? (
         <View style={{ backgroundColor: '#FFF7ED', borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: '#FED7AA' }}>
           <Text style={{ fontFamily: FONTS.semiBold, fontSize: 14, color: '#92400E', marginBottom: 6 }}>
             Complete Payment via UPI
           </Text>
           <Text style={{ fontFamily: FONTS.regular, fontSize: 13, color: '#78350F', marginBottom: 12 }}>
-            Open any UPI app and pay ₹{totalWithFee.toLocaleString()} to complete your booking.
+            Open the verified payment link to pay ₹{totalWithFee.toLocaleString()} and complete your booking.
           </Text>
           <View style={{ backgroundColor: '#fff', borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#FED7AA' }}>
-            <Text style={{ fontFamily: FONTS.regular, fontSize: 11, color: THEME.muted, marginBottom: 2 }}>UPI ID</Text>
-            <Text style={{ fontFamily: FONTS.semiBold, fontSize: 14, color: THEME.text }}>movies@setu</Text>
-            <Text style={{ fontFamily: FONTS.regular, fontSize: 11, color: THEME.muted, marginTop: 6, marginBottom: 2 }}>Reference</Text>
+            <Text style={{ fontFamily: FONTS.regular, fontSize: 11, color: THEME.muted, marginBottom: 2 }}>Reference</Text>
             <Text style={{ fontFamily: FONTS.medium, fontSize: 13, color: THEME.text }}>{result.transaction_ref}</Text>
           </View>
           <TouchableOpacity
@@ -262,7 +255,9 @@ function BookingPass({ result, movieEmoji, movieTitle, theater, date, time, form
         <View style={{ backgroundColor: '#ECFDF5', borderRadius: 14, padding: 14, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={{ fontSize: 20 }}>✅</Text>
           <Text style={{ fontFamily: FONTS.medium, fontSize: 13, color: '#065F46', flex: 1 }}>
-            Payment initiated. Complete the payment in your UPI app.
+            {result.phone_pe_url || result.upi_intent_url
+              ? 'Payment initiated. Complete the payment in your UPI app.'
+              : `Dev sandbox booking recorded (Ref: ${result.transaction_ref}). No external UPI transfer required.`}
           </Text>
         </View>
       )}
@@ -345,20 +340,14 @@ export default function BookScreen() {
         amount: totalWithFee,
       });
 
-      const totalRounded = Math.round(totalWithFee);
-      const upiApps = [
-        result.phone_pe_url,
-        result.upi_intent_url,
-        `tez://upi/pay?pa=movies@setu&pn=Mana+Movies&am=${totalRounded}&cu=INR&tr=${result.transaction_ref}`,
-        `paytmmp://pay?pa=movies@setu&pn=Mana+Movies&am=${totalRounded}&cu=INR`,
-      ];
+      const upiApps = [result.phone_pe_url, result.upi_intent_url].filter((u): u is string => Boolean(u));
       let opened = false;
       for (const url of upiApps) {
         const can = await Linking.canOpenURL(url).catch(() => false);
         if (can) { await Linking.openURL(url); opened = true; break; }
       }
 
-      setUpiPending(!opened);
+      setUpiPending(upiApps.length > 0 && !opened);
       setBookingResult(result);
     } catch {
       setBookErr('Booking failed. Please try again.');

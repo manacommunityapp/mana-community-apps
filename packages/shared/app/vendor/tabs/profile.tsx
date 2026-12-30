@@ -125,9 +125,7 @@ export default function VendorProfileScreen() {
           <MenuItem icon="flask-outline" label="Lab & Home-Care Orders" onPress={() => router.push('/vendor/health-orders' as any)} iconColor="#0D9488" iconBg="#CCFBF1" />
           <MenuItem icon="nutrition-outline" label="Fresh Operations & Cold Chain" onPress={() => router.push('/vendor/fresh/production' as any)} iconColor="#0284C7" iconBg="#E0F2FE" />
           <MenuItem icon="shield-checkmark-outline" label="KYC & Documents" onPress={() => router.push('/vendor/documents')} iconColor="#059669" iconBg="#DCFCE7" />
-          <MenuItem icon="pricetags-outline" label="Service Rates" onPress={() => router.push('/vendor/products')} iconColor="#7C3AED" iconBg="#EDE9FE" />
-          <MenuItem icon="document-text-outline" label="Settlements & Invoices" onPress={() => router.push('/vendor/settlements')} iconColor="#2563EB" iconBg="#DBEAFE" />
-          <MenuItem icon="stats-chart-outline" label="Analytics & Performance" onPress={() => router.push('/vendor/analytics')} iconColor="#D97706" iconBg="#FEF3C7" />
+          <MenuItem icon="wallet-outline" label="Invoices & Payments" onPress={() => router.push('/vendor/tabs/payments' as any)} iconColor="#2563EB" iconBg="#DBEAFE" />
         </View>
 
         {/* Account */}

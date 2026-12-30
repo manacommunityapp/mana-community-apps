@@ -44,8 +44,8 @@ export interface SeatRow {
 
 export interface BookingResult {
   booking_id: string;
-  upi_intent_url: string;
-  phone_pe_url: string;
+  upi_intent_url: string | null;
+  phone_pe_url: string | null;
   transaction_ref: string;
   amount: number;
   seats: string[];
@@ -77,10 +77,20 @@ export const movieService = {
     seat_type: SeatType;
     amount: number;
   }): Promise<BookingResult> {
-    const res = await api.post<BookingResult>('/movies/book', payload);
-    if (!res.data?.booking_id) {
+    const res = await api.post<any>('/movies/book', payload);
+    const data = res.data;
+    const bookingId = data?.booking_id ?? data?.bookingId;
+    if (!bookingId) {
       throw new Error('Ticket booking could not be initiated: server did not return a booking ID.');
     }
-    return res.data;
+    return {
+      booking_id: bookingId,
+      upi_intent_url: data.upi_intent_url ?? data.upiIntentUrl ?? null,
+      phone_pe_url: data.phone_pe_url ?? data.phonePeUrl ?? null,
+      transaction_ref: data.transaction_ref ?? data.transactionRef ?? '',
+      amount: data.amount ?? payload.amount,
+      seats: data.seats ?? payload.seats,
+      qr_data: data.qr_data ?? data.qrData ?? '',
+    };
   },
 };

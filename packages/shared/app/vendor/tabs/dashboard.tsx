@@ -108,24 +108,24 @@ export default function VendorDashboardScreen() {
           )}
         </View>
 
-        {/* Group Buying Wholesale Commerce Banner */}
+        {/* Booking & Work Order Management Banner */}
         <TouchableOpacity
           style={s.groupBuyBanner}
-          onPress={() => router.push('/vendor/deals' as any)}
+          onPress={() => router.push('/vendor/tabs/bookings' as any)}
           activeOpacity={0.85}
         >
           <View style={s.groupBuyIconWrap}>
-            <Ionicons name="cart" size={22} color="#FFFFFF" />
+            <Ionicons name="calendar" size={22} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1 }}>
             <View style={s.groupBuyTitleRow}>
-              <Text style={[s.groupBuyTitle, { color: palette.text }]}>Mana Group Buy Portal</Text>
+              <Text style={[s.groupBuyTitle, { color: palette.text }]}>Assigned Bookings &amp; Jobs</Text>
               <View style={s.groupBuyBadge}>
-                <Text style={s.groupBuyBadgeText}>WHOLESALE</Text>
+                <Text style={s.groupBuyBadgeText}>LIVE</Text>
               </View>
             </View>
             <Text style={s.groupBuySub}>
-              Launch bulk community deals, track MOQ volume progress & print manifests
+              Review incoming resident requests, start work orders &amp; mark completion
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={VENDOR_COLORS.accent} />

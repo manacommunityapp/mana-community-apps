@@ -30,11 +30,9 @@ export default function PartnerEarningsScreen() {
   }
 
   const tools: { title: string; sub: string; icon: IoniconsName; route: string }[] = [
-    { title: 'Settlements & Payouts', sub: 'Escrow holds, completed batches & payout requests', icon: 'cash-outline', route: '/vendor/settlements' },
     { title: 'Invoices & Payments', sub: 'Send invoices and track receivables', icon: 'wallet-outline', route: '/vendor/tabs/payments' },
     { title: 'Vendor Khata Ledger', sub: 'Customer and supplier credit balances', icon: 'book-outline', route: '/vendor-finance' },
     { title: 'Financial Reports', sub: 'Tax & settlement summaries', icon: 'document-text-outline', route: '/vendor-finance/reports' },
-    { title: 'Commerce Analytics', sub: 'Revenue trends and top SKUs', icon: 'bar-chart-outline', route: '/vendor/analytics' },
   ];
 
   return (

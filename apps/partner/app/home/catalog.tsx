@@ -15,10 +15,11 @@ export default function PartnerCatalogScreen() {
   const { canAccessPortal } = useVendorAccess();
 
   const items: { title: string; sub: string; icon: IoniconsName; route: string; show: boolean }[] = [
-    { title: 'Products & Pricing', sub: 'Manage catalog SKUs and visibility', icon: 'pricetags-outline', route: '/vendor/products', show: canAccessPortal },
-    { title: 'Add New Product', sub: 'Publish an item or service listing', icon: 'add-circle-outline', route: '/vendor/products/create', show: canAccessPortal },
-    { title: 'Stock & Inventory', sub: 'Adjust available counts across batches', icon: 'layers-outline', route: '/vendor/inventory', show: canAccessPortal },
-    { title: 'Deals & Bulk Campaigns', sub: 'Manage community group-buy offers', icon: 'megaphone-outline', route: '/vendor/deals', show: canAccessPortal },
+    // Legacy /api/vendors/* commerce routes return 501; keep hidden until backed by a live catalog service.
+    { title: 'Products & Pricing', sub: 'Manage catalog SKUs and visibility', icon: 'pricetags-outline', route: '/vendor/products', show: false },
+    { title: 'Add New Product', sub: 'Publish an item or service listing', icon: 'add-circle-outline', route: '/vendor/products/create', show: false },
+    { title: 'Stock & Inventory', sub: 'Adjust available counts across batches', icon: 'layers-outline', route: '/vendor/inventory', show: false },
+    { title: 'Deals & Bulk Campaigns', sub: 'Manage community group-buy offers', icon: 'megaphone-outline', route: '/vendor/deals', show: false },
     { title: 'Availability & Hours', sub: 'Operating windows and holidays', icon: 'time-outline', route: '/vendor/availability', show: canAccessPortal },
     { title: 'Interior Design Studio', sub: 'Portfolio, quotations & project leads', icon: 'color-palette-outline', route: '/interiors/designer', show: true },
     { title: 'Jewellery Storefront', sub: 'Catalogue & showroom appointments', icon: 'diamond-outline', route: '/jewellery/merchant', show: true },

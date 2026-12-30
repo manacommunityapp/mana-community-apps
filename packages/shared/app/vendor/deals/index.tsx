@@ -18,7 +18,7 @@ export default function VendorDealsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const vendorId = (user as any)?.vendorId || (user?.id ? String(user.id) : 'v1');
 
-  const { data: deals = [], isLoading, refetch } = useQuery({
+  const { data: deals = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['vendor-deals', vendorId],
     queryFn: () => vendorService.getVendorActiveDeals(vendorId),
   });
@@ -80,6 +80,15 @@ export default function VendorDealsScreen() {
       >
         {isLoading ? (
           <View style={s.center}><ActivityIndicator size="large" color={VENDOR_COLORS.accent} /></View>
+        ) : isError ? (
+          <View style={s.emptyBox}>
+            <Ionicons name="alert-circle-outline" size={48} color={COLORS.textMuted} />
+            <Text style={s.emptyTitle}>Wholesale Deals Unavailable</Text>
+            <Text style={s.emptySub}>Vendor catalog and deal services are not enabled right now.</Text>
+            <TouchableOpacity style={s.emptyBtn} onPress={() => router.back()}>
+              <Text style={s.emptyBtnText}>Go Back</Text>
+            </TouchableOpacity>
+          </View>
         ) : deals.length === 0 ? (
           <View style={s.emptyBox}>
             <Ionicons name="pricetags-outline" size={48} color={COLORS.textMuted} />

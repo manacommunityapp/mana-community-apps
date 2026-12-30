@@ -29,17 +29,29 @@ export default function VendorCommerceAnalyticsScreen() {
     }
   }, [accessLoading, canViewFinance, router]);
 
-  const { data: analytics, isLoading } = useQuery({
+  const { data: analytics, isLoading, isError } = useQuery({
     queryKey: ['vendor-commerce-analytics', vendorId],
     queryFn: () => vendorService.getCommerceAnalytics(vendorId),
     enabled: !accessLoading && canViewFinance,
   });
 
-  if (accessLoading || !canViewFinance || isLoading || !analytics) {
+  if (accessLoading || !canViewFinance || isLoading) {
     return (
       <View style={s.center}>
         <ActivityIndicator size="large" color={COLORS.primary} />
         <Text style={s.loadingText}>Loading commerce analytics...</Text>
+      </View>
+    );
+  }
+
+  if (isError || !analytics) {
+    return (
+      <View style={s.center}>
+        <Ionicons name="alert-circle-outline" size={40} color={COLORS.textMuted} />
+        <Text style={s.loadingText}>Commerce analytics is unavailable until vendor ordering is configured.</Text>
+        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: COLORS.primary, borderRadius: 8 }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>Go Back</Text>
+        </TouchableOpacity>
       </View>
     );
   }
