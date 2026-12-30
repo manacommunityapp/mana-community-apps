@@ -39,8 +39,8 @@ export interface RechargeRequest {
 export interface RechargeResponse {
   transactionId: string;
   status: 'SUCCESS' | 'PENDING' | 'FAILED';
-  upiIntentUrl: string;
-  phonePeUrl: string;
+  upiIntentUrl: string | null;
+  phonePeUrl: string | null;
   amount: number;
   mobileNumber: string;
   operatorId: string;
@@ -100,7 +100,14 @@ export const rechargeService = {
 
   async initiateRecharge(req: RechargeRequest): Promise<RechargeResponse> {
     const resp = await api.post<RechargeResponse>('/v1/recharge/initiate', req);
-    return resp.data;
+    if (!resp.data?.transactionId) {
+      throw new Error('Mobile recharge could not be initiated: server did not return a transaction ID.');
+    }
+    return {
+      ...resp.data,
+      upiIntentUrl: resp.data.upiIntentUrl ?? null,
+      phonePeUrl: resp.data.phonePeUrl ?? null,
+    };
   },
 
   async verifyRecharge(transactionId: string, paymentReference?: string, success = true): Promise<RechargeResponse> {

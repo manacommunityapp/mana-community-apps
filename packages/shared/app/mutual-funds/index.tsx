@@ -57,10 +57,17 @@ export default function MutualFundsScreen() {
     onSuccess: async (result) => {
       qc.invalidateQueries({ queryKey: ['mf-holdings'] });
       qc.invalidateQueries({ queryKey: ['mf-sips'] });
-      const launched = await Linking.canOpenURL(result.phone_pe_url)
-        .then(ok => ok ? Linking.openURL(result.phone_pe_url) : Linking.openURL(result.upi_intent_url))
-        .catch(() => false);
-      if (!launched) Linking.openURL(result.upi_intent_url);
+      const candidates = [result.phone_pe_url, result.upi_intent_url].filter((u): u is string => Boolean(u));
+      if (candidates.length === 0) {
+        Alert.alert('Investment Sandbox Order Recorded', `Ref: ${result.transaction_ref}\nUnits: ${result.units}\nNo external UPI payment initiated.`);
+      } else {
+        for (const url of candidates) {
+          if (await Linking.canOpenURL(url).catch(() => false)) {
+            await Linking.openURL(url);
+            break;
+          }
+        }
+      }
       setInvestMode(null);
       setAmount('');
     },

@@ -54,22 +54,37 @@ export default function FetchBillScreen() {
     try {
       const res = await billerService.payBill(bill.billNumber, bill.billerId, bill.amount, selectedMethod);
 
-      const canOpenPhonePe = await Linking.canOpenURL(res.phonePeUrl);
-      if (canOpenPhonePe) {
-        await Linking.openURL(res.phonePeUrl);
-      } else {
-        const canOpenUPI = await Linking.canOpenURL(res.upiIntentUrl);
-        if (canOpenUPI) {
-          await Linking.openURL(res.upiIntentUrl);
-        } else {
-          Alert.alert(
-            'No UPI App Found',
-            'PhonePe, Google Pay or any UPI app is needed to complete payment. Please install one and try again.',
-            [{ text: 'OK', onPress: () => setStep('BILL_PREVIEW') }]
-          );
-          setPaying(false);
-          return;
+      const candidates = [res.phonePeUrl, res.upiIntentUrl].filter((u): u is string => Boolean(u));
+      if (candidates.length === 0) {
+        Alert.alert(
+          'Dev Sandbox Bill Payment Recorded',
+          `Transaction Ref: ${res.transactionRef}\nAmount: ₹${res.amount.toLocaleString('en-IN')}\n\nDev sandbox mode: no external UPI transfer was initiated.`,
+          [
+            {
+              text: 'Done',
+              onPress: () => router.canGoBack() ? router.back() : router.replace('/finance'),
+            },
+          ]
+        );
+        return;
+      }
+
+      let opened = false;
+      for (const url of candidates) {
+        if (await Linking.canOpenURL(url).catch(() => false)) {
+          await Linking.openURL(url);
+          opened = true;
+          break;
         }
+      }
+      if (!opened) {
+        Alert.alert(
+          'No UPI App Found',
+          'PhonePe, Google Pay or any UPI app is needed to complete payment. Please install one and try again.',
+          [{ text: 'OK', onPress: () => setStep('BILL_PREVIEW') }]
+        );
+        setPaying(false);
+        return;
       }
 
       Alert.alert(

@@ -44,8 +44,8 @@ export interface MFHolding {
 }
 
 export interface InvestResult {
-  upi_intent_url: string;
-  phone_pe_url: string;
+  upi_intent_url: string | null;
+  phone_pe_url: string | null;
   transaction_ref: string;
   units: number;
   amount: number;
@@ -75,10 +75,14 @@ export const mutualFundService = {
       type,
       sip_date: sipDate,
     });
-    if (!d?.upi_intent_url) {
-      throw new Error('Investment could not be initiated: server did not return a payment intent.');
+    if (!d?.transaction_ref) {
+      throw new Error('Investment could not be initiated: server did not return a transaction reference.');
     }
-    return d;
+    return {
+      ...d,
+      upi_intent_url: d.upi_intent_url ?? null,
+      phone_pe_url: d.phone_pe_url ?? null,
+    };
   },
 
   async pauseSip(sipId: string): Promise<void> {

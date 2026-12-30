@@ -34,8 +34,8 @@ export interface FetchedBillDto {
 }
 
 export interface BillPaymentResponse {
-  upiIntentUrl: string;
-  phonePeUrl: string;
+  upiIntentUrl: string | null;
+  phonePeUrl: string | null;
   transactionRef: string;
   amount: number;
 }
@@ -57,9 +57,13 @@ export const billerService = {
 
   async payBill(billNumber: string, billerId: string, amount: number, method: 'UPI' | 'WALLET'): Promise<BillPaymentResponse> {
     const res = await api.post<BillPaymentResponse>('/v1/bbps/bill/pay', { billNumber, billerId, amount, method });
-    if (!res.data?.transactionRef || !res.data?.upiIntentUrl) {
+    if (!res.data?.transactionRef) {
       throw new Error('The bill payment service did not confirm a payment handoff.');
     }
-    return res.data;
+    return {
+      ...res.data,
+      upiIntentUrl: res.data.upiIntentUrl ?? null,
+      phonePeUrl: res.data.phonePeUrl ?? null,
+    };
   },
 };

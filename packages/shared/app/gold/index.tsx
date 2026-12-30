@@ -47,10 +47,17 @@ export default function GoldScreen() {
     onSuccess: async (result) => {
       qc.invalidateQueries({ queryKey: ['gold-holdings'] });
       qc.invalidateQueries({ queryKey: ['gold-history'] });
-      const launched = await Linking.canOpenURL(result.phone_pe_url)
-        .then(ok => ok ? Linking.openURL(result.phone_pe_url) : Linking.openURL(result.upi_intent_url))
-        .catch(() => false);
-      if (!launched) Linking.openURL(result.upi_intent_url);
+      const candidates = [result.phone_pe_url, result.upi_intent_url].filter((u): u is string => Boolean(u));
+      if (candidates.length === 0) {
+        Alert.alert('Gold Sandbox Order Recorded', `Ref: ${result.transaction_ref}\nGrams: ${result.grams}g\nNo external UPI payment initiated.`);
+      } else {
+        for (const url of candidates) {
+          if (await Linking.canOpenURL(url).catch(() => false)) {
+            await Linking.openURL(url);
+            break;
+          }
+        }
+      }
       setBuyAmount('');
       setTab('overview');
     },

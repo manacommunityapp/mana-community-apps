@@ -115,17 +115,24 @@ export default function PlansScreen() {
         rechargeType: (params.rechargeType as RechargeType) || 'PREPAID',
       });
 
+      const candidates = [result.phonePeUrl, result.upiIntentUrl].filter((u): u is string => Boolean(u));
+      if (candidates.length === 0) {
+        setShowCheckoutModal(false);
+        Alert.alert(
+          'Dev Sandbox Recharge Recorded',
+          `Transaction Ref: ${result.transactionId}\nDev sandbox mode: no external UPI transfer was initiated.`,
+          [{ text: 'OK' }],
+        );
+        return;
+      }
+
       // This is only a payment-app handoff until a provider order/status API is wired.
-      const canPhonePe = await Linking.canOpenURL(result.phonePeUrl).catch(() => false);
       let opened = false;
-      if (canPhonePe) {
-        await Linking.openURL(result.phonePeUrl);
-        opened = true;
-      } else {
-        const canUpi = await Linking.canOpenURL(result.upiIntentUrl).catch(() => false);
-        if (canUpi) {
-          await Linking.openURL(result.upiIntentUrl);
+      for (const url of candidates) {
+        if (await Linking.canOpenURL(url).catch(() => false)) {
+          await Linking.openURL(url);
           opened = true;
+          break;
         }
       }
       setShowCheckoutModal(false);

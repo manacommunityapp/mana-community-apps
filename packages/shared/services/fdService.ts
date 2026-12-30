@@ -32,8 +32,8 @@ export interface FDBooking {
 
 export interface FDBookResult {
   fd_number: string;
-  upi_intent_url: string;
-  phone_pe_url: string;
+  upi_intent_url: string | null;
+  phone_pe_url: string | null;
   transaction_ref: string;
   principal: number;
   maturity_amount: number;
@@ -64,7 +64,11 @@ export const fdService = {
     if (!data?.fd_number) {
       throw new Error('FD booking could not be initiated: server did not return a booking reference.');
     }
-    return data;
+    return {
+      ...data,
+      upi_intent_url: data.upi_intent_url ?? null,
+      phone_pe_url: data.phone_pe_url ?? null,
+    };
   },
 
   calcMaturity,

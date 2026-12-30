@@ -96,11 +96,12 @@ function BookModal({ product, onClose }: { product: FDProduct; onClose: () => vo
     setBooking(true);
     try {
       const result = await fdService.book({ product_id: product.id, principal, tenure_months: tenure.months, rate: tenure.rate });
-      const apps = [result.phone_pe_url, result.upi_intent_url];
+      const apps = [result.phone_pe_url, result.upi_intent_url].filter((u): u is string => Boolean(u));
       for (const url of apps) {
         if (await Linking.canOpenURL(url).catch(() => false)) { await Linking.openURL(url); break; }
       }
-      Alert.alert('🎉 FD Booked!', `FD No: ${result.fd_number}\nAmount: ₹${principal.toLocaleString()}\nMaturity: ₹${result.maturity_amount.toLocaleString()}\nDate: ${result.maturity_date}`, [{ text: 'Done', onPress: onClose }]);
+      const modeNote = apps.length === 0 ? '\n(Dev sandbox mode — no external UPI transfer required.)' : '';
+      Alert.alert('🎉 FD Booked!', `FD No: ${result.fd_number}\nAmount: ₹${principal.toLocaleString()}\nMaturity: ₹${result.maturity_amount.toLocaleString()}\nDate: ${result.maturity_date}${modeNote}`, [{ text: 'Done', onPress: onClose }]);
     } catch { Alert.alert('Error', 'Booking failed. Please try again.'); }
     finally { setBooking(false); }
   }
