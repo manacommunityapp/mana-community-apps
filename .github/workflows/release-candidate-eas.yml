@@ -1,0 +1,179 @@
+name: Release Candidate EAS Build & Maestro Trigger
+
+on:
+  push:
+    tags:
+      - "v*-rc*"
+      - "rc-*"
+      - "mobile-rc-*"
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "Expo app to build & test (or 'all' for all 10 apps)"
+        required: true
+        default: "community"
+        type: choice
+        options:
+          - all
+          - community
+          - gate
+          - partner
+          - field
+          - sports
+          - education
+          - healthpro
+          - manage
+          - workforce
+          - platform
+      platform:
+        description: "Target EAS build platforms"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - android
+          - ios
+          - both
+      device_matrix:
+        description: "Maestro device coverage tier"
+        required: true
+        default: "multi-device"
+        type: choice
+        options:
+          - standard
+          - multi-device
+      include_module_flow:
+        description: "Run domain module Maestro flows alongside smoke & real-device resilience flows"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  resolve-matrix:
+    name: Resolve RC Build Matrix & Credentials
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.matrix.outputs.apps }}
+      expo_ready: ${{ steps.creds.outputs.expo_ready }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: matrix
+        run: |
+          if [ "${{ inputs.app || 'all' }}" = "all" ]; then
+            echo 'apps=["community","gate","partner","field","sports","education","healthpro","manage","workforce","platform"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "apps=[\"${{ inputs.app }}\"]" >> "$GITHUB_OUTPUT"
+          fi
+      - id: creds
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN || '' }}
+        run: |
+          if [ -n "${EXPO_TOKEN:-}" ]; then
+            echo "expo_ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "expo_ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=EXPO_TOKEN not configured::Set EXPO_TOKEN repository secret in manacommunityapp/mana-community-apps to publish preview/staging APK and iOS Simulator archives automatically."
+            {
+              echo "### EAS Release Candidate Auto-Publish"
+              echo "Skipped cloud EAS builds because \`EXPO_TOKEN\` secret is not configured yet. Configure \`EXPO_TOKEN\` (and \`AUTOMATION_DISPATCH_TOKEN\` for cross-repo workflow_dispatch) to auto-trigger \`maestro-mobile.yml\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build-and-trigger-maestro:
+    name: EAS RC Build (${{ matrix.app }}) & Trigger Maestro
+    needs: resolve-matrix
+    if: needs.resolve-matrix.outputs.expo_ready == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        app: ${{ fromJson(needs.resolve-matrix.outputs.apps) }}
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      PLATFORM: ${{ inputs.platform || 'both' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install EAS CLI
+        run: npm install -g eas-cli
+
+      - name: Build Android Preview APK
+        id: android_build
+        if: env.PLATFORM == 'android' || env.PLATFORM == 'both'
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          npx eas-cli build --platform android --profile preview --non-interactive --json --wait > /tmp/eas-android.json
+          apk_url=$(node -e "const d=require('/tmp/eas-android.json'); const item=Array.isArray(d)?d[0]:d; console.log(item?.artifacts?.buildUrl || '');")
+          test -n "$apk_url"
+          echo "apk_url=$apk_url" >> "$GITHUB_OUTPUT"
+
+      - name: Build iOS Simulator Preview Archive
+        id: ios_build
+        if: env.PLATFORM == 'ios' || env.PLATFORM == 'both'
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          npx eas-cli build --platform ios --profile preview-simulator --non-interactive --json --wait > /tmp/eas-ios.json
+          ios_app_url=$(node -e "const d=require('/tmp/eas-ios.json'); const item=Array.isArray(d)?d[0]:d; console.log(item?.artifacts?.buildUrl || '');")
+          test -n "$ios_app_url"
+          echo "ios_app_url=$ios_app_url" >> "$GITHUB_OUTPUT"
+
+      - name: Publish RC Artifact Manifest
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            fs.mkdirSync("artifacts", { recursive: true });
+            fs.writeFileSync("artifacts/eas-rc-${{ matrix.app }}.json", JSON.stringify({
+              app: "${{ matrix.app }}",
+              ref: process.env.GITHUB_REF_NAME,
+              sha: process.env.GITHUB_SHA,
+              platform: "${{ env.PLATFORM }}",
+              apkUrl: "${{ steps.android_build.outputs.apk_url || '' }}",
+              iosAppUrl: "${{ steps.ios_build.outputs.ios_app_url || '' }}",
+              builtAt: new Date().toISOString()
+            }, null, 2));
+          '
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eas-rc-artifacts-${{ matrix.app }}
+          retention-days: 30
+          path: artifacts/eas-rc-${{ matrix.app }}.json
+
+      - name: Trigger maestro-mobile.yml in mana-community-automation
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_DISPATCH_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          payload=$(node -e '
+            console.log(JSON.stringify({
+              ref: "develop",
+              inputs: {
+                app: "${{ matrix.app }}",
+                platform: "${{ env.PLATFORM }}",
+                apk_url: "${{ steps.android_build.outputs.apk_url || '' }}",
+                ios_app_url: "${{ steps.ios_build.outputs.ios_app_url || '' }}",
+                include_module_flow: "${{ inputs.include_module_flow || 'true' }}",
+                include_real_device_flows: "true",
+                device_matrix: "${{ inputs.device_matrix || 'multi-device' }}"
+              }
+            }));
+          ')
+          curl --fail --silent --show-error -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/manacommunityapp/mana-community-automation/actions/workflows/maestro-mobile.yml/dispatches" \
+            -d "$payload"
