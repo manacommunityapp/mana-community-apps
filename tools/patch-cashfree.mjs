@@ -47,6 +47,14 @@ if (fs.existsSync(sdkDir)) {
     if (fs.existsSync(f)) {
       let content = fs.readFileSync(f, 'utf8');
       const idx = content.indexOf('//# sourceMappingURL=CFCardComponent.js.mapnChangeText:');
+      if (idx !== -1) {
+        content = content.substring(0, idx) + '//# sourceMappingURL=CFCardComponent.js.map';
+        fs.writeFileSync(f, content, 'utf8');
+        console.log(`[patch-cashfree] Fixed ${path.relative(rootDir, f)}`);
+      }
+    }
+  }
+
   // 4. Bump compileSdk in android/build.gradle so androidx.browser:1.10.0 metadata check passes on Expo SDK 58+
   const gradleFile = path.join(sdkDir, 'android', 'build.gradle');
   if (fs.existsSync(gradleFile)) {
