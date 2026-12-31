@@ -43,3 +43,18 @@ The app's Axios client attaches its existing access token to absolute webhook re
 ```
 
 The shared client integration is in `services/n8nWorkflowService.ts`; the existing AI chat uses it when the webhook URL is configured. Other module pages can call the same service with their own `module`, `route`, `action`, and limited `context`.
+
+## Nod by n8n integration (all 10 mobile apps)
+
+`services/nodService.ts` connects all 10 mobile apps (`community`, `gate`, `partner`, `field`, `sports`, `education`, `healthpro`, `manage`, `workforce`, `platform`) to the self-hosted **Mana Nod MCP Bridge** living in `mana-community-automation/nod/`.
+
+Configure these optional public env vars to enable Nod connectivity:
+
+```env
+EXPO_PUBLIC_NOD_BRIDGE_URL=http://localhost:4320
+EXPO_PUBLIC_NOD_PUBLIC_URL=http://localhost:4310
+```
+
+- When unconfigured or offline, `nodService` returns `status: "unavailable"` and never fakes clearance or completed mutations.
+- High-impact actions (financial impact ≥ ₹25,000, broadcasts, KYC/legal mutations) return `status: "approval_required"` (HTTP `202`) from the MCP bridge until approved via `nodService.resolveApproval(...)`.
+- Never embed `MANA_NOD_API_TOKEN` or `NOD_AUTH_TOKEN` inside mobile bundles; authenticate via your backend proxy or user session in production.

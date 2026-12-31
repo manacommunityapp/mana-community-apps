@@ -12,7 +12,7 @@
       "forensics", "recovery", "intercom-matrix", "platform",
       "academy/admin",
       "admin/assign-role", "admin/audit-logs", "admin/bulk-upload", "admin/community-settings", "admin/privacy", "admin/roles",
-      "automation",
+      "automation", "nod",
       "finance/accounting-periods", "finance/accounting", "finance/bank-reconciliation", "finance/bulk-billing",
       "finance/finops", "finance/pg-settlements", "finance/society-reports", "finance/statutory-tax",
       "finance/tally-export", "finance/tally-sync", "finance/tds-challan",
@@ -29,7 +29,7 @@
     "entry": "/auth/login", "home": "/guard/tabs/dashboard", "loginRole": "Guard", "selfRegister": false,
     "allowedRoles": ["GUARD", "SECURITY", "SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "ESTATE_MANAGER", "SECRETARY", "PRESIDENT", "FACILITY_MANAGER", "FACILITY_ADMIN", "MANAGER", "STAFF"],
     "roleHomes": { "SUPER_ADMIN": "/device-mode", "ADMIN": "/device-mode", "COMMUNITY_ADMIN": "/device-mode", "ESTATE_MANAGER": "/device-mode", "SECRETARY": "/device-mode", "PRESIDENT": "/device-mode", "FACILITY_MANAGER": "/device-mode", "FACILITY_ADMIN": "/device-mode", "MANAGER": "/device-mode", "STAFF": "/device-mode" },
-    "include": ["guard", "access", "visitors", "ops", "parking/anpr", "parking/violations", "child-security", "device-mode", "lobby-display"],
+    "include": ["guard", "access", "visitors", "ops", "parking/anpr", "parking/violations", "child-security", "device-mode", "lobby-display", "nod"],
     "exclude": [],
     "hub": []
   },
@@ -50,7 +50,7 @@
       "DELIVERY_STAFF": "/vendor/fresh/delivery-run"
     },
     "loginRole": "Vendor", "selfRegister": true, "allowedRoles": null,
-    "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor", "experiences/organizer", "experiences/create", "analytics", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
+    "include": ["vendor", "vendor-finance", "interiors/designer", "interiors/credentials", "jewellery/merchant", "vehicle-care/vendor", "experiences/organizer", "experiences/create", "analytics", "healthguard/sos", "healthguard/contacts", "healthguard/profile", "nod"],
     "exclude": [],
     "hub": [
       { "title": "Vendor portal", "subtitle": "Orders, products, inventory and settlements", "icon": "storefront-outline", "route": "/vendor/tabs/dashboard", "roles": ["VENDOR", "SPORTS_VENDOR", "VENDOR_OWNER", "VENDOR_MANAGER", "VENDOR_ACCOUNTANT", "PACKING_STAFF", "PRODUCTION_MANAGER", "QUALITY_MANAGER"] },
@@ -64,7 +64,8 @@
       { "title": "Analytics Hub", "subtitle": "Orders, catalog trends and workspace insights", "icon": "bar-chart-outline", "route": "/analytics" },
       { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
       { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
-      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" },
+      { "title": "Nod Agent", "subtitle": "AI workflows and Trust Check approvals", "icon": "sparkles-outline", "route": "/nod" }
     ]
   },
   "field": {
@@ -76,7 +77,7 @@
     "allowedRoles": ["VENDOR", "SPORTS_VENDOR", "STAFF", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "DRIVER", "TECHNICIAN", "DELIVERY_PARTNER", "DELIVERY_STAFF", "VENDOR_OWNER", "VENDOR_MANAGER", "FIELD_DRIVER", "FIELD_TECHNICIAN", "FIELD_DELIVERY"],
     "backgroundLocation": true,
     "workforceGate": true,
-    "include": ["mobility/driver", "bus-crew", "delivery/field-run", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/face-setup", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/tax-declaration", "hrm/shifts", "hrm/profile", "analytics", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
+    "include": ["mobility/driver", "bus-crew", "delivery/field-run", "vendor/fresh/delivery-run", "daily-basket/scanner", "home-services/provider-deck", "ops/attendance", "hrm/punch", "hrm/face-setup", "hrm/attendance", "hrm/leaves", "hrm/apply-leave", "hrm/payslips", "hrm/tax-declaration", "hrm/shifts", "hrm/profile", "analytics", "healthguard/sos", "healthguard/contacts", "healthguard/profile", "nod"],
     "exclude": [],
     "hub": [
       { "title": "Driver", "subtitle": "Go online, accept rides and see earnings", "icon": "car-outline", "route": "/mobility/driver" },
@@ -95,7 +96,8 @@
       { "title": "Analytics Hub", "subtitle": "My attendance, leaves and work insights", "icon": "bar-chart-outline", "route": "/analytics" },
       { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
       { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
-      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" },
+      { "title": "Nod Agent", "subtitle": "AI workflows and Trust Check approvals", "icon": "sparkles-outline", "route": "/nod" }
     ]
   },
   "sports": {
@@ -103,7 +105,7 @@
     "identifier": "com.manacommunity.sports", "easProjectId": "c5c78905-c452-4b93-bbc6-ad5d2af50062",
     "tagline": "Play, score and organise", "phase": "P2",
     "entry": "/auth/login", "home": "/home", "loginRole": "Resident", "selfRegister": true, "allowedRoles": null,
-    "include": ["sports", "sports-ops", "sports-admin", "payments", "payment-result", "analytics", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
+    "include": ["sports", "sports-ops", "sports-admin", "payments", "payment-result", "analytics", "healthguard/sos", "healthguard/contacts", "healthguard/profile", "nod"],
     "exclude": [],
     "hub": [
       { "title": "Play", "subtitle": "Matches, teams, courts and rankings", "icon": "football-outline", "route": "/sports" },
@@ -113,7 +115,8 @@
       { "title": "Analytics Hub", "subtitle": "Tournament, batch and activity insights", "icon": "bar-chart-outline", "route": "/analytics" },
       { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
       { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
-      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" },
+      { "title": "Nod Agent", "subtitle": "AI workflows and Trust Check approvals", "icon": "sparkles-outline", "route": "/nod" }
     ]
   },
   "education": {
@@ -121,7 +124,7 @@
     "identifier": "com.manacommunity.education", "easProjectId": "01ea0839-e547-4d7d-95dc-dbef61e72a72",
     "tagline": "School life for families and teachers", "phase": "P2",
     "entry": "/auth/login", "home": "/home", "loginRole": "Resident", "selfRegister": true, "allowedRoles": null,
-    "include": ["education", "academy", "school-bus", "analytics", "healthguard/sos", "healthguard/contacts", "healthguard/profile"],
+    "include": ["education", "academy", "school-bus", "analytics", "healthguard/sos", "healthguard/contacts", "healthguard/profile", "nod"],
     "exclude": [],
     "hub": [
       { "title": "School", "subtitle": "Student, parent and teacher portals", "icon": "school-outline", "route": "/education" },
@@ -130,7 +133,8 @@
       { "title": "Analytics Hub", "subtitle": "Attendance, results, fees and ERP insights", "icon": "bar-chart-outline", "route": "/analytics" },
       { "title": "Emergency SOS", "subtitle": "Alert your emergency contacts and call for help", "icon": "alert-circle-outline", "route": "/healthguard/sos" },
       { "title": "Emergency contacts", "subtitle": "Who gets your SOS alerts", "icon": "people-outline", "route": "/healthguard/contacts" },
-      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" }
+      { "title": "Medical profile", "subtitle": "Blood group, allergies and conditions for responders", "icon": "medkit-outline", "route": "/healthguard/profile" },
+      { "title": "Nod Agent", "subtitle": "AI workflows and Trust Check approvals", "icon": "sparkles-outline", "route": "/nod" }
     ]
   },
   "healthpro": {
@@ -142,13 +146,14 @@
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "STAFF", "DOCTOR", "NURSE", "HEALTHCARE_PROVIDER", "HEALTH_DOCTOR"],
     "workforceGate": true,
-    "include": ["health/provider", "healthcare", "analytics", "healthguard/responder", "healthguard/incidents"],
+    "include": ["health/provider", "healthcare", "analytics", "healthguard/responder", "healthguard/incidents", "nod"],
     "exclude": [],
     "hub": [
       { "title": "Provider workspace", "subtitle": "Appointments and services", "icon": "medkit-outline", "route": "/health/provider" },
       { "title": "Care operations", "subtitle": "Referrals, follow-ups and diagnostics", "icon": "pulse-outline", "route": "/healthcare" },
       { "title": "Emergency responder", "subtitle": "Assigned emergency cases", "icon": "alert-circle-outline", "route": "/healthguard/responder" },
-      { "title": "Analytics Hub", "subtitle": "Clinical capacity and workspace insights", "icon": "bar-chart-outline", "route": "/analytics" }
+      { "title": "Analytics Hub", "subtitle": "Clinical capacity and workspace insights", "icon": "bar-chart-outline", "route": "/analytics" },
+      { "title": "Nod Agent", "subtitle": "Non-diagnostic AI workflows and Trust Checks", "icon": "sparkles-outline", "route": "/nod" }
     ]
   },
   "manage": {
@@ -158,7 +163,7 @@
     "entry": "/auth/login", "home": "/home",
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "MODERATOR", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "HELPDESK_AGENT", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN", "VISITORS_ADMIN", "COMMUNITY_FEED_ADMIN"],
-    "include": ["admin", "admin-role", "cpos", "helpdesk", "maintenance", "amc", "inventory", "procurement", "projects", "governance", "iot", "meter", "academy/admin", "analytics"],
+    "include": ["admin", "admin-role", "cpos", "helpdesk", "maintenance", "amc", "inventory", "procurement", "projects", "governance", "iot", "meter", "academy/admin", "analytics", "nod"],
     "exclude": ["admin/assign-role", "admin/audit-logs", "admin/bulk-upload", "admin/community-settings", "admin/privacy", "admin/roles"],
     "hub": [
       { "title": "Dashboard", "subtitle": "Dues, complaints, visitors and alerts at a glance", "icon": "speedometer-outline", "route": "/admin-role/tabs/dashboard" },
@@ -176,7 +181,8 @@
       { "title": "Governance", "subtitle": "Meetings, elections, voting and records", "icon": "library-outline", "route": "/governance", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "READONLY_ADMIN"] },
       { "title": "Property & CRM", "subtitle": "Leads, leases, units, KYC, NOCs and commissions", "icon": "business-outline", "route": "/cpos", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "FACILITY_MANAGER", "FINANCE_ADMIN", "ACCOUNTANT", "READONLY_ADMIN"] },
       { "title": "Academy", "subtitle": "Approve instructors and academy programs", "icon": "school-outline", "route": "/academy/admin", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER", "COMMITTEE_MEMBER", "EDUCATION_ADMIN"] },
-      { "title": "Analytics Hub", "subtitle": "Community, finance, security and ERP insights", "icon": "bar-chart-outline", "route": "/analytics" }
+      { "title": "Analytics Hub", "subtitle": "Community, finance, security and ERP insights", "icon": "bar-chart-outline", "route": "/analytics" },
+      { "title": "Nod Agent", "subtitle": "AI workflows and Trust Check approvals", "icon": "sparkles-outline", "route": "/nod", "roles": ["SUPER_ADMIN", "ADMIN", "COMMUNITY_ADMIN", "SOCIETY_ADMIN", "ESTATE_MANAGER"] }
     ]
   },
   "workforce": {
@@ -187,7 +193,7 @@
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["STAFF", "CASHIER", "HR_EMPLOYEE", "HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"],
     "workforceGate": true,
-    "include": ["hrm", "ops/attendance", "analytics"],
+    "include": ["hrm", "ops/attendance", "analytics", "nod"],
     "exclude": [],
     "hub": [
       { "title": "Check in", "subtitle": "Check in and out with a selfie and your location", "icon": "camera-outline", "route": "/hrm/punch" },
@@ -214,7 +220,8 @@
       { "title": "Analytics", "subtitle": "Attrition, overtime and cost trends", "icon": "bar-chart-outline", "route": "/hrm/analytics", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
       { "title": "Compliance", "subtitle": "PF, ESI and labour law alerts", "icon": "shield-outline", "route": "/hrm/compliance", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
       { "title": "Forecasting", "subtitle": "Staffing needs ahead", "icon": "trending-up-outline", "route": "/hrm/forecasting", "roles": ["HR_ADMIN", "HR_MANAGER", "HR_LINE_MANAGER", "ADMIN", "COMMUNITY_ADMIN", "SUPER_ADMIN", "ESTATE_MANAGER", "FACILITY_MANAGER"] },
-      { "title": "Analytics Hub", "subtitle": "Personal attendance and workspace insights", "icon": "stats-chart-outline", "route": "/analytics" }
+      { "title": "Analytics Hub", "subtitle": "Personal attendance and workspace insights", "icon": "stats-chart-outline", "route": "/analytics" },
+      { "title": "Nod Agent", "subtitle": "HR workflows and Trust Check approvals", "icon": "sparkles-outline", "route": "/nod" }
     ]
   },
   "platform": {
@@ -224,14 +231,15 @@
     "entry": "/auth/login", "home": "/home",
     "loginRole": "Staff", "selfRegister": false,
     "allowedRoles": ["SUPER_ADMIN"],
-    "include": ["platform"],
+    "include": ["platform", "nod"],
     "exclude": [],
     "hub": [
       { "title": "Platform Health", "subtitle": "Live status, latency, DB pool and outbox", "icon": "pulse-outline", "route": "/platform", "roles": ["SUPER_ADMIN"] },
       { "title": "Incidents & Alerts", "subtitle": "Acknowledge incidents and resolve alerts", "icon": "alert-circle-outline", "route": "/platform/incidents", "roles": ["SUPER_ADMIN"] },
       { "title": "Change Approvals", "subtitle": "Two-person approve or reject queue", "icon": "checkmark-done-outline", "route": "/platform/approvals", "roles": ["SUPER_ADMIN"] },
       { "title": "Jobs & Webhooks", "subtitle": "Retry failed idempotent jobs and webhooks", "icon": "refresh-circle-outline", "route": "/platform/jobs", "roles": ["SUPER_ADMIN"] },
-      { "title": "Tenant Status", "subtitle": "Read-only community health lookup", "icon": "business-outline", "route": "/platform/tenants", "roles": ["SUPER_ADMIN"] }
+      { "title": "Tenant Status", "subtitle": "Read-only community health lookup", "icon": "business-outline", "route": "/platform/tenants", "roles": ["SUPER_ADMIN"] },
+      { "title": "Nod Agent", "subtitle": "MCP workflows and Trust Check approvals", "icon": "sparkles-outline", "route": "/nod", "roles": ["SUPER_ADMIN"] }
     ]
   }
 }

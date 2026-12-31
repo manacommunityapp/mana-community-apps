@@ -10,6 +10,8 @@ const WS_URL: string       = process.env.EXPO_PUBLIC_WS_URL || DEFAULT_WS_URL;
 
 export const CONFIG = {
   N8N_AI_WEBHOOK_URL: process.env.EXPO_PUBLIC_N8N_AI_WEBHOOK_URL || "",
+  NOD_BRIDGE_URL: process.env.EXPO_PUBLIC_NOD_BRIDGE_URL || "",
+  NOD_PUBLIC_URL: process.env.EXPO_PUBLIC_NOD_PUBLIC_URL || "",
   API_BASE_URL,
   WS_URL,
   APP_NAME:     "Mana Community",
@@ -46,16 +48,16 @@ export const COLORS = {
   borderSlate:  "#C3C6D7",  // outline-variant hairline
   text:         "#131B2E",  // on-surface deep navy
   textSecondary:"#434655",  // on-surface-variant
-  textMuted:    "#737686",  // outline muted
+  textMuted:    "#5B5E6C",  // outline muted (Stitch DESIGN.md)
   success:      "#006247",  // tertiary emerald
-  successLight: "#E3FFF4",  // mint surface
-  successDark:  "#00513B",  // deep emerald
+  successLight: "#D1FAE5",  // success-container
+  successDark:  "#003D2B",  // on-success-container
   error:        "#BA1A1A",  // error red
   errorLight:   "#FFDAD6",  // error-container
-  errorDark:    "#93000A",  // on-error-container
+  errorDark:    "#410002",  // on-error-container
   warning:      "#855300",  // secondary amber ink
-  warningLight: "#FFDDB8",  // secondary-fixed
-  warningDark:  "#653E00",
+  warningLight: "#FEF3C7",  // warning-container
+  warningDark:  "#4D2F00",  // on-warning-container
   info:         "#2563EB",
   infoLight:    "#DBE1FF",
   teal:         "#007D5C",  // tertiary-container
@@ -144,6 +146,29 @@ export const TEXT = {
   xxxl: { fontSize: 28, lineHeight: 36 },
 } as const;
 
+// Canonical Stitch DESIGN.md type ramp
+export const DESIGN_TYPOGRAPHY = {
+  displayLg:  { fontSize: 24, lineHeight: 30, letterSpacing: -0.4, fontFamily: 'Outfit-Bold' },
+  headlineLg: { fontSize: 21, lineHeight: 26, letterSpacing: -0.3, fontFamily: 'Outfit-Bold' },
+  headlineMd: { fontSize: 18, lineHeight: 24, letterSpacing: -0.2, fontFamily: 'Outfit-SemiBold' },
+  titleLg:    { fontSize: 16, lineHeight: 22, letterSpacing: 0,    fontFamily: 'Outfit-SemiBold' },
+  titleMd:    { fontSize: 15, lineHeight: 20, letterSpacing: 0,    fontFamily: 'DMSans-SemiBold' },
+  bodyLg:     { fontSize: 15, lineHeight: 22, letterSpacing: 0,    fontFamily: 'DMSans-Regular' },
+  bodyMd:     { fontSize: 14, lineHeight: 20, letterSpacing: 0,    fontFamily: 'DMSans-Regular' },
+  labelLg:    { fontSize: 14, lineHeight: 18, letterSpacing: 0,    fontFamily: 'DMSans-SemiBold' },
+  labelMd:    { fontSize: 12, lineHeight: 16, letterSpacing: 0.1,  fontFamily: 'DMSans-SemiBold' },
+  bodySm:     { fontSize: 12, lineHeight: 16, letterSpacing: 0,    fontFamily: 'DMSans-Regular' },
+  labelSm:    { fontSize: 11, lineHeight: 14, letterSpacing: 0.2,  fontFamily: 'DMSans-Medium' },
+} as const;
+
+export const LAYOUT = {
+  gutterPhone: 14,
+  gutterTablet: 20,
+  tabletBreakpoint: 768,
+  minTouchTarget: 44,
+  primaryTouchTarget: 48,
+} as const;
+
 // ── Typography ─────────────────────────────────────────────────
 export const FONTS = {
   // Outfit — headings, numbers, prices, display
@@ -168,10 +193,15 @@ export const FONTS = {
 // ── Spacing ───────────────────────────────────────────────────
 export const SPACING = {
   xs: 4,
+  s2: 6,
   sm: 8,
+  s3: 10,
   md: 12,
+  gutterPhone: 14,
   lg: 16,
+  s6: 18,
   xl: 20,
+  gutterTablet: 20,
   xxl: 24,
   xxxl: 32,
 } as const;
@@ -185,6 +215,7 @@ export const RADIUS = {
   xl: 20,
   squircle: 18,
   xxl: 28,
+  hero: 28,
   full: 9999,
 } as const;
 
