@@ -400,6 +400,7 @@ export default function GuardDashboard() {
           <QuickBtn icon="walk-outline"     label={t('guard.qaPatrol')}       onPress={() => router.push('/guard/tabs/patrol')}     color="#4F46E5" bg="#EEF2FF" />
           <QuickBtn icon="swap-horizontal"  label={t('guard.qaHandover')}     onPress={() => router.push('/guard/tabs/handover')}   color="#0D9488" bg="#CCFBF1" />
           <QuickBtn icon="cube-outline"     label={t('guard.qaParcels')}      onPress={() => router.push('/guard/tabs/parcels')}    color="#D97706" bg="#FEF3C7" />
+          <QuickBtn icon="layers-outline"   label="Batch Check"                  onPress={() => router.push('/guard/batch-reconciliation' as never)} color="#0891B2" bg="#CFFAFE" />
           <QuickBtn icon="car-outline"      label={t('guard.qaVehicles')}     onPress={() => router.push('/guard/tabs/vehicles')}   color="#0F766E" bg="#CCFBF1" />
           <QuickBtn icon="key-outline"     label={t('gate.title')} onPress={() => router.push('/guard/gate-tools' as any)} color="#0891B2" bg="#CFFAFE" />
           <QuickBtn icon="videocam-outline" label={t('guard.qaCctv')}         onPress={() => router.push('/guard/cctv')}            color="#6B7280" bg="#F3F4F6" />

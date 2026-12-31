@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SHADOWS } from '@/constants/config';
 import { freshVendorService } from '@/services/freshVendorService';
 import { LoadFailed } from '@/components/common/LoadFailed';
+import { shipmentService } from '@/services/shipmentService';
 
 interface ManifestStop {
   id: string;
@@ -71,7 +72,17 @@ export default function FreshPackingManifestScreen() {
         <Text style={styles.title}>Packing Manifest</Text>
         <TouchableOpacity
           style={styles.doneBtn}
-          onPress={() => Alert.alert('Loaded', 'All bags scanned and loaded into chilled crate.')}
+          onPress={async () => {
+            const packedIds = stops.filter((s) => s.packed).map((s) => s.id);
+            if (packedIds.length === 0) {
+              Alert.alert('Nothing packed', 'Check off at least one stop before proceeding to dispatch scan.');
+              return;
+            }
+            await Promise.allSettled(
+              packedIds.map((id) => shipmentService.savePackChecklist(`MN-SHP-${id}`, [id], true)),
+            );
+            router.push('/vendor/dispatch/dual-scan' as never);
+          }}
         >
           <Text style={styles.doneBtnText}>Seal Crate</Text>
         </TouchableOpacity>

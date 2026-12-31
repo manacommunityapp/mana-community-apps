@@ -13,6 +13,13 @@ export default function FieldProofScreen() {
 
   const actions: { title: string; sub: string; icon: IoniconsName; route: string; color: string }[] = [
     {
+      title: 'Load Scan & Field Delivery',
+      sub: 'Scan parcels on load, verify QR/OTP, capture proof & offline queue',
+      icon: 'scan-outline',
+      route: '/delivery/field-run',
+      color: '#0284C7',
+    },
+    {
       title: 'Fresh Handover OTP / QR',
       sub: 'Verify customer code or report unreachable delivery',
       icon: 'keypad-outline',

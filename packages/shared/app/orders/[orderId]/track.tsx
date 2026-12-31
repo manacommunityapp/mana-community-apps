@@ -15,6 +15,9 @@ import {
   FulfillmentEventType,
   DeliveryAssignment,
 } from '@/services/fulfillmentService';
+import { filterResidentTimelineEvents, shipmentService } from '@/services/shipmentService';
+import QrCodeDisplay from '@/components/common/QrCodeDisplay';
+import { SHIPMENT_STATUS_META, type ShipmentDto } from '@/types/shipment';
 
 const SEQUENCE: FulfillmentEventType[] = [
   'PLACED', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED',
@@ -60,6 +63,7 @@ export default function OrderTrackScreen() {
 
   const [events, setEvents] = useState<FulfillmentEvent[]>([]);
   const [delivery, setDelivery] = useState<DeliveryAssignment | null>(null);
+  const [shipment, setShipment] = useState<ShipmentDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
@@ -74,12 +78,14 @@ export default function OrderTrackScreen() {
     if (!orderId) return;
     setFailed(false);
     try {
-      const [timeline, assign] = await Promise.all([
+      const [timeline, assign, shipmentData] = await Promise.all([
         fulfillmentService.getTimeline(orderId),
         fulfillmentService.getDeliveryAssignment(orderId),
+        shipmentService.getShipmentByOrder(orderId),
       ]);
       setEvents(timeline);
       setDelivery(assign);
+      setShipment(shipmentData);
       setLastUpdated(new Date());
     } catch {
       if (events.length === 0) setFailed(true);
@@ -141,6 +147,50 @@ export default function OrderTrackScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* Shipment Custody & Gate Pickup Pass (Resident-Safe) */}
+        {shipment && (
+          <View style={styles.timelineCard}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.text }}>
+                {shipment.identityMode === 'CARRIER_AWB' && shipment.awbNumber
+                  ? `${shipment.carrierName || 'Carrier'} · ${shipment.awbNumber}`
+                  : `Mana Shipment · ${shipment.shipmentId}`}
+              </Text>
+              <View style={{ backgroundColor: SHIPMENT_STATUS_META[shipment.status].bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: SHIPMENT_STATUS_META[shipment.status].color }}>
+                  {SHIPMENT_STATUS_META[shipment.status].label}
+                </Text>
+              </View>
+            </View>
+            {(shipment.status === 'AT_GATE' || shipment.gatePickupOtp || shipment.gatePickupQrToken) && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#E2E7FF' }}>
+                <QrCodeDisplay value={shipment.gatePickupQrToken || shipment.shipmentId} size={84} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.text }}>Gate / Doorstep Pickup Pass</Text>
+                  {shipment.gatePickupOtp ? (
+                    <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.primary, marginTop: 2 }}>
+                      OTP: {shipment.gatePickupOtp}
+                    </Text>
+                  ) : null}
+                  {shipment.shelfNumber ? (
+                    <Text style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 2 }}>
+                      Gate Shelf: {shipment.shelfNumber}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            )}
+            {filterResidentTimelineEvents(shipment.events).slice(0, 4).map((ev) => (
+              <View key={ev.id} style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#F2F3FF' }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.text }}>{ev.label}</Text>
+                <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                  {formatTime(ev.occurredAt)}{ev.locationLabel ? ` · ${ev.locationLabel}` : ''}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
         {/* Delivery banner */}
         {currentStatus === 'OUT_FOR_DELIVERY' && delivery && (
           <View style={styles.deliveryBanner}>

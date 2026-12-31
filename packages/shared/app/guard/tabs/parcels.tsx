@@ -7,9 +7,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { COLORS, SHADOWS, RADIUS, SPACING } from '@/constants/config';
 import { GUARD_COLORS } from '@/constants/guardTheme';
+import { DualModeScanner } from '@/components/delivery/DualModeScanner';
 import {
   packageRoomService,
   type PackageEntry,
@@ -199,6 +200,7 @@ function NewParcelModal({ visible, onClose, onSave }: NewParcelModalProps) {
   const [shelfNumber, setShelfNumber] = useState('');
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
+  const [scanningTracking, setScanningTracking] = useState(false);
 
   const couriers: CourierPartner[] = ['AMAZON', 'FLIPKART', 'BLUEDART', 'DTDC', 'EKART', 'DELHIVERY', 'FEDEX', 'OTHER'];
 
@@ -257,7 +259,37 @@ function NewParcelModal({ visible, onClose, onSave }: NewParcelModalProps) {
               </View>
 
               <View style={ps.field}>
-                <Text style={ps.fieldLabel}>{t('guardParcels.tracking')}</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <Text style={[ps.fieldLabel, { marginBottom: 0 }]}>{t('guardParcels.tracking')}</Text>
+                  <TouchableOpacity
+                    onPress={() => setScanningTracking(v => !v)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                  >
+                    <Ionicons name="barcode-outline" size={15} color={GUARD_COLORS.accent} />
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: GUARD_COLORS.accent }}>
+                      {scanningTracking ? 'Hide Scanner' : 'Scan Label'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                {scanningTracking && (
+                  <View style={{ marginBottom: 10 }}>
+                    <DualModeScanner
+                      stepLabel="Scan Courier Parcel Barcode / QR"
+                      prompt="Scan tracking barcode or AWB to populate tracking number."
+                      accentColor={GUARD_COLORS.accent}
+                      active={visible && scanningTracking}
+                      onCodeScanned={(code) => {
+                        const upper = code.trim().toUpperCase();
+                        setTrackingNumber(upper);
+                        if (upper.startsWith('BD') || upper.includes('BLUEDART')) setCourierPartner('BLUEDART');
+                        else if (upper.startsWith('DLV') || upper.includes('DELHIVERY')) setCourierPartner('DELHIVERY');
+                        else if (upper.startsWith('EKT') || upper.includes('EKART')) setCourierPartner('EKART');
+                        else if (upper.startsWith('AMZ') || upper.startsWith('TBA')) setCourierPartner('AMAZON');
+                        setScanningTracking(false);
+                      }}
+                    />
+                  </View>
+                )}
                 <TextInput
                   style={ps.fieldInput}
                   placeholder={t('guardParcels.optional')}
@@ -416,6 +448,7 @@ function OtpVerifyModal({ visible, pkg, onClose, onVerify }: OtpVerifyModalProps
 // ── main screen ───────────────────────────────────────────────────────────────
 
 export default function GuardParcelsScreen() {
+  const router = useRouter();
   const [filterTab, setFilterTab] = useState<FilterTab>('PENDING');
   const [packages, setPackages] = useState<PackageEntry[]>([]);
   const [stats, setStats] = useState({ pendingCount: 0, collectedTodayCount: 0, totalThisMonth: 0 });
@@ -504,9 +537,18 @@ export default function GuardParcelsScreen() {
             <Text style={ps.headerSub}>{t('guardParcels.subtitle')}</Text>
           </View>
         </View>
-        <TouchableOpacity style={ps.addBtn} onPress={() => setNewParcelVisible(true)}>
-          <Ionicons name="add" size={20} color="#fff" />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TouchableOpacity
+            style={[ps.addBtn, { width: 'auto', paddingHorizontal: 10, backgroundColor: GUARD_COLORS.accentLight }]}
+            onPress={() => router.push('/guard/batch-reconciliation' as never)}
+          >
+            <Ionicons name="layers-outline" size={16} color={GUARD_COLORS.accentDark} />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: GUARD_COLORS.accentDark, marginLeft: 4 }}>Batch</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={ps.addBtn} onPress={() => setNewParcelVisible(true)}>
+            <Ionicons name="add" size={20} color="#fff" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* ── Stats ── */}

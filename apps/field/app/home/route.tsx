@@ -58,6 +58,15 @@ export default function FieldRouteScreen() {
           </TouchableOpacity>
         )}
 
+        <TouchableOpacity
+          style={[s.card, { backgroundColor: palette.surface, borderColor: '#0284C7' }]}
+          onPress={() => router.push('/delivery/field-run' as never)}
+        >
+          <Text style={[s.badge, { color: '#0284C7' }]}>LOAD SCAN &amp; HANDOVER</Text>
+          <Text style={[s.cardTitle, { color: palette.text }]}>Open Package Load Scanner &amp; Delivery Proof</Text>
+          <Text style={[s.sub, { color: palette.textSecondary }]}>Reconcile expected vs scanned parcels before leaving</Text>
+        </TouchableOpacity>
+
         <Text style={[s.sectionTitle, { color: palette.text }]}>Remaining Delivery Stops ({pendingDrops.length})</Text>
         {pendingDrops.length === 0 ? (
           <Text style={[s.empty, { color: palette.textSecondary }]}>No pending delivery stops on your route.</Text>

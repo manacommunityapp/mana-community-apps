@@ -31,6 +31,14 @@ export default function PartnerTodayScreen() {
 
   const quickWorkspaces: { title: string; subtitle: string; icon: IoniconsName; route: string; show: boolean; color: string }[] = [
     {
+      title: 'Dispatch, Scan & Print',
+      subtitle: 'AWB & package QR pairing, shipping labels and pickup manifests',
+      icon: 'qr-code-outline',
+      route: '/vendor/dispatch',
+      show: canAccessPortal || canAccessFreshOps,
+      color: '#6D28D9',
+    },
+    {
       title: 'Packing & Fulfilment',
       subtitle: 'Today’s Fresh packing list and stops',
       icon: 'cube-outline',

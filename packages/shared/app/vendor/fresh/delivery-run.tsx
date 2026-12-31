@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SHADOWS } from '@/constants/config';
 import { freshVendorService, type VendorDelivery } from '@/services/freshVendorService';
+import { DualModeScanner } from '@/components/delivery/DualModeScanner';
 import { LoadFailed } from '@/components/common/LoadFailed';
 
 interface DropItem extends Omit<VendorDelivery, 'status'> {
@@ -33,6 +34,7 @@ export default function FreshDeliveryRunScreen() {
   const [otpInput, setOtpInput] = useState('');
   const [qrInput, setQrInput] = useState('');
   const [submittingOtp, setSubmittingOtp] = useState(false);
+  const [showQrScanner, setShowQrScanner] = useState(false);
 
   // Failed Delivery modal state
   const [failTarget, setFailTarget] = useState<DropItem | null>(null);
@@ -242,6 +244,29 @@ export default function FreshDeliveryRunScreen() {
               onChangeText={setQrInput}
               placeholder="Code from the customer's QR"
             />
+            <TouchableOpacity
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}
+              onPress={() => setShowQrScanner((v) => !v)}
+            >
+              <Ionicons name="qr-code-outline" size={16} color="#0284C7" />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#0284C7' }}>
+                {showQrScanner ? 'Close QR Camera' : 'Scan Resident QR with Camera'}
+              </Text>
+            </TouchableOpacity>
+            {showQrScanner && (
+              <View style={{ marginTop: 8 }}>
+                <DualModeScanner
+                  stepLabel="Resident Handover QR"
+                  prompt="Scan the resident handover QR code."
+                  accentColor="#0284C7"
+                  active={Boolean(otpTarget) && showQrScanner}
+                  onCodeScanned={(code) => {
+                    setQrInput(code);
+                    setShowQrScanner(false);
+                  }}
+                />
+              </View>
+            )}
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancel} onPress={() => setOtpTarget(null)}>
                 <Text style={styles.modalCancelText}>Cancel</Text>

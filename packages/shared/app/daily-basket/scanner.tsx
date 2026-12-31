@@ -13,6 +13,7 @@ import { Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '@/constants/config';
 import { freshKitchenService } from '@/services/freshKitchenService';
+import { DualModeScanner } from '@/components/delivery/DualModeScanner';
 import type { DeliveryPassDto } from '@/types/freshKitchen';
 
 export default function RunnerDeliveryScannerScreen() {
@@ -24,6 +25,7 @@ export default function RunnerDeliveryScannerScreen() {
   const [runnerNotes, setRunnerNotes] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verifiedSuccess, setVerifiedSuccess] = useState(false);
+  const [showCameraScan, setShowCameraScan] = useState(false);
 
   const handleLookup = async () => {
     if (!lookupQuery.trim()) {
@@ -100,7 +102,42 @@ export default function RunnerDeliveryScannerScreen() {
 
         {/* Lookup Box */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Find Order</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <Text style={[styles.cardTitle, { marginBottom: 0 }]}>Find Order</Text>
+            <TouchableOpacity
+              onPress={() => setShowCameraScan((v) => !v)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+            >
+              <Ionicons name="qr-code-outline" size={16} color="#047857" />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#047857' }}>
+                {showCameraScan ? 'Hide Scanner' : 'Scan QR / Barcode'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          {showCameraScan && (
+            <View style={{ marginBottom: 12 }}>
+              <DualModeScanner
+                stepLabel="Doorstep Order / QR Scan"
+                prompt="Scan package QR or resident handover pass to auto-fill lookup."
+                accentColor="#047857"
+                active={showCameraScan}
+                onCodeScanned={async (code) => {
+                  setLookupQuery(code);
+                  setShowCameraScan(false);
+                  setLookingUp(true);
+                  try {
+                    const order = await freshKitchenService.lookupDeliveryOrder(code.trim());
+                    setActiveOrder(order);
+                    setVerifiedSuccess(order.status === 'DELIVERED');
+                  } catch (error) {
+                    Alert.alert('Order not found', error instanceof Error ? error.message : 'Could not verify code.');
+                  } finally {
+                    setLookingUp(false);
+                  }
+                }}
+              />
+            </View>
+          )}
           <View style={styles.searchRow}>
             <TextInput
               style={styles.searchInput}

@@ -76,9 +76,14 @@ export default function FieldJobsScreen() {
         <View style={s.rowHead}>
           <Text style={[s.sectionTitle, { color: palette.text }]}>Deliveries ({deliveries.length})</Text>
           {canDeliver && (
-            <TouchableOpacity onPress={() => router.push('/vendor/fresh/delivery-run')}>
-              <Text style={s.link}>Open Run</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <TouchableOpacity onPress={() => router.push('/delivery/field-run' as never)}>
+                <Text style={s.link}>Load Scan</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/vendor/fresh/delivery-run')}>
+                <Text style={s.link}>Open Run</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
         {deliveries.length === 0 ? (

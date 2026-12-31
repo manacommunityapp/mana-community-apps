@@ -48,6 +48,20 @@ export default function PartnerOrdersScreen() {
         contentContainerStyle={s.content}
         refreshControl={<RefreshControl refreshing={loadingBookings} onRefresh={onRefresh} tintColor={VENDOR_COLORS.accent} />}
       >
+        {(canAccessPortal || canAccessFreshOps) && (
+          <TouchableOpacity
+            style={[s.banner, { backgroundColor: palette.surface, borderColor: palette.border }]}
+            onPress={() => router.push('/vendor/dispatch' as never)}
+          >
+            <Ionicons name="qr-code-outline" size={22} color="#6D28D9" />
+            <View style={{ flex: 1 }}>
+              <Text style={[s.cardTitle, { color: palette.text }]}>Dispatch, Labels &amp; Dual Scan</Text>
+              <Text style={[s.meta, { color: palette.textSecondary }]}>Print paperwork, pair AWB + package QR, and hand over batch</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
+          </TouchableOpacity>
+        )}
+
         {canAccessFreshOps && (
           <TouchableOpacity
             style={[s.banner, { backgroundColor: palette.surface, borderColor: palette.border }]}
