@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View, Text, FlatList, Pressable, StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -10,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { THEME } from '@/constants/theme';
 import { COLORS, FONTS, RADIUS, SHADOWS } from '@/constants/config';
 import { useAppTheme } from '@/context/ThemeContext';
+import { ManaBadge, ManaSkeletonCard, ManaStateCard } from '@/components/ui';
 import { societyFinanceService, type SocietyInvoiceDto } from '@/services/societyFinanceService';
 import { useAuth } from '@/hooks/useAuth';
 import { useModuleGuard } from '@/hooks/useRoleGuard';
@@ -49,24 +49,14 @@ function InvoiceRow({ invoice }: { invoice: SocietyInvoiceDto }) {
         <Text style={[styles.invoiceDue, { color: palette.textMuted }]}>Due {invoice.dueDate}</Text>
       </View>
       <View style={styles.invoiceRight}>
-        <Text style={[styles.invoiceAmount, { color: palette.text }, isOverdue && styles.invoiceAmountOverdue]}>
+        <Text style={[styles.invoiceAmount, { color: palette.text, fontVariant: ['tabular-nums'] }, isOverdue && { color: palette.danger }]}>
           ₹{(invoice.balanceDue ?? 0).toLocaleString('en-IN')}
         </Text>
-        <View
-          style={[
-            styles.invoiceStatus,
-            { backgroundColor: isOverdue ? palette.dangerLight : palette.surfaceMuted },
-          ]}
-        >
-          <Text
-            style={[
-              styles.invoiceStatusText,
-              { color: isOverdue ? palette.danger : palette.textSecondary },
-            ]}
-          >
-            {invoice.status}
-          </Text>
-        </View>
+        <ManaBadge
+          variant={isOverdue ? 'error' : 'neutral'}
+          label={invoice.status}
+          icon={isOverdue ? 'alert-circle' : 'time-outline'}
+        />
       </View>
     </Pressable>
   );
@@ -83,7 +73,7 @@ export default function PayScreen() {
     return PAY_OPTIONS.filter((opt) => !opt.module || hasModule(opt.module));
   }, [hasModule]);
 
-  const { data: invoices = [], isLoading } = useQuery({
+  const { data: invoices = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['pay-tab-invoices'],
     queryFn: () => societyFinanceService.getInvoices(),
     staleTime: 60_000,
@@ -155,12 +145,25 @@ export default function PayScreen() {
         renderItem={({ item }) => <InvoiceRow invoice={item} />}
         ListFooterComponent={
           isLoading ? (
-            <ActivityIndicator style={{ marginTop: 24 }} color={palette.link} />
-          ) : pending.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Ionicons name="checkmark-circle" size={40} color={palette.success} />
-              <Text style={[styles.emptyText, { color: palette.success }]}>All dues paid</Text>
+            <View style={{ gap: 10, marginTop: 12 }}>
+              <ManaSkeletonCard />
+              <ManaSkeletonCard />
             </View>
+          ) : isError ? (
+            <ManaStateCard
+              kind="error"
+              title="Couldn't refresh dues"
+              message="We couldn't reach the billing server. Pull to refresh or try again."
+              actionLabel="Try Again"
+              onAction={() => { void refetch(); }}
+            />
+          ) : pending.length === 0 ? (
+            <ManaStateCard
+              kind="empty"
+              icon="checkmark-circle-outline"
+              title="All dues paid"
+              message="You have no pending maintenance invoices right now."
+            />
           ) : undefined
         }
       />

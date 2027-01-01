@@ -1,6 +1,7 @@
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, SHADOWS, FONTS } from '@/constants/config';
+import { useAppTheme } from '@/context/ThemeContext';
+import { DESIGN_TYPOGRAPHY, LAYOUT, RADIUS } from '@/constants/config';
 
 interface HeaderAction {
   icon: keyof typeof Ionicons.glyphMap;
@@ -33,48 +34,61 @@ export function Header({
   showBack = false,
   onBack,
 }: HeaderProps) {
+  const { palette, appAccent } = useAppTheme();
   const effectiveLeftIcon = leftIcon || (showBack ? 'arrow-back' : undefined);
   const effectiveLeftPress = onLeftPress || onBack;
 
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { backgroundColor: palette.appBg, borderBottomColor: palette.border }]}>
       <View style={styles.left}>
         {effectiveLeftIcon && effectiveLeftPress && (
-          <TouchableOpacity onPress={effectiveLeftPress} hitSlop={8} style={styles.leftBtn}>
-            <Ionicons name={effectiveLeftIcon} size={22} color={COLORS.text} />
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={showBack ? 'Go back' : 'Menu'}
+            onPress={effectiveLeftPress}
+            hitSlop={6}
+            style={[styles.leftBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
+          >
+            <Ionicons name={effectiveLeftIcon} size={20} color={palette.text} />
           </TouchableOpacity>
         )}
         <View style={styles.titleBlock}>
           {branded ? (
             <View style={styles.brandRow}>
-              <View style={styles.brandDot} />
-              <Text style={styles.brandTitle}>{title}</Text>
+              <View style={[styles.brandDot, { backgroundColor: appAccent.accent }]} />
+              <Text style={[styles.brandTitle, { color: palette.primary }]} numberOfLines={1}>{title}</Text>
             </View>
           ) : (
-            <Text style={styles.title}>{title}</Text>
+            <Text style={[styles.title, { color: palette.text }]} numberOfLines={1}>{title}</Text>
           )}
-          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+          {subtitle ? <Text style={[styles.subtitle, { color: palette.textMuted }]} numberOfLines={1}>{subtitle}</Text> : null}
         </View>
       </View>
 
       {(actions.length > 0 || rightIcon) && (
         <View style={styles.actions}>
           {rightIcon && onRightPress && (
-            <TouchableOpacity onPress={onRightPress} hitSlop={8} style={styles.actionBtn}>
-              <Ionicons name={rightIcon} size={21} color={COLORS.text} />
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={onRightPress}
+              hitSlop={6}
+              style={[styles.actionBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
+            >
+              <Ionicons name={rightIcon} size={20} color={palette.text} />
             </TouchableOpacity>
           )}
           {actions.map((action, i) => (
             <TouchableOpacity
               key={i}
+              accessibilityRole="button"
               onPress={action.onPress}
-              hitSlop={8}
-              style={styles.actionBtn}
+              hitSlop={6}
+              style={[styles.actionBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
             >
-              <Ionicons name={action.icon} size={21} color={COLORS.text} />
+              <Ionicons name={action.icon} size={20} color={palette.text} />
               {action.badge != null && action.badge > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>
+                <View style={[styles.badge, { backgroundColor: palette.danger, borderColor: palette.surface }]}>
+                  <Text style={[styles.badgeText, { color: palette.onError }]}>
                     {action.badge > 99 ? '99+' : action.badge}
                   </Text>
                 </View>
@@ -92,31 +106,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    backgroundColor: COLORS.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    ...SHADOWS.sm,
+    gap: 10,
   },
   left: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     flex: 1,
+    minWidth: 0,
   },
   leftBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: COLORS.surfaceAlt,
+    width: LAYOUT.minTouchTarget,
+    height: LAYOUT.minTouchTarget,
+    borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: COLORS.border,
   },
   titleBlock: {
     flex: 1,
+    minWidth: 0,
   },
   brandRow: {
     flexDirection: 'row',
@@ -127,61 +139,45 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: COLORS.primary,
   },
   brandTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: COLORS.primary,
-    letterSpacing: -0.5,
-    fontFamily: FONTS.displayEB,
+    ...DESIGN_TYPOGRAPHY.headlineMd,
   },
   title: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: COLORS.text,
-    letterSpacing: -0.3,
-    fontFamily: FONTS.displayBold,
+    ...DESIGN_TYPOGRAPHY.titleLg,
   },
   subtitle: {
-    fontSize: 12,
-    color: COLORS.textMuted,
+    ...DESIGN_TYPOGRAPHY.bodySm,
     marginTop: 1,
-    fontFamily: FONTS.regular,
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   actionBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: COLORS.surfaceAlt,
+    width: LAYOUT.minTouchTarget,
+    height: LAYOUT.minTouchTarget,
+    borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: COLORS.border,
   },
   badge: {
     position: 'absolute',
-    top: 1,
-    right: 1,
-    backgroundColor: COLORS.error,
-    borderRadius: 9,
-    minWidth: 16,
-    height: 16,
+    top: -2,
+    right: -2,
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3,
-    borderWidth: 2,
-    borderColor: COLORS.surface,
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
   },
   badgeText: {
-    color: '#fff',
-    fontSize: 9,
-    fontWeight: '800',
-    fontFamily: FONTS.bold,
+    fontSize: 10,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
 });

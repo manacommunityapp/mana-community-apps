@@ -1,16 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   formatMs,
   platformControlService,
-  statusColor,
   type JobExecutionItem,
   type WebhookInboxItem,
 } from '@/services/platformControlService';
-import { COLORS } from '@/constants/config';
+import { useAppTheme } from '@/context/ThemeContext';
+import { APP_ACCENTS } from '@/constants/theme';
+import { ManaBadge, ManaButton, ManaCard, ManaSkeletonCard, ManaStateCard } from '@/components/ui';
+
+function jobVariant(status?: string | null): 'success' | 'warning' | 'error' | 'neutral' {
+  const s = (status ?? '').toUpperCase();
+  if (s === 'SUCCESS' || s === 'COMPLETED') return 'success';
+  if (s === 'RUNNING' || s === 'PENDING') return 'warning';
+  if (s === 'FAILED') return 'error';
+  return 'neutral';
+}
 
 export default function PlatformJobsAndWebhooksScreen() {
+  const { palette } = useAppTheme();
+  const accent = APP_ACCENTS.platform.accent;
   const [jobs, setJobs] = useState<JobExecutionItem[]>([]);
   const [jobsNote, setJobsNote] = useState('');
   const [webhooks, setWebhooks] = useState<WebhookInboxItem[]>([]);
@@ -93,84 +104,91 @@ export default function PlatformJobsAndWebhooksScreen() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={COLORS.primary} />
-      </View>
+      <SafeAreaView edges={['bottom']} style={[styles.root, { backgroundColor: palette.appBg }]}>
+        <View style={styles.content}>
+          <ManaSkeletonCard />
+          <ManaSkeletonCard />
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.root}>
+    <SafeAreaView edges={['bottom']} style={[styles.root, { backgroundColor: palette.appBg }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
       >
-        <Text style={styles.sectionTitle}>Scheduled Jobs ({jobs.length})</Text>
-        {jobsNote ? <Text style={styles.empty}>{jobsNote}</Text> : null}
-        {jobs.length === 0 && !jobsNote ? <Text style={styles.empty}>No job executions recorded.</Text> : jobs.map((job) => {
-          const c = statusColor(job.status);
-          const canRetry = Boolean(job.idempotent) && job.status.toUpperCase() === 'FAILED';
-          const key = `job-${job.id}`;
-          return (
-            <View key={key} style={styles.card}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.title}>{job.job_name}</Text>
-                <View style={[styles.badge, { backgroundColor: c.bg }]}>
-                  <Text style={[styles.badgeText, { color: c.fg }]}>{job.status}</Text>
+        <Text style={[styles.sectionTitle, { color: palette.text }]}>Scheduled Jobs ({jobs.length})</Text>
+        {jobsNote ? (
+          <ManaStateCard kind="empty" icon="information-circle-outline" title="Jobs notice" message={jobsNote} />
+        ) : null}
+        {jobs.length === 0 && !jobsNote ? (
+          <ManaStateCard kind="empty" icon="checkmark-circle-outline" title="No job executions" message="Recent background job runs appear here." />
+        ) : (
+          jobs.map((job) => {
+            const canRetry = Boolean(job.idempotent) && job.status.toUpperCase() === 'FAILED';
+            const key = `job-${job.id}`;
+            return (
+              <ManaCard key={key} style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.title, { color: palette.text }]}>{job.job_name}</Text>
+                  <ManaBadge variant={jobVariant(job.status)} label={job.status} />
                 </View>
-              </View>
-              <Text style={styles.meta}>Duration: {formatMs(job.duration_ms)} · Idempotent: {job.idempotent ? 'Yes' : 'No'}</Text>
-              {job.error_message ? <Text style={styles.errorText}>{job.error_message}</Text> : null}
-              {canRetry ? (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  style={styles.actionBtn}
-                  disabled={busyKey === key}
-                  onPress={() => handleRetryJob(job)}
-                >
-                  <Text style={styles.actionText}>{busyKey === key ? 'Retrying…' : 'Retry Job'}</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          );
-        })}
+                <Text style={[styles.meta, { color: palette.textSecondary }]}>
+                  Duration: {formatMs(job.duration_ms)} · Idempotent: {job.idempotent ? 'Yes' : 'No'}
+                </Text>
+                {job.error_message ? <Text style={[styles.errorText, { color: palette.danger }]}>{job.error_message}</Text> : null}
+                {canRetry ? (
+                  <ManaButton
+                    label={busyKey === key ? 'Retrying…' : 'Retry Job'}
+                    accentColor={accent}
+                    loading={busyKey === key}
+                    disabled={busyKey === key}
+                    onPress={() => handleRetryJob(job)}
+                  />
+                ) : null}
+              </ManaCard>
+            );
+          })
+        )}
 
-        <Text style={styles.sectionTitle}>Failed Webhooks ({webhooks.length})</Text>
-        {webhooks.length === 0 ? <Text style={styles.empty}>No failed webhooks in inbox.</Text> : webhooks.map((wh) => {
-          const key = `wh-${wh.id}`;
-          return (
-            <View key={key} style={styles.card}>
-              <Text style={styles.title}>#{wh.id} · {wh.provider || 'Webhook'} ({wh.eventType || 'event'})</Text>
-              {wh.lastError ? <Text style={styles.errorText}>{wh.lastError}</Text> : null}
-              <TouchableOpacity
-                accessibilityRole="button"
-                style={styles.actionBtn}
-                disabled={busyKey === key}
-                onPress={() => handleReplayWebhook(wh)}
-              >
-                <Text style={styles.actionText}>{busyKey === key ? 'Replaying…' : 'Replay'}</Text>
-              </TouchableOpacity>
-            </View>
-          );
-        })}
+        <Text style={[styles.sectionTitle, { color: palette.text }]}>Failed Webhooks ({webhooks.length})</Text>
+        {webhooks.length === 0 ? (
+          <ManaStateCard kind="empty" icon="mail-open-outline" title="No failed webhooks" message="Webhook inbox has zero failed deliveries." />
+        ) : (
+          webhooks.map((wh) => {
+            const key = `wh-${wh.id}`;
+            return (
+              <ManaCard key={key} style={styles.card}>
+                <Text style={[styles.title, { color: palette.text }]}>
+                  #{wh.id} · {wh.provider || 'Webhook'} ({wh.eventType || 'event'})
+                </Text>
+                {wh.lastError ? <Text style={[styles.errorText, { color: palette.danger }]}>{wh.lastError}</Text> : null}
+                <ManaButton
+                  label={busyKey === key ? 'Replaying…' : 'Replay'}
+                  variant="secondary"
+                  accentColor={accent}
+                  loading={busyKey === key}
+                  disabled={busyKey === key}
+                  onPress={() => handleReplayWebhook(wh)}
+                />
+              </ManaCard>
+            );
+          })
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.background },
+  root: { flex: 1 },
   content: { padding: 16, gap: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: COLORS.text, marginTop: 4 },
-  empty: { fontSize: 13, color: COLORS.textMuted },
-  card: { backgroundColor: COLORS.surface, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: COLORS.border, gap: 6 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', marginTop: 4 },
+  card: { padding: 14, gap: 6 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  title: { fontSize: 14, fontWeight: '700', color: COLORS.text, flex: 1 },
-  meta: { fontSize: 12, color: COLORS.textSecondary },
-  errorText: { fontSize: 12, color: COLORS.error },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
-  actionBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
-  actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  title: { fontSize: 14, fontWeight: '700', flex: 1 },
+  meta: { fontSize: 12 },
+  errorText: { fontSize: 12 },
 });

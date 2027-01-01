@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  platformControlService,
-  statusColor,
-  type ChangeRequestItem,
-} from '@/services/platformControlService';
-import { COLORS } from '@/constants/config';
+import { platformControlService, type ChangeRequestItem } from '@/services/platformControlService';
+import { useAppTheme } from '@/context/ThemeContext';
+import { APP_ACCENTS } from '@/constants/theme';
+import { ManaBadge, ManaButton, ManaCard, ManaSkeletonCard, ManaStateCard } from '@/components/ui';
+
+function crVariant(status?: string | null): 'success' | 'warning' | 'error' | 'neutral' {
+  const s = (status ?? '').toUpperCase();
+  if (s === 'APPROVED') return 'success';
+  if (s === 'PENDING') return 'warning';
+  if (s === 'REJECTED') return 'error';
+  return 'neutral';
+}
 
 export default function PlatformApprovalsScreen() {
+  const { palette, isDark } = useAppTheme();
+  const accentText = isDark ? palette.primary : APP_ACCENTS.platform.accent;
   const [items, setItems] = useState<ChangeRequestItem[]>([]);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
@@ -65,80 +73,89 @@ export default function PlatformApprovalsScreen() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={COLORS.primary} />
-      </View>
+      <SafeAreaView edges={['bottom']} style={[styles.root, { backgroundColor: palette.appBg }]}>
+        <View style={styles.content}>
+          <ManaSkeletonCard />
+          <ManaSkeletonCard />
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.root}>
+    <SafeAreaView edges={['bottom']} style={[styles.root, { backgroundColor: palette.appBg }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
       >
-        <View style={styles.infoBox}>
-          <Text style={styles.infoText}>Two-person approval enforced: you cannot approve or reject your own change request.</Text>
+        <View style={[styles.infoBox, { backgroundColor: palette.primaryLight }]}>
+          <Text style={[styles.infoText, { color: palette.onPrimaryContainer }]}>
+            Two-person approval enforced: you cannot approve or reject your own change request.
+          </Text>
         </View>
-        {message ? <Text style={styles.empty}>{message}</Text> : null}
-        {items.length === 0 && !message ? <Text style={styles.empty}>No change requests in queue.</Text> : items.map((cr) => {
-          const c = statusColor(cr.status);
-          return (
-            <View key={cr.id} style={styles.card}>
+
+        {message ? (
+          <ManaStateCard kind="empty" icon="information-circle-outline" title="Queue status" message={message} />
+        ) : null}
+
+        {items.length === 0 && !message ? (
+          <ManaStateCard
+            kind="empty"
+            icon="checkmark-done-outline"
+            title="No change requests in queue"
+            message="Pending production configuration changes appear here."
+          />
+        ) : (
+          items.map((cr) => (
+            <ManaCard key={cr.id} style={styles.card}>
               <View style={styles.rowBetween}>
-                <Text style={styles.title}>#{cr.id} · {cr.request_type}</Text>
-                <View style={[styles.badge, { backgroundColor: c.bg }]}>
-                  <Text style={[styles.badgeText, { color: c.fg }]}>{cr.status}</Text>
-                </View>
+                <Text style={[styles.title, { color: palette.text }]}>
+                  #{cr.id} · {cr.request_type}
+                </Text>
+                <ManaBadge variant={crVariant(cr.status)} label={cr.status} />
               </View>
-              <Text style={styles.target}>{cr.target_key}</Text>
-              <Text style={styles.body}>{cr.summary}</Text>
-              <Text style={styles.meta}>Requested by {cr.requested_by}{cr.reviewed_by ? ` · Reviewed by ${cr.reviewed_by}` : ''}</Text>
+              <Text style={[styles.target, { color: accentText }]}>{cr.target_key}</Text>
+              <Text style={[styles.body, { color: palette.textSecondary }]}>{cr.summary}</Text>
+              <Text style={[styles.meta, { color: palette.textMuted }]}>
+                Requested by {cr.requested_by}
+                {cr.reviewed_by ? ` · Reviewed by ${cr.reviewed_by}` : ''}
+              </Text>
               {cr.status === 'PENDING' ? (
                 <View style={styles.actions}>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    style={styles.approveBtn}
+                  <ManaButton
+                    label="Approve"
+                    variant="success"
                     disabled={busyId === cr.id}
                     onPress={() => review(cr, 'APPROVED')}
-                  >
-                    <Text style={styles.actionText}>Approve</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    style={styles.rejectBtn}
+                    style={{ flex: 1 }}
+                  />
+                  <ManaButton
+                    label="Reject"
+                    variant="destructive"
                     disabled={busyId === cr.id}
                     onPress={() => review(cr, 'REJECTED')}
-                  >
-                    <Text style={styles.actionText}>Reject</Text>
-                  </TouchableOpacity>
+                    style={{ flex: 1 }}
+                  />
                 </View>
               ) : null}
-            </View>
-          );
-        })}
+            </ManaCard>
+          ))
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.background },
+  root: { flex: 1 },
   content: { padding: 16, gap: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background },
-  infoBox: { backgroundColor: COLORS.primaryLight, borderRadius: 10, padding: 12 },
-  infoText: { fontSize: 12, color: COLORS.primaryDark, fontWeight: '600' },
-  empty: { fontSize: 13, color: COLORS.textMuted },
-  card: { backgroundColor: COLORS.surface, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: COLORS.border, gap: 6 },
+  infoBox: { borderRadius: 10, padding: 12 },
+  infoText: { fontSize: 12, fontWeight: '600' },
+  card: { padding: 14, gap: 6 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  title: { fontSize: 14, fontWeight: '700', color: COLORS.text },
-  target: { fontSize: 12, fontWeight: '600', color: COLORS.primary },
-  body: { fontSize: 13, color: COLORS.textSecondary },
-  meta: { fontSize: 11, color: COLORS.textMuted },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+  title: { fontSize: 14, fontWeight: '700', flex: 1 },
+  target: { fontSize: 12, fontWeight: '600' },
+  body: { fontSize: 13 },
+  meta: { fontSize: 11 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  approveBtn: { backgroundColor: COLORS.success, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
-  rejectBtn: { backgroundColor: COLORS.error, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
-  actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
 });

@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View, Text, FlatList, Pressable, StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -10,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { THEME } from '@/constants/theme';
 import { COLORS, FONTS, RADIUS, SHADOWS } from '@/constants/config';
 import { useAppTheme } from '@/context/ThemeContext';
+import { ManaSkeletonCard, ManaStateCard } from '@/components/ui';
 import { facilityService, type FacilityBookingDto } from '@/services/facilityService';
 import { eventService } from '@/services/eventService';
 import type { EventDto } from '@/types/api';
@@ -103,19 +103,20 @@ export default function BookingsScreen() {
     return BOOKING_CATEGORIES.filter((c) => !c.module || hasModule(c.module));
   }, [hasModule]);
 
-  const { data: facilityBookings = [], isLoading: loadingFacility } = useQuery({
+  const { data: facilityBookings = [], isLoading: loadingFacility, isError: errorFacility, refetch: refetchFacility } = useQuery({
     queryKey: ['bookings-tab-facility'],
     queryFn: () => facilityService.getMyBookings(),
     staleTime: 60_000,
   });
 
-  const { data: myEvents = [], isLoading: loadingEvents } = useQuery({
+  const { data: myEvents = [], isLoading: loadingEvents, isError: errorEvents, refetch: refetchEvents } = useQuery({
     queryKey: ['bookings-tab-events'],
     queryFn: () => eventService.getMyEvents(),
     staleTime: 60_000,
   });
 
   const isLoading = loadingFacility || loadingEvents;
+  const isError = (errorFacility && errorEvents) && !facilityBookings.length && !myEvents.length;
   const upcoming = facilityBookings.filter((b) => b.status === 'CONFIRMED' || b.status === 'PENDING' || b.status === 'WAITLISTED');
   const hasAny = upcoming.length > 0 || myEvents.length > 0;
 
@@ -158,18 +159,34 @@ export default function BookingsScreen() {
             )}
 
             {isLoading && (
-              <ActivityIndicator style={{ marginTop: 24 }} color={palette.link} />
+              <View style={{ gap: 10, marginTop: 12 }}>
+                <ManaSkeletonCard />
+                <ManaSkeletonCard />
+              </View>
             )}
 
-            {!isLoading && hasAny && (
+            {!isLoading && isError && (
+              <ManaStateCard
+                kind="error"
+                title="Couldn't load bookings"
+                message="We couldn't reach the reservations service. Pull to refresh or try again."
+                actionLabel="Try Again"
+                onAction={() => {
+                  void refetchFacility();
+                  void refetchEvents();
+                }}
+              />
+            )}
+
+            {!isLoading && !isError && hasAny && (
               <Text style={[styles.sectionTitle, { color: palette.text }]}>My Upcoming</Text>
             )}
 
-            {!isLoading && upcoming.length > 0 && upcoming.slice(0, 5).map((b) => (
+            {!isLoading && !isError && upcoming.length > 0 && upcoming.slice(0, 5).map((b) => (
               <FacilityBookingCard key={b.id} booking={b} />
             ))}
 
-            {!isLoading && myEvents.length > 0 && (
+            {!isLoading && !isError && myEvents.length > 0 && (
               <>
                 <Text style={[styles.sectionTitle, { color: palette.text }]}>My Events</Text>
                 {myEvents.slice(0, 5).map((e) => (
@@ -178,12 +195,15 @@ export default function BookingsScreen() {
               </>
             )}
 
-            {!isLoading && !hasAny && (
-              <View style={styles.emptyState}>
-                <Ionicons name="calendar-outline" size={48} color={palette.textMuted} />
-                <Text style={[styles.emptyTitle, { color: palette.text }]}>No upcoming bookings</Text>
-                <Text style={[styles.emptyMeta, { color: palette.textMuted }]}>Book a facility, event or activity above</Text>
-              </View>
+            {!isLoading && !isError && !hasAny && (
+              <ManaStateCard
+                kind="empty"
+                icon="calendar-outline"
+                title="No upcoming bookings"
+                message="Reserve the clubhouse, tennis court, or register for a community event."
+                actionLabel={hasModule('FACILITIES') ? 'Explore Amenities' : undefined}
+                onAction={hasModule('FACILITIES') ? () => router.push('/facilities' as any) : undefined}
+              />
             )}
           </>
         }

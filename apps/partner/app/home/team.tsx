@@ -1,90 +1,96 @@
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useVendorAccess } from '@/hooks/useVendorAccess';
 import { useAppTheme } from '@/context/ThemeContext';
-import { FONTS, RADIUS, SPACING } from '@/constants/config';
-import { VENDOR_COLORS } from '@/constants/vendorTheme';
+import { DESIGN_TYPOGRAPHY, RADIUS } from '@/constants/config';
+import { APP_ACCENTS } from '@/constants/theme';
+import { ManaAppScreen, ManaButton, ManaCard, ManaTopBar, useResponsiveLayout } from '@/components/ui';
 
 export default function PartnerTeamScreen() {
   const router = useRouter();
-  const { palette } = useAppTheme();
+  const { palette, isDark, toggleTheme } = useAppTheme();
+  const { gutter } = useResponsiveLayout();
   const { user, logout } = useAuth();
   const { memberships, canAccessPortal } = useVendorAccess();
 
   return (
-    <SafeAreaView style={[s.screen, { backgroundColor: palette.appBg }]} edges={['top']}>
-      <View style={s.header}>
-        <Text style={[s.title, { color: palette.text }]}>Team &amp; Business</Text>
-        <Text style={[s.sub, { color: palette.textSecondary }]}>{user?.email || user?.phone}</Text>
-      </View>
+    <ManaAppScreen>
+      <ManaTopBar
+        title="Team & Profile"
+        subtitle={user?.email || user?.phone || 'Partner account'}
+        accentColor={APP_ACCENTS.partner.accent}
+        icon="person"
+        rightSlot={
+          <ManaButton
+            label={isDark ? 'Light' : 'Dark'}
+            variant="secondary"
+            icon={isDark ? 'sunny-outline' : 'moon-outline'}
+            onPress={toggleTheme}
+            style={{ minHeight: 40, paddingHorizontal: 10 }}
+          />
+        }
+      />
 
-      <ScrollView contentContainerStyle={s.content}>
+      <ScrollView contentContainerStyle={[s.content, { paddingHorizontal: gutter }]}>
         <Text style={[s.sectionTitle, { color: palette.text }]}>Assigned Storefronts</Text>
         {memberships.length === 0 ? (
-          <View style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <ManaCard style={s.card}>
             <Text style={[s.cardTitle, { color: palette.text }]}>{user?.fullName || 'Partner Account'}</Text>
-            <Text style={[s.meta, { color: palette.textSecondary }]}>Role: {user?.role || 'PARTNER'}</Text>
-          </View>
+            <Text style={[s.meta, { color: palette.textMuted }]}>Role: {user?.role || 'PARTNER'}</Text>
+          </ManaCard>
         ) : (
           memberships.map((m) => (
-            <View key={m.id} style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <ManaCard key={m.id} style={s.card}>
               <Text style={[s.cardTitle, { color: palette.text }]}>{m.vendorBusinessName || `Vendor #${m.vendorId}`}</Text>
-              <Text style={[s.meta, { color: palette.textSecondary }]}>Staff role: {m.vendorRole}</Text>
-            </View>
+              <Text style={[s.meta, { color: palette.textMuted }]}>Staff role: {m.vendorRole}</Text>
+            </ManaCard>
           ))
         )}
 
-        <Text style={[s.sectionTitle, { color: palette.text }]}>Documents &amp; Account</Text>
-        {canAccessPortal && (
-          <TouchableOpacity
-            style={[s.row, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            onPress={() => router.push('/vendor/documents')}
-          >
-            <Ionicons name="document-attach-outline" size={20} color={VENDOR_COLORS.accent} />
+        <Text style={[s.sectionTitle, { color: palette.text, marginTop: 4 }]}>Documents &amp; Account</Text>
+        {canAccessPortal ? (
+          <ManaCard onPress={() => router.push('/vendor/documents')} style={s.row}>
+            <View style={[s.iconBox, { backgroundColor: isDark ? palette.primaryLight : APP_ACCENTS.partner.accentLight }]}>
+              <Ionicons name="document-attach-outline" size={18} color={APP_ACCENTS.partner.accent} />
+            </View>
             <Text style={[s.rowText, { color: palette.text }]}>Vendor Compliance Documents</Text>
             <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity
-          style={[s.row, { backgroundColor: palette.surface, borderColor: palette.border }]}
-          onPress={() => router.push('/settings')}
-        >
-          <Ionicons name="settings-outline" size={20} color={palette.primary} />
+          </ManaCard>
+        ) : null}
+
+        <ManaCard onPress={() => router.push('/settings')} style={s.row}>
+          <View style={[s.iconBox, { backgroundColor: palette.primaryLight }]}>
+            <Ionicons name="settings-outline" size={18} color={palette.primary} />
+          </View>
           <Text style={[s.rowText, { color: palette.text }]}>Settings &amp; Password</Text>
           <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[s.row, { backgroundColor: palette.surface, borderColor: palette.border }]}
-          onPress={() => router.push('/notifications')}
-        >
-          <Ionicons name="notifications-outline" size={20} color={palette.primary} />
+        </ManaCard>
+
+        <ManaCard onPress={() => router.push('/notifications')} style={s.row}>
+          <View style={[s.iconBox, { backgroundColor: palette.primaryLight }]}>
+            <Ionicons name="notifications-outline" size={18} color={palette.primary} />
+          </View>
           <Text style={[s.rowText, { color: palette.text }]}>Notifications</Text>
           <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
-        </TouchableOpacity>
+        </ManaCard>
 
-        <TouchableOpacity accessibilityRole="button" style={s.signOutBtn} onPress={() => void logout()}>
-          <Text style={s.signOutText}>Sign out</Text>
-        </TouchableOpacity>
+        <View style={{ marginTop: 8 }}>
+          <ManaButton label="Sign out" variant="destructive" onPress={() => void logout()} fullWidth />
+        </View>
       </ScrollView>
-    </SafeAreaView>
+    </ManaAppScreen>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1 },
-  header: { paddingHorizontal: SPACING.md, paddingVertical: 12 },
-  title: { fontSize: 20, fontFamily: FONTS.bold },
-  sub: { fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
-  content: { padding: SPACING.md, paddingTop: 4, gap: 10, paddingBottom: 32 },
-  sectionTitle: { fontSize: 15, fontFamily: FONTS.bold, marginTop: 6 },
-  card: { padding: 14, borderRadius: RADIUS.lg, borderWidth: 1, gap: 4 },
-  cardTitle: { fontSize: 15, fontFamily: FONTS.bold },
-  meta: { fontSize: 12, fontFamily: FONTS.regular },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: RADIUS.lg, borderWidth: 1 },
-  rowText: { flex: 1, fontSize: 14, fontFamily: FONTS.semiBold },
-  signOutBtn: { marginTop: 12, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-  signOutText: { fontSize: 14, fontFamily: FONTS.bold, color: '#DC2626' },
+  content: { paddingTop: 14, gap: 10, paddingBottom: 32 },
+  sectionTitle: { ...DESIGN_TYPOGRAPHY.titleLg },
+  card: { gap: 4 },
+  cardTitle: { ...DESIGN_TYPOGRAPHY.titleMd },
+  meta: { ...DESIGN_TYPOGRAPHY.bodySm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  iconBox: { width: 38, height: 38, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, ...DESIGN_TYPOGRAPHY.titleMd },
 });

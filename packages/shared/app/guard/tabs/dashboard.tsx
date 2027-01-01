@@ -12,6 +12,8 @@ import { useAppTheme } from '@/context/ThemeContext';
 import { COLORS, SHADOWS, RADIUS, SPACING, getAvatarColor, getInitials } from '@/constants/config';
 import { GUARD_COLORS } from '@/constants/guardTheme';
 import WorkspaceSwitcherBar from '@/components/common/WorkspaceSwitcherBar';
+import { OfflineBanner } from '@/components/common/OfflineBanner';
+import { ManaTabletSplit, useResponsiveLayout } from '@/components/ui';
 import { guardService, type GuardVisitor, type GuardIncident } from '@/services/guardService';
 import { safetyService, type GuardShift } from '@/services/safetyService';
 import { visitorService } from '@/services/visitorService';
@@ -63,18 +65,21 @@ function StatCard({ value, label, color, icon, iconBg, badge }: {
   value: number | string; label: string; color: string;
   icon: IoniconsName; iconBg: string; badge?: number;
 }) {
+  const { palette } = useAppTheme();
   return (
-    <View style={s.statCard}>
+    <View style={[s.statCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
       <View style={s.statTopRow}>
         <View style={[s.statIconWrap, { backgroundColor: iconBg }]}>
           <Ionicons name={icon} size={17} color={color} />
         </View>
         {badge != null && badge > 0 && (
-          <View style={s.statBadge}><Text style={s.statBadgeText}>{badge > 99 ? '99+' : badge}</Text></View>
+          <View style={[s.statBadge, { backgroundColor: palette.danger }]}>
+            <Text style={[s.statBadgeText, { color: palette.onError }]}>{badge > 99 ? '99+' : badge}</Text>
+          </View>
         )}
       </View>
-      <Text style={[s.statValue, { color }]}>{value}</Text>
-      <Text style={s.statLabel}>{label}</Text>
+      <Text style={[s.statValue, { color, fontVariant: ['tabular-nums'] }]}>{value}</Text>
+      <Text style={[s.statLabel, { color: palette.textMuted }]}>{label}</Text>
     </View>
   );
 }
@@ -83,17 +88,20 @@ function QuickBtn({ icon, label, onPress, color, bg, badge }: {
   icon: IoniconsName; label: string; onPress: () => void;
   color: string; bg: string; badge?: number;
 }) {
+  const { palette } = useAppTheme();
   return (
     <TouchableOpacity style={s.qBtn} onPress={onPress} activeOpacity={0.72}>
       <View style={{ position: 'relative' }}>
-        <View style={[s.qBtnIcon, { backgroundColor: bg }]}>
+        <View style={[s.qBtnIcon, { backgroundColor: palette.isDark ? `${color}26` : bg, borderColor: palette.border }]}>
           <Ionicons name={icon} size={22} color={color} />
         </View>
         {badge != null && badge > 0 && (
-          <View style={s.qBtnBadge}><Text style={s.qBtnBadgeText}>{badge > 9 ? '9+' : badge}</Text></View>
+          <View style={[s.qBtnBadge, { backgroundColor: palette.danger, borderColor: palette.appBg }]}>
+            <Text style={[s.qBtnBadgeText, { color: palette.onError }]}>{badge > 9 ? '9+' : badge}</Text>
+          </View>
         )}
       </View>
-      <Text style={s.qBtnLabel}>{label}</Text>
+      <Text style={[s.qBtnLabel, { color: palette.textSecondary }]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -151,7 +159,8 @@ function SosButton({ onConfirm }: { onConfirm: () => void }) {
 
 export default function GuardDashboard() {
   const { user } = useAuth();
-  const { palette } = useAppTheme();
+  const { palette, toggleTheme, isDark } = useAppTheme();
+  const { isTablet } = useResponsiveLayout();
   const router = useRouter();
   const tablet = useGateTablet();
 
@@ -242,6 +251,7 @@ export default function GuardDashboard() {
   return (
     <SafeAreaView style={[s.container, { backgroundColor: palette.appBg }]} edges={['top']}>
       <WorkspaceSwitcherBar />
+      <OfflineBanner />
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={GUARD_COLORS.accent} />}
@@ -250,23 +260,31 @@ export default function GuardDashboard() {
         {/* ── Header ── */}
         <View style={[s.header, { backgroundColor: palette.surface, borderBottomColor: palette.border }]}>
           <View style={s.headerLeft}>
-            <View style={[s.avatar, { backgroundColor: avatarBg }]}>
-              <Text style={s.avatarText}>{getInitials(displayName)}</Text>
+            <View style={[s.avatar, { backgroundColor: GUARD_COLORS.accent }]}>
+              <Ionicons name="shield-checkmark" size={20} color="#fff" />
             </View>
             <View>
-              <Text style={[s.greeting, { color: palette.textMuted }]}>{greeting}</Text>
+              <Text style={[s.greeting, { color: palette.textMuted }]}>{greeting}{tablet?.gateName ? ` · ${tablet.gateName}` : ''}</Text>
               <Text style={[s.userName, { color: palette.text }]}>{displayName}</Text>
             </View>
           </View>
           <View style={s.headerRight}>
             {dutyStatus && (
-              <View style={[s.dutyBadge, dutyStatus === 'ON DUTY' && s.dutyBadgeActive]}>
-                {dutyStatus === 'ON DUTY' && <View style={s.dutyDot} />}
-                <Text style={[s.dutyBadgeText, dutyStatus === 'ON DUTY' && s.dutyBadgeTextActive]}>
+              <View style={[s.dutyBadge, { backgroundColor: palette.surfaceSubtle, borderColor: palette.border }, dutyStatus === 'ON DUTY' && { backgroundColor: palette.successLight, borderColor: palette.success }]}>
+                {dutyStatus === 'ON DUTY' && <View style={[s.dutyDot, { backgroundColor: palette.success }]} />}
+                <Text style={[s.dutyBadgeText, { color: palette.textMuted }, dutyStatus === 'ON DUTY' && { color: palette.onSuccessContainer }]}>
                   {dutyStatus}
                 </Text>
               </View>
             )}
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              style={s.notifBtn}
+              onPress={toggleTheme}
+            >
+              <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={20} color={palette.text} />
+            </TouchableOpacity>
             <TouchableOpacity style={s.notifBtn} onPress={() => router.push('/notifications')}>
               <Ionicons name="notifications-outline" size={22} color={palette.text} />
               {(stats?.pendingApprovals ?? 0) > 0 && <View style={s.notifDot} />}
@@ -406,85 +424,118 @@ export default function GuardDashboard() {
           <QuickBtn icon="videocam-outline" label={t('guard.qaCctv')}         onPress={() => router.push('/guard/cctv')}            color="#6B7280" bg="#F3F4F6" />
         </ScrollView>
 
-        {/* ── Recent visitors ── */}
-        <View style={s.sectionRow}>
-          <Text style={[s.sectionTitle, { color: palette.text }]}>{t('guard.recentVisitors')}</Text>
-          <TouchableOpacity onPress={() => router.push('/guard/tabs/visitors')}>
-            <Text style={s.seeAll}>{t('guard.seeAll')}</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={[s.listCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          {recentVisitors.length === 0 ? (
-            <View style={s.emptyRow}>
-              <Ionicons name="person-outline" size={22} color={COLORS.textMuted} />
-              <Text style={s.emptyText}>{t('guard.noVisitors')}</Text>
-            </View>
-          ) : recentVisitors.map((v, idx) => {
-            const meta = VISITOR_STATUS_META[v.status as keyof typeof VISITOR_STATUS_META] ?? VISITOR_STATUS_META['EXPECTED'];
-            return (
-              <View key={v.id} style={[s.listRow, idx === recentVisitors.length - 1 && { borderBottomWidth: 0 }]}>
-                <View style={[s.listIcon, { backgroundColor: meta.bg }]}>
-                  <Ionicons
-                    name={v.purpose.toLowerCase().includes('deliver') ? 'cube-outline' : v.preApproved ? 'checkmark-circle-outline' : 'person-outline'}
-                    size={16} color={meta.color}
-                  />
+        <View style={{ paddingHorizontal: isTablet ? 20 : 0 }}>
+          <ManaTabletSplit
+            primary={
+              <>
+                {/* ── Recent visitors ── */}
+                <View style={s.sectionRow}>
+                  <Text style={[s.sectionTitle, { color: palette.text }]}>{t('guard.recentVisitors')}</Text>
+                  <TouchableOpacity onPress={() => router.push('/guard/tabs/visitors')}>
+                    <Text style={[s.seeAll, { color: isDark ? palette.primary : GUARD_COLORS.accent }]}>{t('guard.seeAll')}</Text>
+                  </TouchableOpacity>
                 </View>
-                <View style={s.listBody}>
-                  <Text style={s.listPrimary} numberOfLines={1}>{v.name}</Text>
-                  <Text style={s.listSub} numberOfLines={1}>
-                    {v.flat}  ·  {v.purpose}
-                  </Text>
+                <View style={[s.listCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+                  {recentVisitors.length === 0 ? (
+                    <View style={s.emptyRow}>
+                      <Ionicons name="person-outline" size={22} color={palette.textMuted} />
+                      <Text style={[s.emptyText, { color: palette.textMuted }]}>{t('guard.noVisitors')}</Text>
+                    </View>
+                  ) : recentVisitors.map((v, idx) => {
+                    const meta = VISITOR_STATUS_META[v.status as keyof typeof VISITOR_STATUS_META] ?? VISITOR_STATUS_META['EXPECTED'];
+                    return (
+                      <View key={v.id} style={[s.listRow, { borderBottomColor: palette.border }, idx === recentVisitors.length - 1 && { borderBottomWidth: 0 }]}>
+                        <View style={[s.listIcon, { backgroundColor: palette.isDark ? `${meta.color}24` : meta.bg }]}>
+                          <Ionicons
+                            name={v.purpose.toLowerCase().includes('deliver') ? 'cube-outline' : v.preApproved ? 'checkmark-circle-outline' : 'person-outline'}
+                            size={16} color={meta.color}
+                          />
+                        </View>
+                        <View style={s.listBody}>
+                          <Text style={[s.listPrimary, { color: palette.text }]} numberOfLines={1}>{v.name}</Text>
+                          <Text style={[s.listSub, { color: palette.textMuted }]} numberOfLines={1}>
+                            {v.flat}  ·  {v.purpose}
+                          </Text>
+                        </View>
+                        <View>
+                          <View style={[s.pill, { backgroundColor: palette.isDark ? `${meta.color}24` : meta.bg }]}>
+                            <Text style={[s.pillText, { color: meta.color }]}>{meta.label}</Text>
+                          </View>
+                          <Text style={[s.listTime, { color: palette.textMuted }]}>{timeAgo(v.checkedInAt ?? v.expectedAt)}</Text>
+                        </View>
+                      </View>
+                    );
+                  })}
                 </View>
-                <View>
-                  <View style={[s.pill, { backgroundColor: meta.bg }]}>
-                    <Text style={[s.pillText, { color: meta.color }]}>{meta.label}</Text>
+
+                {/* ── Open incidents ── */}
+                <View style={s.sectionRow}>
+                  <Text style={[s.sectionTitle, { color: palette.text }]}>{t('guard.statOpenIncidents')}</Text>
+                  <TouchableOpacity onPress={() => router.push('/guard/tabs/incidents')}>
+                    <Text style={[s.seeAll, { color: isDark ? palette.primary : GUARD_COLORS.accent }]}>{t('guard.seeAll')}</Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={[s.listCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+                  {openIncidents.length === 0 ? (
+                    <View style={s.emptyRow}>
+                      <Ionicons name="shield-checkmark-outline" size={22} color={palette.success} />
+                      <Text style={[s.emptyText, { color: palette.textMuted }]}>{t('guard.noIncidents')}</Text>
+                    </View>
+                  ) : openIncidents.map((inc, idx) => {
+                    const pm = PRIORITY_META[inc.priority as keyof typeof PRIORITY_META] ?? PRIORITY_META['MEDIUM'];
+                    return (
+                      <View key={inc.id} style={[s.listRow, { borderBottomColor: palette.border }, idx === openIncidents.length - 1 && { borderBottomWidth: 0 }]}>
+                        <View style={[s.listIcon, { backgroundColor: palette.isDark ? `${pm.color}24` : pm.bg }]}>
+                          <Ionicons
+                            name={inc.priority === 'CRITICAL' || inc.priority === 'HIGH' ? 'alert-circle-outline' : 'warning-outline'}
+                            size={16} color={pm.color}
+                          />
+                        </View>
+                        <View style={s.listBody}>
+                          <Text style={[s.listPrimary, { color: palette.text }]} numberOfLines={1}>{inc.title}</Text>
+                          <Text style={[s.listSub, { color: palette.textMuted }]} numberOfLines={1}>
+                            {inc.location}  ·  {timeAgo(inc.reportedAt)}
+                          </Text>
+                        </View>
+                        <View style={[s.pill, { backgroundColor: palette.isDark ? `${pm.color}24` : pm.bg }]}>
+                          <Text style={[s.pillText, { color: pm.color }]}>{pm.label}</Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
+            }
+            secondary={
+              <>
+                <View style={s.sectionRow}>
+                  <Text style={[s.sectionTitle, { color: palette.text }]}>Rapid Gate Controls</Text>
+                </View>
+                <View style={[s.listCard, { backgroundColor: palette.surface, borderColor: palette.border, padding: 14, gap: 10 }]}>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={{ flex: 1, minHeight: 50, borderRadius: RADIUS.md, backgroundColor: GUARD_COLORS.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                      onPress={() => router.push('/guard/tabs/scan')}
+                    >
+                      <Ionicons name="qr-code-outline" size={20} color="#FFFFFF" />
+                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>Scan Pass</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={{ flex: 1, minHeight: 50, borderRadius: RADIUS.md, backgroundColor: palette.primaryLight, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                      onPress={() => router.push('/guard/walk-in')}
+                    >
+                      <Ionicons name="person-add-outline" size={20} color={palette.onPrimaryContainer} />
+                      <Text style={{ color: palette.onPrimaryContainer, fontWeight: '700', fontSize: 14 }}>Walk-In</Text>
+                    </TouchableOpacity>
                   </View>
-                  <Text style={s.listTime}>{timeAgo(v.checkedInAt ?? v.expectedAt)}</Text>
+                  <SosButton onConfirm={handleSosConfirm} />
                 </View>
-              </View>
-            );
-          })}
+              </>
+            }
+          />
         </View>
-
-        {/* ── Open incidents ── */}
-        <View style={s.sectionRow}>
-          <Text style={[s.sectionTitle, { color: palette.text }]}>{t('guard.statOpenIncidents')}</Text>
-          <TouchableOpacity onPress={() => router.push('/guard/tabs/incidents')}>
-            <Text style={s.seeAll}>{t('guard.seeAll')}</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={[s.listCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          {openIncidents.length === 0 ? (
-            <View style={s.emptyRow}>
-              <Ionicons name="shield-checkmark-outline" size={22} color={COLORS.success} />
-              <Text style={s.emptyText}>{t('guard.noIncidents')}</Text>
-            </View>
-          ) : openIncidents.map((inc, idx) => {
-            const pm = PRIORITY_META[inc.priority as keyof typeof PRIORITY_META] ?? PRIORITY_META['MEDIUM'];
-            return (
-              <View key={inc.id} style={[s.listRow, idx === openIncidents.length - 1 && { borderBottomWidth: 0 }]}>
-                <View style={[s.listIcon, { backgroundColor: pm.bg }]}>
-                  <Ionicons
-                    name={inc.priority === 'CRITICAL' || inc.priority === 'HIGH' ? 'alert-circle-outline' : 'warning-outline'}
-                    size={16} color={pm.color}
-                  />
-                </View>
-                <View style={s.listBody}>
-                  <Text style={s.listPrimary} numberOfLines={1}>{inc.title}</Text>
-                  <Text style={s.listSub} numberOfLines={1}>
-                    {inc.location}  ·  {timeAgo(inc.reportedAt)}
-                  </Text>
-                </View>
-                <View style={[s.pill, { backgroundColor: pm.bg }]}>
-                  <Text style={[s.pillText, { color: pm.color }]}>{pm.label}</Text>
-                </View>
-              </View>
-            );
-          })}
-        </View>
-
-        {/* ── SOS hold button ── */}
-        <SosButton onConfirm={handleSosConfirm} />
 
         <View style={{ height: 32 }} />
       </ScrollView>

@@ -1,6 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getPalette, LIGHT_PALETTE, type ManaThemePalette, type ThemeMode } from '@/constants/theme';
+import {
+  getAppAccent,
+  getPalette,
+  LIGHT_PALETTE,
+  type AppAccentTheme,
+  type ManaThemePalette,
+  type ThemeMode,
+} from '@/constants/theme';
+import { currentAppId } from '@/platform/currentApp';
 
 const THEME_STORAGE_KEY = '@mana_theme_mode';
 
@@ -8,14 +16,18 @@ interface ThemeContextValue {
   mode: ThemeMode;
   isDark: boolean;
   palette: ManaThemePalette;
+  appAccent: AppAccentTheme;
   setMode: (mode: ThemeMode) => void;
   toggleTheme: () => void;
 }
+
+const defaultAccent = getAppAccent(currentAppId);
 
 const ThemeContext = createContext<ThemeContextValue>({
   mode: 'light',
   isDark: false,
   palette: LIGHT_PALETTE,
+  appAccent: defaultAccent,
   setMode: () => {},
   toggleTheme: () => {},
 });
@@ -55,6 +67,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       mode,
       isDark: mode === 'dark',
       palette: getPalette(mode),
+      appAccent: getAppAccent(currentAppId),
       setMode,
       toggleTheme,
     }),

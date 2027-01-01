@@ -1,18 +1,27 @@
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useVendorAccess } from '@/hooks/useVendorAccess';
 import { useAppTheme } from '@/context/ThemeContext';
-import { FONTS, RADIUS, SPACING } from '@/constants/config';
-import { VENDOR_COLORS } from '@/constants/vendorTheme';
+import { DESIGN_TYPOGRAPHY, RADIUS } from '@/constants/config';
+import { APP_ACCENTS } from '@/constants/theme';
 import { vendorService } from '@/services/vendorService';
 import { freshVendorService } from '@/services/freshVendorService';
+import {
+  ManaAppScreen,
+  ManaBadge,
+  ManaCard,
+  ManaSkeletonCard,
+  ManaStateCard,
+  ManaTopBar,
+  useResponsiveLayout,
+} from '@/components/ui';
 
 export default function PartnerOrdersScreen() {
   const router = useRouter();
-  const { palette } = useAppTheme();
+  const { palette, isDark } = useAppTheme();
+  const { gutter } = useResponsiveLayout();
   const { canAccessPortal, canAccessFreshOps } = useVendorAccess();
 
   const { data: bookings = [], isLoading: loadingBookings, refetch: refetchBookings } = useQuery({
@@ -38,104 +47,122 @@ export default function PartnerOrdersScreen() {
   };
 
   return (
-    <SafeAreaView style={[s.screen, { backgroundColor: palette.appBg }]} edges={['top']}>
-      <View style={s.header}>
-        <Text style={[s.title, { color: palette.text }]}>Orders &amp; Bookings</Text>
-        <Text style={[s.sub, { color: palette.textSecondary }]}>Service requests, work orders &amp; packing queue</Text>
-      </View>
+    <ManaAppScreen>
+      <ManaTopBar
+        title="Orders & Bookings"
+        subtitle="Service requests, work orders & packing queue"
+        accentColor={APP_ACCENTS.partner.accent}
+        icon="receipt"
+      />
 
       <ScrollView
-        contentContainerStyle={s.content}
-        refreshControl={<RefreshControl refreshing={loadingBookings} onRefresh={onRefresh} tintColor={VENDOR_COLORS.accent} />}
+        contentContainerStyle={[s.content, { paddingHorizontal: gutter }]}
+        refreshControl={<RefreshControl refreshing={loadingBookings} onRefresh={onRefresh} tintColor={APP_ACCENTS.partner.accent} />}
       >
-        {(canAccessPortal || canAccessFreshOps) && (
-          <TouchableOpacity
-            style={[s.banner, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            onPress={() => router.push('/vendor/dispatch' as never)}
-          >
-            <Ionicons name="qr-code-outline" size={22} color="#6D28D9" />
+        {(canAccessPortal || canAccessFreshOps) ? (
+          <ManaCard onPress={() => router.push('/vendor/dispatch' as never)} style={s.banner}>
+            <View style={[s.iconBox, { backgroundColor: isDark ? palette.primaryLight : APP_ACCENTS.partner.accentLight }]}>
+              <Ionicons name="qr-code-outline" size={20} color={APP_ACCENTS.partner.accent} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[s.cardTitle, { color: palette.text }]}>Dispatch, Labels &amp; Dual Scan</Text>
-              <Text style={[s.meta, { color: palette.textSecondary }]}>Print paperwork, pair AWB + package QR, and hand over batch</Text>
+              <Text style={[s.meta, { color: palette.textMuted }]}>Print paperwork, pair AWB + package QR, and hand over batch</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
-          </TouchableOpacity>
-        )}
+          </ManaCard>
+        ) : null}
 
-        {canAccessFreshOps && (
-          <TouchableOpacity
-            style={[s.banner, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            onPress={() => router.push('/vendor/fresh/packing-manifest')}
-          >
-            <Ionicons name="cube-outline" size={22} color="#0284C7" />
+        {canAccessFreshOps ? (
+          <ManaCard onPress={() => router.push('/vendor/fresh/packing-manifest')} style={s.banner}>
+            <View style={[s.iconBox, { backgroundColor: palette.infoLight }]}>
+              <Ionicons name="cube-outline" size={20} color={palette.info} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[s.cardTitle, { color: palette.text }]}>Fresh Fulfilment Queue ({freshDrops.length})</Text>
-              <Text style={[s.meta, { color: palette.textSecondary }]}>Open packing manifest for assigned drops</Text>
+              <Text style={[s.meta, { color: palette.textMuted }]}>Open packing manifest for assigned drops</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
-          </TouchableOpacity>
-        )}
+          </ManaCard>
+        ) : null}
 
         <View style={s.sectionRow}>
           <Text style={[s.sectionTitle, { color: palette.text }]}>Bookings ({bookings.length})</Text>
-          {canAccessPortal && (
+          {canAccessPortal ? (
             <TouchableOpacity onPress={() => router.push('/vendor/tabs/bookings')}>
-              <Text style={s.link}>Manage</Text>
+              <Text style={[s.link, { color: isDark ? palette.primary : APP_ACCENTS.partner.accent }]}>Manage</Text>
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
+
         {loadingBookings ? (
-          <ActivityIndicator color={VENDOR_COLORS.accent} />
+          <ManaSkeletonCard />
         ) : bookings.length === 0 ? (
-          <Text style={[s.empty, { color: palette.textSecondary }]}>No bookings right now.</Text>
+          <ManaStateCard
+            kind="empty"
+            icon="receipt-outline"
+            title="No bookings right now"
+            message="Customer service and product bookings will appear here."
+          />
         ) : (
           bookings.slice(0, 6).map((b) => (
-            <View key={b.id} style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-              <Text style={[s.cardTitle, { color: palette.text }]}>{b.service}</Text>
-              <Text style={[s.meta, { color: palette.textSecondary }]}>
-                {b.customerName} · {b.flat} · {b.status}
-              </Text>
-            </View>
+            <ManaCard key={b.id} style={s.rowCard} onPress={() => router.push('/vendor/tabs/bookings')}>
+              <View style={s.rowBetween}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.cardTitle, { color: palette.text }]}>{b.service}</Text>
+                  <Text style={[s.meta, { color: palette.textMuted }]}>{b.customerName} · {b.flat}</Text>
+                </View>
+                <ManaBadge
+                  variant={b.status === 'CONFIRMED' ? 'success' : b.status === 'PENDING' ? 'warning' : 'neutral'}
+                  label={b.status}
+                />
+              </View>
+            </ManaCard>
           ))
         )}
 
         <View style={s.sectionRow}>
           <Text style={[s.sectionTitle, { color: palette.text }]}>Work Orders ({workOrders.length})</Text>
-          {canAccessPortal && (
+          {canAccessPortal ? (
             <TouchableOpacity onPress={() => router.push('/vendor/tabs/work-orders')}>
-              <Text style={s.link}>Open Jobs</Text>
+              <Text style={[s.link, { color: isDark ? palette.primary : APP_ACCENTS.partner.accent }]}>Open Jobs</Text>
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
+
         {workOrders.length === 0 ? (
-          <Text style={[s.empty, { color: palette.textSecondary }]}>No active work orders.</Text>
+          <ManaStateCard
+            kind="empty"
+            icon="construct-outline"
+            title="No active work orders"
+            message="Assigned society maintenance work orders appear here."
+          />
         ) : (
           workOrders.slice(0, 6).map((w) => (
-            <View key={w.id} style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-              <Text style={[s.cardTitle, { color: palette.text }]}>{w.title}</Text>
-              <Text style={[s.meta, { color: palette.textSecondary }]}>
-                {w.priority} · {w.status}
-              </Text>
-            </View>
+            <ManaCard key={w.id} style={s.rowCard} onPress={() => router.push('/vendor/tabs/work-orders')}>
+              <View style={s.rowBetween}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.cardTitle, { color: palette.text }]}>{w.title}</Text>
+                  <Text style={[s.meta, { color: palette.textMuted }]}>{w.priority}</Text>
+                </View>
+                <ManaBadge variant={w.status === 'COMPLETED' ? 'success' : 'info'} label={w.status} />
+              </View>
+            </ManaCard>
           ))
         )}
       </ScrollView>
-    </SafeAreaView>
+    </ManaAppScreen>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1 },
-  header: { paddingHorizontal: SPACING.md, paddingVertical: 12 },
-  title: { fontSize: 20, fontFamily: FONTS.bold },
-  sub: { fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
-  content: { padding: SPACING.md, paddingTop: 4, gap: 10, paddingBottom: 32 },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: RADIUS.lg, borderWidth: 1 },
-  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
-  sectionTitle: { fontSize: 15, fontFamily: FONTS.bold },
-  link: { fontSize: 13, fontFamily: FONTS.semiBold, color: VENDOR_COLORS.accent },
-  card: { padding: 14, borderRadius: RADIUS.md, borderWidth: 1, gap: 4 },
-  cardTitle: { fontSize: 14, fontFamily: FONTS.bold },
-  meta: { fontSize: 12, fontFamily: FONTS.regular },
-  empty: { fontSize: 13, fontFamily: FONTS.regular, paddingVertical: 8 },
+  content: { paddingTop: 14, gap: 10, paddingBottom: 32 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  iconBox: { width: 40, height: 40, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  sectionTitle: { ...DESIGN_TYPOGRAPHY.titleLg },
+  link: { ...DESIGN_TYPOGRAPHY.labelMd },
+  rowCard: { gap: 4 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  cardTitle: { ...DESIGN_TYPOGRAPHY.titleMd },
+  meta: { ...DESIGN_TYPOGRAPHY.bodySm, marginTop: 2 },
 });

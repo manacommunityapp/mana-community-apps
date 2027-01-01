@@ -1,18 +1,29 @@
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useAppTheme } from '@/context/ThemeContext';
-import { COLORS, FONTS, RADIUS, SPACING } from '@/constants/config';
+import { DESIGN_TYPOGRAPHY } from '@/constants/config';
+import { APP_ACCENTS } from '@/constants/theme';
 import { workforceAccessService } from '@/services/workforceAccessService';
 import { freshVendorService } from '@/services/freshVendorService';
 import { homeServicesService } from '@/services/homeServicesService';
 import { mobilityDriverService } from '@/services/mobilityService';
+import { OfflineBanner } from '@/components/common/OfflineBanner';
+import {
+  ManaAppScreen,
+  ManaBadge,
+  ManaCard,
+  ManaSkeletonCard,
+  ManaStateCard,
+  ManaTopBar,
+  useResponsiveLayout,
+} from '@/components/ui';
 
 export default function FieldJobsScreen() {
   const router = useRouter();
-  const { palette } = useAppTheme();
+  const { palette, isDark } = useAppTheme();
+  const { gutter } = useResponsiveLayout();
   const { user } = useAuth();
 
   const { data: access } = useQuery({
@@ -49,101 +60,118 @@ export default function FieldJobsScreen() {
   };
 
   const loading = loadingDeliveries || loadingJobs;
+  const linkColor = isDark ? palette.primary : APP_ACCENTS.field.accent;
 
   return (
-    <SafeAreaView style={[s.screen, { backgroundColor: palette.appBg }]} edges={['top']}>
-      <View style={s.header}>
-        <Text style={[s.title, { color: palette.text }]}>My Jobs</Text>
-        <Text style={[s.sub, { color: palette.textSecondary }]}>Server-assigned rides, deliveries &amp; visits</Text>
-      </View>
+    <ManaAppScreen>
+      <ManaTopBar
+        title="My Jobs"
+        subtitle="Rides, deliveries & service visits"
+        accentColor={APP_ACCENTS.field.accent}
+        icon="briefcase"
+        onSosPress={() => router.push('/healthguard/sos')}
+      />
+      <OfflineBanner />
 
       <ScrollView
-        contentContainerStyle={s.content}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={COLORS.primary} />}
+        contentContainerStyle={[s.content, { paddingHorizontal: gutter }]}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={APP_ACCENTS.field.accent} />}
       >
-        {activeTrip && (
-          <TouchableOpacity
-            style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        {activeTrip ? (
+          <ManaCard
+            variant="accent"
+            accentBorderColor={APP_ACCENTS.field.accent}
             onPress={() => router.push('/mobility/driver')}
+            style={s.card}
           >
-            <Text style={[s.cardTitle, { color: palette.text }]}>Active Ride · {activeTrip.status}</Text>
+            <View style={s.rowBetween}>
+              <Text style={[s.cardTitle, { color: palette.text }]}>Active Ride</Text>
+              <ManaBadge variant="info" label={activeTrip.status} />
+            </View>
             <Text style={[s.sub, { color: palette.textSecondary }]}>
               {activeTrip.pickup?.address} → {activeTrip.destination?.address}
             </Text>
-          </TouchableOpacity>
-        )}
+          </ManaCard>
+        ) : null}
 
         <View style={s.rowHead}>
           <Text style={[s.sectionTitle, { color: palette.text }]}>Deliveries ({deliveries.length})</Text>
-          {canDeliver && (
-            <View style={{ flexDirection: 'row', gap: 12 }}>
+          {canDeliver ? (
+            <View style={{ flexDirection: 'row', gap: 14 }}>
               <TouchableOpacity onPress={() => router.push('/delivery/field-run' as never)}>
-                <Text style={s.link}>Load Scan</Text>
+                <Text style={[s.link, { color: linkColor }]}>Load Scan</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => router.push('/vendor/fresh/delivery-run')}>
-                <Text style={s.link}>Open Run</Text>
+                <Text style={[s.link, { color: linkColor }]}>Open Run</Text>
               </TouchableOpacity>
             </View>
-          )}
+          ) : null}
         </View>
-        {deliveries.length === 0 ? (
-          <Text style={[s.empty, { color: palette.textSecondary }]}>No assigned deliveries.</Text>
+
+        {loadingDeliveries ? (
+          <ManaSkeletonCard />
+        ) : deliveries.length === 0 ? (
+          <ManaStateCard
+            kind="empty"
+            icon="bicycle-outline"
+            title="No assigned deliveries"
+            message="Deliveries assigned to your shift will appear here."
+          />
         ) : (
           deliveries.slice(0, 6).map((d) => (
-            <TouchableOpacity
-              key={d.groupId}
-              style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
-              onPress={() => router.push('/vendor/fresh/delivery-run')}
-            >
-              <Text style={[s.cardTitle, { color: palette.text }]}>
-                {d.orderNumber} · {d.customerName || 'Resident'}
-              </Text>
-              <Text style={[s.sub, { color: palette.textSecondary }]}>
-                {d.address || 'Address pending'} · {d.status}
-              </Text>
-            </TouchableOpacity>
+            <ManaCard key={d.groupId} onPress={() => router.push('/vendor/fresh/delivery-run')} style={s.card}>
+              <View style={s.rowBetween}>
+                <Text style={[s.cardTitle, { color: palette.text }]}>
+                  {d.orderNumber} · {d.customerName || 'Resident'}
+                </Text>
+                <ManaBadge variant={d.status === 'DELIVERED' ? 'success' : 'warning'} label={d.status} />
+              </View>
+              <Text style={[s.sub, { color: palette.textMuted }]}>{d.address || 'Address pending'}</Text>
+            </ManaCard>
           ))
         )}
 
         <View style={s.rowHead}>
           <Text style={[s.sectionTitle, { color: palette.text }]}>Service Visits ({techJobs.length})</Text>
           <TouchableOpacity onPress={() => router.push('/home-services/provider-deck')}>
-            <Text style={s.link}>Open Deck</Text>
+            <Text style={[s.link, { color: linkColor }]}>Open Deck</Text>
           </TouchableOpacity>
         </View>
+
         {loading ? (
-          <ActivityIndicator color={COLORS.primary} />
+          <ManaSkeletonCard />
         ) : techJobs.length === 0 ? (
-          <Text style={[s.empty, { color: palette.textSecondary }]}>No assigned technician visits.</Text>
+          <ManaStateCard
+            kind="empty"
+            icon="construct-outline"
+            title="No service visits"
+            message="Assigned home service technician visits appear here."
+          />
         ) : (
           techJobs.slice(0, 6).map((j) => (
-            <TouchableOpacity
-              key={j.id}
-              style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
-              onPress={() => router.push('/home-services/provider-deck')}
-            >
-              <Text style={[s.cardTitle, { color: palette.text }]}>{j.category}</Text>
-              <Text style={[s.sub, { color: palette.textSecondary }]}>
-                {j.flat || j.providerName || 'Visit'} · {j.timeSlot} · {j.status}
-              </Text>
-            </TouchableOpacity>
+            <ManaCard key={j.id} onPress={() => router.push('/home-services/provider-deck')} style={s.card}>
+              <View style={s.rowBetween}>
+                <Text style={[s.cardTitle, { color: palette.text }]} numberOfLines={1}>
+                  {j.category || j.issue || `Job #${j.id}`}
+                </Text>
+                <ManaBadge variant="info" label={j.status} />
+              </View>
+              <Text style={[s.sub, { color: palette.textMuted }]}>{j.flat || 'Community visit'}</Text>
+            </ManaCard>
           ))
         )}
       </ScrollView>
-    </SafeAreaView>
+    </ManaAppScreen>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1 },
-  header: { paddingHorizontal: SPACING.md, paddingVertical: 12 },
-  title: { fontSize: 20, fontFamily: FONTS.bold },
-  sub: { fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
-  content: { padding: SPACING.md, paddingTop: 4, gap: 10, paddingBottom: 32 },
-  rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
-  sectionTitle: { fontSize: 15, fontFamily: FONTS.bold },
-  link: { fontSize: 13, fontFamily: FONTS.semiBold, color: COLORS.primary },
-  card: { padding: 14, borderRadius: RADIUS.lg, borderWidth: 1, gap: 4 },
-  cardTitle: { fontSize: 14, fontFamily: FONTS.bold },
-  empty: { fontSize: 13, fontFamily: FONTS.regular, paddingVertical: 6 },
+  content: { paddingTop: 14, gap: 10, paddingBottom: 32 },
+  rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  sectionTitle: { ...DESIGN_TYPOGRAPHY.titleLg },
+  link: { ...DESIGN_TYPOGRAPHY.labelMd },
+  card: { gap: 4 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  cardTitle: { ...DESIGN_TYPOGRAPHY.titleMd, flex: 1 },
+  sub: { ...DESIGN_TYPOGRAPHY.bodySm },
 });

@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { offlineSyncService } from '@/services/offlineSyncService';
-import { SPACING } from '@/constants/config';
+import { useAppTheme } from '@/context/ThemeContext';
+import { DESIGN_TYPOGRAPHY, SPACING } from '@/constants/config';
 
 export const OfflineBanner: React.FC = () => {
+  const { palette } = useAppTheme();
   const [online, setOnline] = useState(offlineSyncService.isOnline);
 
   useEffect(() => {
@@ -17,26 +19,32 @@ export const OfflineBanner: React.FC = () => {
   if (online) return null;
 
   return (
-    <View style={styles.banner}>
-      <Ionicons name="cloud-offline" size={16} color="#FFFFFF" />
-      <Text style={styles.bannerText}>Offline mode — cached data active</Text>
+    <View
+      accessibilityRole="text"
+      style={[
+        styles.banner,
+        { backgroundColor: palette.warningLight, borderBottomColor: palette.border },
+      ]}
+    >
+      <Ionicons name="cloud-offline-outline" size={16} color={palette.onWarningContainer} />
+      <Text style={[styles.bannerText, { color: palette.onWarningContainer }]}>
+        Offline mode — cached data active
+      </Text>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   banner: {
-    backgroundColor: '#F59E0B',
-    paddingVertical: 6,
+    paddingVertical: 8,
     paddingHorizontal: SPACING.md,
+    borderBottomWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
   bannerText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
+    ...DESIGN_TYPOGRAPHY.labelMd,
   },
 });

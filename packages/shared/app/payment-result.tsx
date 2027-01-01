@@ -1,9 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SHADOWS } from '@/constants/config';
+import { useAppTheme } from '@/context/ThemeContext';
+import { DESIGN_TYPOGRAPHY, RADIUS } from '@/constants/config';
 import { PaymentStatusBadge } from '@/components/payment/PaymentStatusBadge';
+import { ManaBadge, ManaButton, ManaCard, ManaTopBar } from '@/components/ui';
 
 export default function PaymentResultScreen() {
   const {
@@ -20,158 +23,189 @@ export default function PaymentResultScreen() {
     message?: string;
   }>();
   const router = useRouter();
+  const { palette } = useAppTheme();
 
-  const isSuccess  = status === 'SUCCESS' || status === 'PAID';
-  const isPending  = status === 'PENDING' || status === 'INITIATED';
-  const isFailed   = status === 'FAILED';
+  const isSuccess = status === 'SUCCESS' || status === 'PAID';
+  const isPending = status === 'PENDING' || status === 'INITIATED';
+  const isFailed = status === 'FAILED';
 
-  const icon: any = isSuccess ? 'checkmark-circle' : isPending ? 'time-outline' : 'close-circle';
-  const iconColor = isSuccess ? '#16A34A' : isPending ? '#B45309' : '#DC2626';
+  const icon: keyof typeof Ionicons.glyphMap = isSuccess
+    ? 'checkmark-circle'
+    : isPending
+    ? 'time'
+    : 'close-circle';
+
+  const statusColors = isSuccess
+    ? { bg: palette.successLight, fg: palette.onSuccessContainer }
+    : isPending
+    ? { bg: palette.warningLight, fg: palette.onWarningContainer }
+    : { bg: palette.dangerLight, fg: palette.onErrorContainer };
+
+  const parsedAmount = grossAmount ? Number(grossAmount) : 0;
 
   return (
-    <>
-      <Stack.Screen options={{ title: 'Payment Result', headerShown: true }} />
-      <View style={s.container}>
-        <View style={s.card}>
-          <Ionicons name={icon} size={64} color={iconColor} />
+    <SafeAreaView style={[s.root, { backgroundColor: palette.appBg }]} edges={['top', 'bottom']}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ManaTopBar
+        title="Payment Receipt"
+        subtitle={orderId ? `Order #${orderId}` : 'Transaction summary'}
+        onBack={() => router.back()}
+      />
+      <ScrollView contentContainerStyle={s.container}>
+        <ManaCard style={s.card}>
+          <View style={[s.iconCircle, { backgroundColor: statusColors.bg }]}>
+            <Ionicons name={icon} size={42} color={statusColors.fg} />
+          </View>
 
           <PaymentStatusBadge status={status} style={s.badge} />
 
-          <Text style={s.title}>
-            {isSuccess  ? 'Payment Successful!'  :
-             isPending  ? 'Payment Pending'       :
-             isFailed   ? 'Payment Failed'        :
-             'Payment ' + status}
+          <Text style={[s.title, { color: palette.text }]}>
+            {isSuccess
+              ? 'Payment Successful'
+              : isPending
+              ? 'Payment Pending'
+              : isFailed
+              ? 'Payment Failed'
+              : `Payment ${status ?? ''}`}
           </Text>
 
-          {grossAmount && Number(grossAmount) > 0 ? (
-            <Text style={s.amount}>₹{Number(grossAmount).toLocaleString()}</Text>
+          {parsedAmount > 0 ? (
+            <Text style={[s.amount, { color: palette.primary }]}>
+              ₹{parsedAmount.toLocaleString('en-IN')}
+            </Text>
           ) : null}
 
-          {gateway ? (
-            <Text style={s.sub}>via {gateway}</Text>
-          ) : null}
+          <View style={[s.metaBox, { backgroundColor: palette.surfaceSubtle, borderColor: palette.border }]}>
+            {gateway ? (
+              <View style={s.metaRow}>
+                <Text style={[s.metaLabel, { color: palette.textMuted }]}>Payment method</Text>
+                <Text style={[s.metaValue, { color: palette.text }]}>{gateway}</Text>
+              </View>
+            ) : null}
+            {orderId ? (
+              <View style={s.metaRow}>
+                <Text style={[s.metaLabel, { color: palette.textMuted }]}>Reference ID</Text>
+                <Text style={[s.metaValue, { color: palette.text }]}>#{orderId}</Text>
+              </View>
+            ) : null}
+            <View style={s.metaRow}>
+              <Text style={[s.metaLabel, { color: palette.textMuted }]}>Status</Text>
+              <ManaBadge
+                variant={isSuccess ? 'success' : isPending ? 'warning' : 'error'}
+                label={isSuccess ? 'Confirmed' : isPending ? 'Processing' : 'Failed'}
+              />
+            </View>
+          </View>
 
           {isPending ? (
-            <View style={s.infoBox}>
-              <Ionicons name="information-circle-outline" size={16} color="#B45309" />
-              <Text style={s.infoText}>
-                Your payment is being processed. You will receive a confirmation shortly.
+            <View style={[s.infoBox, { backgroundColor: palette.warningLight }]}>
+              <Ionicons name="information-circle" size={18} color={palette.onWarningContainer} />
+              <Text style={[s.infoText, { color: palette.onWarningContainer }]}>
+                Your payment is being processed. Confirmation will update automatically once settled.
               </Text>
             </View>
           ) : null}
 
           {message ? (
-            <Text style={[s.sub, isFailed && { color: '#DC2626' }]}>{message}</Text>
+            <Text style={[s.sub, { color: isFailed ? palette.danger : palette.textSecondary }]}>
+              {message}
+            </Text>
           ) : null}
+        </ManaCard>
 
-          {orderId ? (
-            <Text style={s.orderIdText}>Order #{orderId}</Text>
+        <View style={s.actions}>
+          <ManaButton
+            label="Done"
+            onPress={() => router.back()}
+            variant="primary"
+            fullWidth
+          />
+          {isSuccess ? (
+            <ManaButton
+              label="Go to Home"
+              onPress={() => router.replace('/')}
+              variant="secondary"
+              fullWidth
+            />
           ) : null}
         </View>
-
-        <TouchableOpacity style={s.doneBtn} onPress={() => router.back()}>
-          <Text style={s.doneBtnText}>Done</Text>
-        </TouchableOpacity>
-
-        {isSuccess ? (
-          <TouchableOpacity style={s.homeBtn} onPress={() => router.replace('/')}>
-            <Text style={s.homeBtnText}>Go to Home</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-    </>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
+  },
+  container: {
+    padding: 16,
     gap: 16,
-    backgroundColor: COLORS.background,
+    paddingBottom: 32,
   },
   card: {
-    width: '100%',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl,
-    padding: 32,
     alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.md,
+    gap: 12,
+    paddingVertical: 24,
+  },
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: RADIUS.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   badge: {
-    transform: [{ scale: 1.2 }],
-    marginTop: 4,
+    marginTop: 2,
   },
   title: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: COLORS.text,
+    ...DESIGN_TYPOGRAPHY.headlineLg,
     textAlign: 'center',
-    marginTop: 6,
   },
   amount: {
-    fontSize: 28,
-    fontWeight: '900',
-    color: COLORS.primary,
+    fontSize: 30,
+    lineHeight: 36,
+    fontFamily: 'Outfit-Bold',
+    fontVariant: ['tabular-nums'],
+  },
+  metaBox: {
+    width: '100%',
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+    marginTop: 4,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  metaLabel: {
+    ...DESIGN_TYPOGRAPHY.bodySm,
+  },
+  metaValue: {
+    ...DESIGN_TYPOGRAPHY.labelMd,
+    fontVariant: ['tabular-nums'],
   },
   sub: {
-    fontSize: 14,
-    color: COLORS.textMuted,
+    ...DESIGN_TYPOGRAPHY.bodyMd,
     textAlign: 'center',
   },
   infoBox: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: '#FEF3C7',
     padding: 12,
     borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    marginTop: 4,
   },
   infoText: {
-    fontSize: 13,
-    color: '#92400E',
+    ...DESIGN_TYPOGRAPHY.bodySm,
     flex: 1,
-    lineHeight: 18,
   },
-  orderIdText: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    marginTop: 4,
-  },
-  doneBtn: {
-    width: '100%',
-    backgroundColor: COLORS.primary,
-    paddingVertical: 16,
-    borderRadius: RADIUS.xl,
-    alignItems: 'center',
-    ...SHADOWS.sm,
-  },
-  doneBtnText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  homeBtn: {
-    width: '100%',
-    backgroundColor: COLORS.surfaceAlt,
-    paddingVertical: 14,
-    borderRadius: RADIUS.xl,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  homeBtnText: {
-    color: COLORS.text,
-    fontSize: 15,
-    fontWeight: '700',
+  actions: {
+    gap: 10,
   },
 });

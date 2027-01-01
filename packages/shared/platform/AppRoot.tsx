@@ -168,6 +168,18 @@ function ThemedStatusBar() {
   return <StatusBar style={palette.statusBar} />;
 }
 
+function ThemedStack() {
+  const { palette } = useAppTheme();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: palette.appBg },
+      }}
+    />
+  );
+}
+
 /** Covers the app when the signed-in account has none of the roles it serves. */
 function WrongAppOverlay() {
   const { isAuthenticated, isPending, roles, workforceCapabilities, workforceLoaded, logout } = useAuth();
@@ -210,7 +222,7 @@ function RootLayout() {
           <AuthGuard />
           <ThemedStatusBar />
           {/* Screens are discovered from the app's own app/ folder. */}
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FAF8FF' } }} />
+          <ThemedStack />
           <WrongAppOverlay />
         </QueryClientProvider>
         </TenantProvider>

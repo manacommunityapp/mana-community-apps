@@ -1,17 +1,27 @@
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useAppTheme } from '@/context/ThemeContext';
-import { COLORS, FONTS, RADIUS, SPACING } from '@/constants/config';
+import { DESIGN_TYPOGRAPHY } from '@/constants/config';
+import { APP_ACCENTS } from '@/constants/theme';
 import { workforceAccessService } from '@/services/workforceAccessService';
 import { mobilityDriverService } from '@/services/mobilityService';
 import { freshVendorService } from '@/services/freshVendorService';
+import { OfflineBanner } from '@/components/common/OfflineBanner';
+import {
+  ManaAppScreen,
+  ManaButton,
+  ManaCard,
+  ManaSkeletonCard,
+  ManaTopBar,
+  useResponsiveLayout,
+} from '@/components/ui';
 
 export default function FieldEarningsScreen() {
   const router = useRouter();
   const { palette } = useAppTheme();
+  const { gutter } = useResponsiveLayout();
   const { user } = useAuth();
 
   const { data: access } = useQuery({
@@ -42,65 +52,69 @@ export default function FieldEarningsScreen() {
     .reduce((sum, d) => sum + (d.cashToCollect ?? 0), 0);
 
   return (
-    <SafeAreaView style={[s.screen, { backgroundColor: palette.appBg }]} edges={['top']}>
-      <View style={s.header}>
-        <Text style={[s.title, { color: palette.text }]}>Field Earnings</Text>
-        <Text style={[s.sub, { color: palette.textSecondary }]}>Driver payouts &amp; cash-on-delivery reconciliation</Text>
-      </View>
+    <ManaAppScreen>
+      <ManaTopBar
+        title="Field Earnings"
+        subtitle="Driver payouts & cash-on-delivery"
+        accentColor={APP_ACCENTS.field.accent}
+        icon="wallet"
+        onSosPress={() => router.push('/healthguard/sos')}
+      />
+      <OfflineBanner />
 
-      <ScrollView contentContainerStyle={s.content}>
+      <ScrollView contentContainerStyle={[s.content, { paddingHorizontal: gutter }]}>
         {loadingDriver ? (
-          <ActivityIndicator color={COLORS.primary} />
+          <ManaSkeletonCard />
         ) : driverEarnings ? (
-          <View style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <ManaCard style={s.card}>
             <Text style={[s.cardTitle, { color: palette.text }]}>Cab Earnings Summary</Text>
-            <Text style={[s.metric, { color: '#059669' }]}>₹{driverEarnings.todayEarnings.toLocaleString()}</Text>
-            <Text style={[s.sub, { color: palette.textSecondary }]}>
-              {driverEarnings.totalTrips} total trips · Month ₹{driverEarnings.monthEarnings.toLocaleString()} · Pending ₹{driverEarnings.pendingSettlement.toLocaleString()}
+            <Text style={[s.metric, { color: palette.success }]}>
+              ₹{driverEarnings.todayEarnings.toLocaleString('en-IN')}
             </Text>
-            <TouchableOpacity style={s.btn} onPress={() => router.push('/mobility/driver')}>
-              <Text style={s.btnText}>Open Driver Console</Text>
-            </TouchableOpacity>
-          </View>
+            <Text style={[s.sub, { color: palette.textMuted }]}>
+              {driverEarnings.totalTrips} total trips · Month ₹{driverEarnings.monthEarnings.toLocaleString('en-IN')} · Pending ₹{driverEarnings.pendingSettlement.toLocaleString('en-IN')}
+            </Text>
+            <ManaButton
+              label="Open Driver Console"
+              accentColor={APP_ACCENTS.field.accent}
+              onPress={() => router.push('/mobility/driver')}
+              fullWidth
+            />
+          </ManaCard>
         ) : (
-          <View style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <ManaCard style={s.card}>
             <Text style={[s.cardTitle, { color: palette.text }]}>Driver Account</Text>
-            <Text style={[s.sub, { color: palette.textSecondary }]}>
+            <Text style={[s.sub, { color: palette.textMuted }]}>
               Complete driver onboarding if you also operate cab or bike rides.
             </Text>
-            <TouchableOpacity style={s.btn} onPress={() => router.push('/mobility/driver/onboard')}>
-              <Text style={s.btnText}>Driver Onboarding</Text>
-            </TouchableOpacity>
-          </View>
+            <ManaButton
+              label="Driver Onboarding"
+              accentColor={APP_ACCENTS.field.accent}
+              onPress={() => router.push('/mobility/driver/onboard')}
+              fullWidth
+            />
+          </ManaCard>
         )}
 
-        <View style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <ManaCard style={s.card}>
           <Text style={[s.cardTitle, { color: palette.text }]}>Fresh Cash-on-Delivery Due</Text>
-          <Text style={[s.metric, { color: COLORS.primary }]}>₹{codToCollect.toLocaleString()}</Text>
-          <Text style={[s.sub, { color: palette.textSecondary }]}>
+          <Text style={[s.metric, { color: palette.primary }]}>₹{codToCollect.toLocaleString('en-IN')}</Text>
+          <Text style={[s.sub, { color: palette.textMuted }]}>
             Pending across {deliveries.filter((d) => d.status !== 'DELIVERED').length} active delivery stops
           </Text>
-        </View>
+        </ManaCard>
       </ScrollView>
-    </SafeAreaView>
+    </ManaAppScreen>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1 },
-  header: { paddingHorizontal: SPACING.md, paddingVertical: 12 },
-  title: { fontSize: 20, fontFamily: FONTS.bold },
-  sub: { fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
-  content: { padding: SPACING.md, paddingTop: 4, gap: 12, paddingBottom: 32 },
-  card: { padding: 16, borderRadius: RADIUS.lg, borderWidth: 1, gap: 6 },
-  cardTitle: { fontSize: 15, fontFamily: FONTS.bold },
-  metric: { fontSize: 26, fontFamily: FONTS.bold, marginTop: 2 },
-  btn: {
-    marginTop: 8,
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    paddingVertical: 10,
-    alignItems: 'center',
+  content: { paddingTop: 14, gap: 12, paddingBottom: 32 },
+  card: { gap: 8 },
+  cardTitle: { ...DESIGN_TYPOGRAPHY.titleMd },
+  metric: {
+    ...DESIGN_TYPOGRAPHY.displayLg,
+    fontVariant: ['tabular-nums'],
   },
-  btnText: { color: '#FFFFFF', fontSize: 13, fontFamily: FONTS.bold },
+  sub: { ...DESIGN_TYPOGRAPHY.bodySm },
 });

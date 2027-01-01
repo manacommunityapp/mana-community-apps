@@ -1,17 +1,20 @@
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useAppTheme } from '@/context/ThemeContext';
-import { COLORS, FONTS, RADIUS, SPACING } from '@/constants/config';
+import { DESIGN_TYPOGRAPHY } from '@/constants/config';
+import { APP_ACCENTS } from '@/constants/theme';
 import { workforceAccessService } from '@/services/workforceAccessService';
 import { freshVendorService } from '@/services/freshVendorService';
 import { mobilityDriverService } from '@/services/mobilityService';
+import { OfflineBanner } from '@/components/common/OfflineBanner';
+import { ManaAppScreen, ManaBadge, ManaCard, ManaStateCard, ManaTopBar, useResponsiveLayout } from '@/components/ui';
 
 export default function FieldRouteScreen() {
   const router = useRouter();
   const { palette } = useAppTheme();
+  const { gutter } = useResponsiveLayout();
   const { user } = useAuth();
 
   const { data: access } = useQuery({
@@ -40,68 +43,70 @@ export default function FieldRouteScreen() {
   const pendingDrops = deliveries.filter((d) => d.status !== 'DELIVERED');
 
   return (
-    <SafeAreaView style={[s.screen, { backgroundColor: palette.appBg }]} edges={['top']}>
-      <View style={s.header}>
-        <Text style={[s.title, { color: palette.text }]}>Route &amp; Stops</Text>
-        <Text style={[s.sub, { color: palette.textSecondary }]}>Ordered stops for active trips and deliveries</Text>
-      </View>
+    <ManaAppScreen>
+      <ManaTopBar
+        title="Route & Stops"
+        subtitle="Ordered stops for active trips and deliveries"
+        accentColor={APP_ACCENTS.field.accent}
+        icon="map"
+        onSosPress={() => router.push('/healthguard/sos')}
+      />
+      <OfflineBanner />
 
-      <ScrollView contentContainerStyle={s.content}>
-        {activeTrip && (
-          <TouchableOpacity
-            style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            onPress={() => router.push('/mobility/driver')}
-          >
-            <Text style={[s.badge, { color: COLORS.primary }]}>ACTIVE CAB TRIP</Text>
+      <ScrollView contentContainerStyle={[s.content, { paddingHorizontal: gutter }]}>
+        {activeTrip ? (
+          <ManaCard onPress={() => router.push('/mobility/driver')} style={s.card}>
+            <ManaBadge variant="info" label="Active cab trip" icon="car-outline" />
             <Text style={[s.cardTitle, { color: palette.text }]}>Pickup: {activeTrip.pickup?.address}</Text>
-            <Text style={[s.sub, { color: palette.textSecondary }]}>Dropoff: {activeTrip.destination?.address}</Text>
-          </TouchableOpacity>
-        )}
+            <Text style={[s.sub, { color: palette.textMuted }]}>Dropoff: {activeTrip.destination?.address}</Text>
+          </ManaCard>
+        ) : null}
 
-        <TouchableOpacity
-          style={[s.card, { backgroundColor: palette.surface, borderColor: '#0284C7' }]}
+        <ManaCard
+          variant="accent"
+          accentBorderColor={APP_ACCENTS.field.accent}
           onPress={() => router.push('/delivery/field-run' as never)}
+          style={s.card}
         >
-          <Text style={[s.badge, { color: '#0284C7' }]}>LOAD SCAN &amp; HANDOVER</Text>
+          <ManaBadge variant="info" label="Load scan & handover" icon="scan-outline" />
           <Text style={[s.cardTitle, { color: palette.text }]}>Open Package Load Scanner &amp; Delivery Proof</Text>
-          <Text style={[s.sub, { color: palette.textSecondary }]}>Reconcile expected vs scanned parcels before leaving</Text>
-        </TouchableOpacity>
+          <Text style={[s.sub, { color: palette.textMuted }]}>Reconcile expected vs scanned parcels before leaving</Text>
+        </ManaCard>
 
         <Text style={[s.sectionTitle, { color: palette.text }]}>Remaining Delivery Stops ({pendingDrops.length})</Text>
         {pendingDrops.length === 0 ? (
-          <Text style={[s.empty, { color: palette.textSecondary }]}>No pending delivery stops on your route.</Text>
+          <ManaStateCard
+            kind="empty"
+            icon="map-outline"
+            title="No pending stops"
+            message="Pending delivery stops for your current route will appear here."
+          />
         ) : (
           pendingDrops.map((stop, idx) => (
-            <TouchableOpacity
-              key={stop.groupId}
-              style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
-              onPress={() => router.push('/vendor/fresh/delivery-run')}
-            >
-              <Text style={[s.cardTitle, { color: palette.text }]}>
-                Stop {idx + 1} · {stop.address || stop.customerName || stop.orderNumber}
-              </Text>
-              <Text style={[s.sub, { color: palette.textSecondary }]}>
+            <ManaCard key={stop.groupId} onPress={() => router.push('/vendor/fresh/delivery-run')} style={s.card}>
+              <View style={s.rowBetween}>
+                <Text style={[s.cardTitle, { color: palette.text }]}>
+                  Stop {idx + 1} · {stop.address || stop.customerName || stop.orderNumber}
+                </Text>
+                {stop.handoverLocked ? <ManaBadge variant="warning" label="Locked 15m" /> : null}
+              </View>
+              <Text style={[s.sub, { color: palette.textMuted }]}>
                 Slot: {stop.slot || 'Anytime'}
                 {stop.cashToCollect != null && stop.cashToCollect > 0 ? ` · Collect ₹${stop.cashToCollect}` : ''}
-                {stop.handoverLocked ? ' · Locked for 15 min' : ''}
               </Text>
-            </TouchableOpacity>
+            </ManaCard>
           ))
         )}
       </ScrollView>
-    </SafeAreaView>
+    </ManaAppScreen>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1 },
-  header: { paddingHorizontal: SPACING.md, paddingVertical: 12 },
-  title: { fontSize: 20, fontFamily: FONTS.bold },
-  sub: { fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
-  content: { padding: SPACING.md, paddingTop: 4, gap: 10, paddingBottom: 32 },
-  sectionTitle: { fontSize: 15, fontFamily: FONTS.bold, marginTop: 6 },
-  badge: { fontSize: 10, fontFamily: FONTS.bold },
-  card: { padding: 14, borderRadius: RADIUS.lg, borderWidth: 1, gap: 4 },
-  cardTitle: { fontSize: 14, fontFamily: FONTS.bold },
-  empty: { fontSize: 13, fontFamily: FONTS.regular, paddingVertical: 8 },
+  content: { paddingTop: 14, gap: 10, paddingBottom: 32 },
+  sectionTitle: { ...DESIGN_TYPOGRAPHY.titleLg, marginTop: 4 },
+  card: { gap: 6 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  cardTitle: { ...DESIGN_TYPOGRAPHY.titleMd, flex: 1 },
+  sub: { ...DESIGN_TYPOGRAPHY.bodySm },
 });

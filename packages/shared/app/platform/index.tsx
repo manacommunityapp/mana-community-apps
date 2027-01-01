@@ -1,16 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   formatMs,
   platformControlService,
-  statusColor,
   type PlatformOpsOverview,
   type PlatformSnapshot,
 } from '@/services/platformControlService';
-import { COLORS } from '@/constants/config';
+import { useAppTheme } from '@/context/ThemeContext';
+import {
+  ManaBadge,
+  ManaCard,
+  ManaMetricTile,
+  ManaSkeletonCard,
+  ManaStateCard,
+} from '@/components/ui';
+
+function statusBadgeVariant(status?: string | null): 'success' | 'warning' | 'error' | 'neutral' {
+  const s = (status ?? 'UNKNOWN').toUpperCase();
+  if (s === 'UP' || s === 'HEALTHY' || s === 'ACTIVE') return 'success';
+  if (s === 'DEGRADED' || s === 'WARNING') return 'warning';
+  if (s === 'DOWN' || s === 'CRITICAL' || s === 'FAILED') return 'error';
+  return 'neutral';
+}
 
 export default function PlatformHealthScreen() {
+  const { palette } = useAppTheme();
   const [overview, setOverview] = useState<PlatformOpsOverview | null>(null);
   const [snapshot, setSnapshot] = useState<PlatformSnapshot | null>(null);
   const [error, setError] = useState('');
@@ -43,61 +58,89 @@ export default function PlatformHealthScreen() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={COLORS.primary} />
-      </View>
+      <SafeAreaView edges={['bottom']} style={[styles.root, { backgroundColor: palette.appBg }]}>
+        <View style={styles.content}>
+          <ManaSkeletonCard />
+          <ManaSkeletonCard />
+        </View>
+      </SafeAreaView>
     );
   }
 
-  const badge = statusColor(overview?.overallStatus ?? 'UNKNOWN');
-
   return (
-    <SafeAreaView edges={['bottom']} style={styles.root}>
+    <SafeAreaView edges={['bottom']} style={[styles.root, { backgroundColor: palette.appBg }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
       >
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {error ? (
+          <ManaStateCard
+            kind="error"
+            title="Cluster telemetry unavailable"
+            message={error}
+            actionLabel="Retry"
+            onAction={() => void load(true)}
+          />
+        ) : null}
 
-        <View style={styles.card}>
+        <ManaCard style={styles.card}>
           <View style={styles.rowBetween}>
-            <Text style={styles.cardTitle}>Overall Status</Text>
-            <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-              <Text style={[styles.badgeText, { color: badge.fg }]}>{overview?.overallStatus ?? 'UNAVAILABLE'}</Text>
-            </View>
+            <Text style={[styles.cardTitle, { color: palette.text }]}>Overall Status</Text>
+            <ManaBadge
+              variant={statusBadgeVariant(overview?.overallStatus)}
+              label={overview?.overallStatus ?? 'UNAVAILABLE'}
+            />
           </View>
           <View style={styles.grid}>
-            <Metric label="P95 Latency" value={formatMs(overview?.clusterMetrics.p95LatencyMs ?? snapshot?.apiHealth.p95LatencyMs)} />
-            <Metric label="5xx Error Rate" value={overview ? `${overview.clusterMetrics.overallErrorRate.toFixed(2)}%` : 'Unavailable'} />
-            <Metric label="DB Pool" value={snapshot && snapshot.dbPool.maxPoolSize > 0 ? `${snapshot.dbPool.activeConnections}/${snapshot.dbPool.maxPoolSize}` : 'Unavailable'} />
-            <Metric label="Outbox Backlog" value={snapshot ? `${snapshot.jobStats.pendingOutbox} pending` : 'Unavailable'} />
+            <ManaMetricTile
+              label="P95 Latency"
+              value={formatMs(overview?.clusterMetrics.p95LatencyMs ?? snapshot?.apiHealth.p95LatencyMs)}
+            />
+            <ManaMetricTile
+              label="5xx Error Rate"
+              value={overview ? `${overview.clusterMetrics.overallErrorRate.toFixed(2)}%` : 'Unavailable'}
+              tone={overview && overview.clusterMetrics.overallErrorRate > 1 ? 'danger' : 'default'}
+            />
           </View>
-        </View>
+          <View style={styles.grid}>
+            <ManaMetricTile
+              label="DB Pool"
+              value={
+                snapshot && snapshot.dbPool.maxPoolSize > 0
+                  ? `${snapshot.dbPool.activeConnections}/${snapshot.dbPool.maxPoolSize}`
+                  : 'Unavailable'
+              }
+            />
+            <ManaMetricTile
+              label="Outbox Backlog"
+              value={snapshot ? `${snapshot.jobStats.pendingOutbox} pending` : 'Unavailable'}
+            />
+          </View>
+        </ManaCard>
 
         {overview?.telemetryNotes?.length ? (
-          <View style={styles.noteBox}>
-            <Text style={styles.noteTitle}>Unavailable Telemetry</Text>
-            <Text style={styles.noteBody}>{overview.telemetryNotes.slice(0, 3).join(' ')}</Text>
+          <View style={[styles.noteBox, { backgroundColor: palette.warningLight }]}>
+            <Text style={[styles.noteTitle, { color: palette.onWarningContainer }]}>Unavailable Telemetry</Text>
+            <Text style={[styles.noteBody, { color: palette.onWarningContainer }]}>
+              {overview.telemetryNotes.slice(0, 3).join(' ')}
+            </Text>
           </View>
         ) : null}
 
-        <Text style={styles.sectionTitle}>Services ({overview?.services.length ?? 0})</Text>
-        {(overview?.services ?? []).map((svc) => {
-          const c = statusColor(svc.status);
-          return (
-            <View key={svc.id} style={styles.card}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.itemTitle}>{svc.name}</Text>
-                <View style={[styles.badge, { backgroundColor: c.bg }]}>
-                  <Text style={[styles.badgeText, { color: c.fg }]}>{svc.status}</Text>
-                </View>
-              </View>
-              <Text style={styles.meta}>:{svc.port} · {formatMs(svc.latencyMs)} · {svc.details}</Text>
+        <Text style={[styles.sectionTitle, { color: palette.text }]}>Services ({overview?.services.length ?? 0})</Text>
+        {(overview?.services ?? []).map((svc) => (
+          <ManaCard key={svc.id} style={styles.card}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.itemTitle, { color: palette.text }]}>{svc.name}</Text>
+              <ManaBadge variant={statusBadgeVariant(svc.status)} label={svc.status} />
             </View>
-          );
-        })}
+            <Text style={[styles.meta, { color: palette.textSecondary }]}>
+              :{svc.port} · {formatMs(svc.latencyMs)} · {svc.details}
+            </Text>
+          </ManaCard>
+        ))}
 
-        <Text style={styles.footer}>
+        <Text style={[styles.footer, { color: palette.textMuted }]}>
           DB ER Explorer, log exports, chaos experiments, and feature-flag editing stay on the desktop web portal.
         </Text>
       </ScrollView>
@@ -105,34 +148,18 @@ export default function PlatformHealthScreen() {
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.metric}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={styles.metricValue}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.background },
+  root: { flex: 1 },
   content: { padding: 16, gap: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background },
-  card: { backgroundColor: COLORS.surface, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: COLORS.border, gap: 8 },
+  card: { padding: 14, gap: 10 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: COLORS.text },
-  itemTitle: { fontSize: 14, fontWeight: '600', color: COLORS.text, flex: 1 },
-  meta: { fontSize: 12, color: COLORS.textSecondary },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  metric: { width: '47%', backgroundColor: COLORS.backgroundAlt, borderRadius: 8, padding: 10 },
-  metricLabel: { fontSize: 11, color: COLORS.textMuted },
-  metricValue: { fontSize: 15, fontWeight: '700', color: COLORS.text, marginTop: 2 },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: COLORS.text, marginTop: 4 },
-  noteBox: { backgroundColor: COLORS.warningLight, borderRadius: 10, padding: 12, gap: 4 },
-  noteTitle: { fontSize: 12, fontWeight: '700', color: COLORS.warningDark },
-  noteBody: { fontSize: 12, color: COLORS.warningDark },
-  errorText: { color: COLORS.error, fontSize: 13, fontWeight: '600' },
-  footer: { fontSize: 11, color: COLORS.textMuted, textAlign: 'center', marginTop: 8 },
+  cardTitle: { fontSize: 16, fontWeight: '700' },
+  itemTitle: { fontSize: 14, fontWeight: '600', flex: 1 },
+  meta: { fontSize: 12 },
+  grid: { flexDirection: 'row', gap: 10 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', marginTop: 4 },
+  noteBox: { borderRadius: 10, padding: 12, gap: 4 },
+  noteTitle: { fontSize: 12, fontWeight: '700' },
+  noteBody: { fontSize: 12 },
+  footer: { fontSize: 11, textAlign: 'center', marginTop: 8 },
 });

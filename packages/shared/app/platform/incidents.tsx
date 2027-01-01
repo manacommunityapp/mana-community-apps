@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   platformControlService,
-  statusColor,
   type PlatformAlertItem,
   type PlatformIncident,
 } from '@/services/platformControlService';
-import { COLORS } from '@/constants/config';
+import { useAppTheme } from '@/context/ThemeContext';
+import { APP_ACCENTS } from '@/constants/theme';
+import { ManaBadge, ManaButton, ManaCard, ManaSkeletonCard, ManaStateCard } from '@/components/ui';
+
+function sevVariant(severity?: string | null): 'error' | 'warning' | 'info' | 'neutral' {
+  const s = (severity ?? '').toUpperCase();
+  if (s === 'CRITICAL' || s === 'SEV1' || s === 'HIGH') return 'error';
+  if (s === 'WARNING' || s === 'SEV2' || s === 'MEDIUM') return 'warning';
+  if (s === 'INFO' || s === 'LOW') return 'info';
+  return 'neutral';
+}
 
 export default function PlatformIncidentsScreen() {
+  const { palette } = useAppTheme();
+  const accent = APP_ACCENTS.platform.accent;
   const [incidents, setIncidents] = useState<PlatformIncident[]>([]);
   const [alerts, setAlerts] = useState<PlatformAlertItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -64,83 +75,89 @@ export default function PlatformIncidentsScreen() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={COLORS.primary} />
-      </View>
+      <SafeAreaView edges={['bottom']} style={[styles.root, { backgroundColor: palette.appBg }]}>
+        <View style={styles.content}>
+          <ManaSkeletonCard />
+          <ManaSkeletonCard />
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView edges={['bottom']} style={styles.root}>
+    <SafeAreaView edges={['bottom']} style={[styles.root, { backgroundColor: palette.appBg }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
       >
-        <Text style={styles.sectionTitle}>Active Incidents ({incidents.length})</Text>
-        {incidents.length === 0 ? <Text style={styles.empty}>No active live-probe incidents.</Text> : incidents.map((inc) => {
-          const c = statusColor(inc.severity);
-          return (
-            <View key={inc.id} style={styles.card}>
+        <Text style={[styles.sectionTitle, { color: palette.text }]}>Active Incidents ({incidents.length})</Text>
+        {incidents.length === 0 ? (
+          <ManaStateCard
+            kind="empty"
+            icon="shield-checkmark-outline"
+            title="No active live-probe incidents"
+            message="All live gateway and service probes report healthy status."
+          />
+        ) : (
+          incidents.map((inc) => (
+            <ManaCard key={inc.id} style={styles.card}>
               <View style={styles.rowBetween}>
-                <Text style={styles.title}>{inc.title}</Text>
-                <View style={[styles.badge, { backgroundColor: c.bg }]}>
-                  <Text style={[styles.badgeText, { color: c.fg }]}>{inc.severity}</Text>
-                </View>
+                <Text style={[styles.title, { color: palette.text }]}>{inc.title}</Text>
+                <ManaBadge variant={sevVariant(inc.severity)} label={inc.severity} />
               </View>
-              <Text style={styles.body}>{inc.message}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                style={styles.actionBtn}
-                disabled={busyKey === inc.id}
+              <Text style={[styles.body, { color: palette.textSecondary }]}>{inc.message}</Text>
+              <ManaButton
+                label={busyKey === inc.id ? 'Acknowledging…' : inc.acknowledged ? 'Acknowledged' : 'Acknowledge'}
+                accentColor={accent}
+                loading={busyKey === inc.id}
+                disabled={inc.acknowledged || busyKey === inc.id}
                 onPress={() => void handleAck(inc)}
-              >
-                <Text style={styles.actionText}>{busyKey === inc.id ? 'Acknowledging…' : 'Acknowledge'}</Text>
-              </TouchableOpacity>
-            </View>
-          );
-        })}
+              />
+            </ManaCard>
+          ))
+        )}
 
-        <Text style={styles.sectionTitle}>Persisted Platform Alerts ({alerts.length})</Text>
-        {alerts.length === 0 ? <Text style={styles.empty}>No open platform alerts.</Text> : alerts.map((alert) => {
-          const c = statusColor(alert.severity);
-          const key = `alert-${alert.id}`;
-          return (
-            <View key={key} style={styles.card}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.title}>{alert.title}</Text>
-                <View style={[styles.badge, { backgroundColor: c.bg }]}>
-                  <Text style={[styles.badgeText, { color: c.fg }]}>{alert.severity}</Text>
+        <Text style={[styles.sectionTitle, { color: palette.text }]}>Persisted Platform Alerts ({alerts.length})</Text>
+        {alerts.length === 0 ? (
+          <ManaStateCard
+            kind="empty"
+            icon="notifications-off-outline"
+            title="No open platform alerts"
+            message="Resolved alerts are cleared from the active queue."
+          />
+        ) : (
+          alerts.map((alert) => {
+            const key = `alert-${alert.id}`;
+            return (
+              <ManaCard key={key} style={styles.card}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.title, { color: palette.text }]}>{alert.title}</Text>
+                  <ManaBadge variant={sevVariant(alert.severity)} label={alert.severity} />
                 </View>
-              </View>
-              <Text style={styles.body}>{alert.description}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                style={styles.actionBtn}
-                disabled={busyKey === key}
-                onPress={() => void handleResolve(alert)}
-              >
-                <Text style={styles.actionText}>{busyKey === key ? 'Resolving…' : 'Resolve'}</Text>
-              </TouchableOpacity>
-            </View>
-          );
-        })}
+                <Text style={[styles.body, { color: palette.textSecondary }]}>{alert.description}</Text>
+                <ManaButton
+                  label={busyKey === key ? 'Resolving…' : 'Resolve'}
+                  variant="secondary"
+                  accentColor={accent}
+                  loading={busyKey === key}
+                  disabled={busyKey === key}
+                  onPress={() => void handleResolve(alert)}
+                />
+              </ManaCard>
+            );
+          })
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.background },
+  root: { flex: 1 },
   content: { padding: 16, gap: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: COLORS.text, marginTop: 4 },
-  empty: { fontSize: 13, color: COLORS.textMuted },
-  card: { backgroundColor: COLORS.surface, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: COLORS.border, gap: 8 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', marginTop: 4 },
+  card: { padding: 14, gap: 8 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  title: { fontSize: 14, fontWeight: '700', color: COLORS.text, flex: 1 },
-  body: { fontSize: 12, color: COLORS.textSecondary },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
-  actionBtn: { alignSelf: 'flex-start', backgroundColor: COLORS.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
-  actionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  title: { fontSize: 14, fontWeight: '700', flex: 1 },
+  body: { fontSize: 12 },
 });

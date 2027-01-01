@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { t } from '@/utils/i18n';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppTheme } from '@/context/ThemeContext';
 import { COLORS, RADIUS, SHADOWS } from '@/constants/config';
 import { GUARD_COLORS } from '@/constants/guardTheme';
 import { useGateBadges } from '@/hooks/useGateBadges';
@@ -21,23 +22,28 @@ function TabIcon({
   focused: boolean;
   badgeCount?: number;
 }) {
+  const { palette, isDark } = useAppTheme();
+  const activeColor = isDark ? palette.primary : GUARD_COLORS.accent;
+  const activeBg = isDark ? palette.primaryLight : GUARD_COLORS.accentLight;
+  const inactiveColor = palette.dockInactiveIcon;
+
   return (
     <View style={styles.iconWrap}>
-      <View style={[styles.iconBg, focused && styles.iconBgActive]}>
+      <View style={[styles.iconBg, focused && { backgroundColor: activeBg }]}>
         <Ionicons
           name={focused ? iconFocused : icon}
           size={22}
-          color={focused ? GUARD_COLORS.accent : COLORS.textMuted}
+          color={focused ? activeColor : inactiveColor}
         />
         {badgeCount != null && badgeCount > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>
+          <View style={[styles.badge, { backgroundColor: palette.danger, borderColor: palette.dockBg }]}>
+            <Text style={[styles.badgeText, { color: palette.onError }]}>
               {badgeCount > 99 ? '99+' : badgeCount}
             </Text>
           </View>
         )}
       </View>
-      <Text style={[styles.iconLabel, focused && styles.iconLabelActive]}>
+      <Text style={[styles.iconLabel, { color: inactiveColor }, focused && { color: activeColor, fontFamily: 'DMSans-Bold', fontWeight: '700' }]}>
         {label}
       </Text>
     </View>
@@ -46,14 +52,18 @@ function TabIcon({
 
 export default function GuardTabsLayout() {
   const badges = useGateBadges();
+  const { palette, isDark } = useAppTheme();
+  const activeColor = isDark ? palette.primary : GUARD_COLORS.accent;
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
+        sceneStyle: { backgroundColor: palette.appBg },
+        tabBarStyle: [styles.tabBar, { backgroundColor: palette.dockBg, borderTopColor: palette.dockBorder, borderTopWidth: 1 }],
         tabBarShowLabel: false,
-        tabBarActiveTintColor: GUARD_COLORS.accent,
-        tabBarInactiveTintColor: COLORS.textMuted,
+        tabBarActiveTintColor: activeColor,
+        tabBarInactiveTintColor: palette.dockInactiveIcon,
         tabBarHideOnKeyboard: true,
       }}
     >

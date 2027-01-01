@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAppTheme } from '@/context/ThemeContext';
 import { COLORS, SHADOWS, RADIUS, SPACING } from '@/constants/config';
 import { visitorApprovalService, PendingApproval } from '@/services/visitorApprovalService';
 
@@ -40,6 +41,7 @@ function useWaitTimer(arrivedAt: string) {
 
 export default function ApproveVisitorScreen() {
   const router = useRouter();
+  const { palette } = useAppTheme();
   const params = useLocalSearchParams<{ data: string }>();
   const queryClient = useQueryClient();
 
@@ -176,47 +178,47 @@ export default function ApproveVisitorScreen() {
   }
 
   return (
-    <SafeAreaView style={s.container} edges={['top']}>
+    <SafeAreaView style={[s.container, { backgroundColor: palette.appBg }]} edges={['top']}>
       {/* Header */}
-      <View style={s.header}>
-        <TouchableOpacity onPress={() => router.back()} style={s.headerBackBtn} hitSlop={8}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.text} />
+      <View style={[s.header, { backgroundColor: palette.surface, borderBottomColor: palette.border }]}>
+        <TouchableOpacity onPress={() => router.back()} style={[s.headerBackBtn, { backgroundColor: palette.surfaceSubtle }]} hitSlop={8}>
+          <Ionicons name="arrow-back" size={22} color={palette.text} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>Visitor at Gate</Text>
+        <Text style={[s.headerTitle, { color: palette.text }]}>Visitor at Gate</Text>
         <View style={{ width: 38 }} />
       </View>
 
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         {/* Urgent banner */}
         {isUrgent && (
-          <View style={s.urgentBanner}>
-            <Ionicons name="time" size={14} color="#B45309" />
-            <Text style={s.urgentText}>Waiting {waitLabel} — please respond soon</Text>
+          <View style={[s.urgentBanner, { backgroundColor: palette.warningLight, borderColor: palette.warning }]}>
+            <Ionicons name="time" size={14} color={palette.onWarningContainer} />
+            <Text style={[s.urgentText, { color: palette.onWarningContainer }]}>Waiting {waitLabel} — please respond soon</Text>
           </View>
         )}
 
         {/* Visitor card */}
-        <View style={s.visitorCard}>
-          <View style={[s.typeIconLarge, { backgroundColor: typeMeta.bg }]}>
+        <View style={[s.visitorCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <View style={[s.typeIconLarge, { backgroundColor: palette.isDark ? `${typeMeta.color}26` : typeMeta.bg }]}>
             <Ionicons name={typeMeta.icon} size={36} color={typeMeta.color} />
           </View>
 
-          <Text style={s.visitorName}>{visitor.visitorName}</Text>
-          <View style={s.typeBadge}>
+          <Text style={[s.visitorName, { color: palette.text }]}>{visitor.visitorName}</Text>
+          <View style={[s.typeBadge, { backgroundColor: palette.surfaceSubtle }]}>
             <Text style={[s.typeBadgeText, { color: typeMeta.color }]}>{typeMeta.label}</Text>
           </View>
 
           {!isUrgent && (
             <View style={s.waitRow}>
-              <Ionicons name="time-outline" size={13} color={COLORS.textMuted} />
-              <Text style={s.waitLabel}>Waiting {waitLabel}</Text>
+              <Ionicons name="time-outline" size={13} color={palette.textMuted} />
+              <Text style={[s.waitLabel, { color: palette.textMuted }]}>Waiting {waitLabel}</Text>
             </View>
           )}
         </View>
 
         {/* Details */}
-        <View style={s.detailCard}>
-          <Text style={s.detailSectionTitle}>Visit Details</Text>
+        <View style={[s.detailCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Text style={[s.detailSectionTitle, { color: palette.textMuted }]}>Visit Details</Text>
 
           <DetailRow icon="clipboard-outline" label="Purpose" value={visitor.purpose} />
           {visitor.flatNumber && (
@@ -262,7 +264,7 @@ export default function ApproveVisitorScreen() {
       </ScrollView>
 
       {/* CTA bar */}
-      <View style={s.ctaBar}>
+      <View style={[s.ctaBar, { backgroundColor: palette.surface, borderTopColor: palette.border }]}>
         {approveErr ? (
           <View style={s.inlineErr}>
             <Ionicons name="alert-circle-outline" size={14} color="#991B1B" />
@@ -377,11 +379,12 @@ function DetailRow({
   value: string;
   mono?: boolean;
 }) {
+  const { palette } = useAppTheme();
   return (
     <View style={s.detailRow}>
-      <Ionicons name={icon} size={15} color={COLORS.textMuted} style={{ width: 20 }} />
-      <Text style={s.detailLabel}>{label}</Text>
-      <Text style={[s.detailValue, mono && { fontFamily: 'monospace', letterSpacing: 1.5 }]}>
+      <Ionicons name={icon} size={15} color={palette.textMuted} style={{ width: 20 }} />
+      <Text style={[s.detailLabel, { color: palette.textMuted }]}>{label}</Text>
+      <Text style={[s.detailValue, { color: palette.text }, mono && { fontFamily: 'monospace', letterSpacing: 1.5 }]}>
         {value}
       </Text>
     </View>

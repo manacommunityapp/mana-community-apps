@@ -1,17 +1,18 @@
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useVendorAccess } from '@/hooks/useVendorAccess';
 import { useAppTheme } from '@/context/ThemeContext';
-import { FONTS, RADIUS, SPACING } from '@/constants/config';
-import { VENDOR_COLORS } from '@/constants/vendorTheme';
+import { DESIGN_TYPOGRAPHY, RADIUS } from '@/constants/config';
+import { APP_ACCENTS } from '@/constants/theme';
+import { ManaAppScreen, ManaCard, ManaTopBar, useResponsiveLayout } from '@/components/ui';
 
 type IoniconsName = keyof typeof Ionicons.glyphMap;
 
 export default function PartnerCatalogScreen() {
   const router = useRouter();
-  const { palette } = useAppTheme();
+  const { palette, isDark } = useAppTheme();
+  const { gutter } = useResponsiveLayout();
   const { canAccessPortal } = useVendorAccess();
 
   const items: { title: string; sub: string; icon: IoniconsName; route: string; show: boolean }[] = [
@@ -27,43 +28,36 @@ export default function PartnerCatalogScreen() {
   ];
 
   return (
-    <SafeAreaView style={[s.screen, { backgroundColor: palette.appBg }]} edges={['top']}>
-      <View style={s.header}>
-        <Text style={[s.title, { color: palette.text }]}>Catalog &amp; Services</Text>
-        <Text style={[s.sub, { color: palette.textSecondary }]}>Products, inventory, slots &amp; specialist workspaces</Text>
-      </View>
+    <ManaAppScreen>
+      <ManaTopBar
+        title="Catalog & Services"
+        subtitle="Slots, storefronts & specialist workspaces"
+        accentColor={APP_ACCENTS.partner.accent}
+        icon="pricetags"
+      />
 
-      <ScrollView contentContainerStyle={s.content}>
+      <ScrollView contentContainerStyle={[s.content, { paddingHorizontal: gutter }]}>
         {items.filter((i) => i.show).map((item) => (
-          <TouchableOpacity
-            key={item.route}
-            accessibilityRole="button"
-            style={[s.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
-            onPress={() => router.push(item.route as never)}
-          >
-            <View style={[s.iconBox, { backgroundColor: VENDOR_COLORS.accentLight }]}>
-              <Ionicons name={item.icon} size={20} color={VENDOR_COLORS.accent} />
+          <ManaCard key={item.route} onPress={() => router.push(item.route as never)} style={s.card}>
+            <View style={[s.iconBox, { backgroundColor: isDark ? palette.primaryLight : APP_ACCENTS.partner.accentLight }]}>
+              <Ionicons name={item.icon} size={20} color={isDark ? palette.primary : APP_ACCENTS.partner.accent} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[s.cardTitle, { color: palette.text }]}>{item.title}</Text>
-              <Text style={[s.meta, { color: palette.textSecondary }]}>{item.sub}</Text>
+              <Text style={[s.meta, { color: palette.textMuted }]}>{item.sub}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
-          </TouchableOpacity>
+          </ManaCard>
         ))}
       </ScrollView>
-    </SafeAreaView>
+    </ManaAppScreen>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1 },
-  header: { paddingHorizontal: SPACING.md, paddingVertical: 12 },
-  title: { fontSize: 20, fontFamily: FONTS.bold },
-  sub: { fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
-  content: { padding: SPACING.md, paddingTop: 4, gap: 10, paddingBottom: 32 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: RADIUS.lg, borderWidth: 1 },
+  content: { paddingTop: 14, gap: 10, paddingBottom: 32 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconBox: { width: 40, height: 40, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontSize: 15, fontFamily: FONTS.bold },
-  meta: { fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
+  cardTitle: { ...DESIGN_TYPOGRAPHY.titleMd },
+  meta: { ...DESIGN_TYPOGRAPHY.bodySm, marginTop: 2 },
 });
