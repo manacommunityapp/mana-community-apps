@@ -27,10 +27,27 @@
     "test": "npm test -w @mana/shared",
     "test:apps": "node tools/test-apps.mjs",
     "lint": "npm run lint -w @mana/shared",
+    "e2e": "playwright test -c playwright/playwright.config.ts",
+    "e2e:list": "playwright test -c playwright/playwright.config.ts --list",
+    "e2e:integrity": "playwright test -c playwright/playwright.config.ts --project=integrity",
+    "e2e:community": "playwright test -c playwright/playwright.config.ts --project=community",
+    "e2e:gate": "playwright test -c playwright/playwright.config.ts --project=gate",
+    "e2e:partner": "playwright test -c playwright/playwright.config.ts --project=partner",
+    "e2e:field": "playwright test -c playwright/playwright.config.ts --project=field",
+    "e2e:sports": "playwright test -c playwright/playwright.config.ts --project=sports",
+    "e2e:education": "playwright test -c playwright/playwright.config.ts --project=education",
+    "e2e:healthpro": "playwright test -c playwright/playwright.config.ts --project=healthpro",
+    "e2e:manage": "playwright test -c playwright/playwright.config.ts --project=manage",
+    "e2e:workforce": "playwright test -c playwright/playwright.config.ts --project=workforce",
+    "e2e:platform": "playwright test -c playwright/playwright.config.ts --project=platform",
+    "e2e:nod": "playwright test -c playwright/playwright.config.ts --project=nod",
     "postinstall": "node tools/patch-cashfree.mjs"
   },
   "overrides": {
     "react-native-reanimated": "4.7.1",
     "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }

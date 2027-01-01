@@ -44,3 +44,8 @@ coverage/
 # Firebase (kept as the EAS file variable GOOGLE_SERVICES_JSON)
 google-services.json
 GoogleService-Info.plist
+
+# Playwright E2E artifacts & Expo web cache
+.cache/
+playwright-report/
+test-results/
