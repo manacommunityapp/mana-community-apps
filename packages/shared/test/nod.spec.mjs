@@ -34,12 +34,32 @@ describe('Nod by n8n mobile integration', () => {
 
   it('matches all Nod skill IDs referenced by mobile profiles against mana-community-automation', () => {
     const nodSrc = fs.readFileSync(path.join(sharedRoot, 'services/nodService.ts'), 'utf8');
-    const skillsDir = path.resolve(sharedRoot, '../../../../mana-community-automation/nod/skills');
+    const candidateDirs = [
+      path.resolve(sharedRoot, '../../../automation/mana-community-automation/nod/skills'),
+      path.resolve(sharedRoot, '../../../../mana-community-automation/nod/skills'),
+    ];
+    const skillsDir = candidateDirs.find((dir) => fs.existsSync(dir)) ?? candidateDirs[0];
+    assert.ok(fs.existsSync(skillsDir), `Missing automation nod/skills directory (checked: ${candidateDirs.join(', ')})`);
     const skills = [...nodSrc.matchAll(/skill:\s*'([^']+)'/g)].map((m) => m[1]);
     assert.ok(skills.length >= 10);
     for (const skill of new Set(skills)) {
       const skillMd = path.join(skillsDir, skill, 'SKILL.md');
       assert.ok(fs.existsSync(skillMd), `Missing SKILL.md for '${skill}' at ${skillMd}`);
+    }
+  });
+
+  it('maps every route folder under packages/shared/app/ inside MOBILE_MODULE_CATALOG', () => {
+    const appDir = path.join(sharedRoot, 'app');
+    const moduleFolders = fs
+      .readdirSync(appDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+    const modulesSrc = fs.readFileSync(path.join(sharedRoot, 'services/nodModules.ts'), 'utf8');
+
+    assert.equal(moduleFolders.length, 120, `Expected 120 mobile app module folders, found ${moduleFolders.length}`);
+    for (const folder of moduleFolders) {
+      assert.match(modulesSrc, new RegExp(`moduleKey:\\s*'${folder}'`), `Missing MOBILE_MODULE_CATALOG entry for '${folder}'`);
     }
   });
 });

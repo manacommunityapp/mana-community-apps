@@ -63,4 +63,18 @@ test.describe("Nod by n8n Cross-App Mobile Behavior", () => {
       await session.cleanup();
     }
   });
+
+  test("resolves query module context (/nod?module=cpos) for operator workflow dispatch", async ({ page }) => {
+    const session = await launchMobileApp("manage", page, ADMIN_USER, {
+      nodMock: { bridgeOnline: true, n8nReachable: true, nodReachable: true, workflowsCount: 178 },
+    });
+    try {
+      await page.goto(`${session.url}/auth/login`);
+      await submitMobileLogin(page, ADMIN_USER.email, "Admin@123");
+      await page.goto(`${session.url}/nod?module=cpos`);
+      await expect(page.getByText("CPOS Leasing & CRM (cpos-tenant-kyc-compliance-screener)")).toBeVisible();
+    } finally {
+      await session.cleanup();
+    }
+  });
 });

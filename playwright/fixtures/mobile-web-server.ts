@@ -2,11 +2,9 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { MobileAppId } from "./mobile-apps.ts";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-export const MOBILE_ROOT = path.resolve(here, "..", "..");
+export const MOBILE_ROOT = path.resolve(__dirname, "..", "..");
 
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -58,7 +56,12 @@ export async function startMobileWebServer(appId: MobileAppId): Promise<{
       ],
       {
         cwd: appDir,
-        env: { ...process.env, CI: "1" },
+        env: {
+          ...process.env,
+          CI: "1",
+          EXPO_PUBLIC_NOD_BRIDGE_URL: process.env.EXPO_PUBLIC_NOD_BRIDGE_URL || "http://127.0.0.1:4320",
+          EXPO_PUBLIC_NOD_PUBLIC_URL: process.env.EXPO_PUBLIC_NOD_PUBLIC_URL || "http://127.0.0.1:4310",
+        },
         stdio: "pipe",
         shell: process.platform === "win32",
       },

@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { currentAppId } from '@/platform/currentApp';
 import { useAppTheme } from '@/context/ThemeContext';
@@ -31,8 +32,22 @@ function riskVariant(level: MobileNodApproval['riskLevel']): 'error' | 'warning'
 export default function NodAgentScreen() {
   const { palette } = useAppTheme();
   const { user } = useAuth();
+  const params = useLocalSearchParams<{ module?: string | string[] }>();
+  const initialModuleParam = Array.isArray(params.module) ? params.module[0] : params.module;
   const appId = currentAppId as MobileNodAppId;
   const profile = nodService.getProfile(appId);
+  const appModules = nodService.listModules(appId);
+  const featuredModules = appModules.slice(0, 8);
+  const [selectedModuleKey, setSelectedModuleKey] = useState<string>(() =>
+    nodService.resolveModule(appId, initialModuleParam).moduleKey,
+  );
+  const activeModule = nodService.resolveModule(appId, selectedModuleKey);
+
+  useEffect(() => {
+    if (initialModuleParam) {
+      setSelectedModuleKey(nodService.resolveModule(appId, initialModuleParam).moduleKey);
+    }
+  }, [appId, initialModuleParam]);
 
   const [status, setStatus] = useState<MobileNodStatus | null>(null);
   const [approvals, setApprovals] = useState<MobileNodApproval[]>([]);
@@ -72,7 +87,10 @@ export default function NodAgentScreen() {
     try {
       const res = await nodService.dispatchTask({
         appId,
+        moduleKey: activeModule.moduleKey,
+        workflowSlug: activeModule.workflowSlug,
         prompt: trimmed,
+        trustCheck: activeModule.trustCheckDefaults,
       });
       if (res.status === 'approval_required') {
         setFeedback({
@@ -155,10 +173,38 @@ export default function NodAgentScreen() {
         ) : null}
 
         <ManaCard style={styles.card}>
+          <Text style={[styles.sectionTitle, { color: palette.text }]}>Module Context ({appModules.length} mapped)</Text>
+          <Text style={[styles.hint, { color: palette.textMuted }]}>
+            Active: {activeModule.label} ({activeModule.workflowSlug}) — {activeModule.defaultSummary}
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            {featuredModules.map((mod) => {
+              const selected = mod.moduleKey === activeModule.moduleKey;
+              return (
+                <TouchableOpacity
+                  key={mod.moduleKey}
+                  accessibilityRole="button"
+                  onPress={() => setSelectedModuleKey(mod.moduleKey)}
+                  style={[
+                    styles.chip,
+                    {
+                      borderColor: selected ? palette.primary : palette.border,
+                      backgroundColor: selected ? palette.primary : palette.surface,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.chipText, { color: selected ? '#FFFFFF' : palette.text }]}>{mod.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </ManaCard>
+
+        <ManaCard style={styles.card}>
           <Text style={[styles.sectionTitle, { color: palette.text }]}>Dispatch Task to Nod</Text>
           <TextInput
             style={[styles.input, { borderColor: palette.border, color: palette.text, backgroundColor: palette.surface }]}
-            placeholder={`Ask Nod to run a ${profile.name} workflow…`}
+            placeholder={`Ask Nod about ${activeModule.label} (${activeModule.workflowSlug})…`}
             placeholderTextColor={palette.textMuted}
             value={prompt}
             onChangeText={setPrompt}
@@ -245,4 +291,7 @@ const styles = StyleSheet.create({
   outlineBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
   outlineBtnText: { fontSize: 13, fontWeight: '600' },
   smallBtn: { borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
+  chipRow: { flexDirection: 'row', gap: 8, paddingVertical: 4 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  chipText: { fontSize: 12, fontWeight: '600' },
 });

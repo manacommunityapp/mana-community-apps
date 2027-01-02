@@ -1,14 +1,17 @@
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { ALL_MOBILE_APP_IDS, MOBILE_APPS_META, NOD_ENABLED_APP_IDS } from "../fixtures/mobile-apps.ts";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const mobileRoot = path.resolve(here, "..", "..");
+const mobileRoot = path.resolve(__dirname, "..", "..");
+const automationCandidates = [
+  process.env.MANA_NOD_AUTOMATION_ROOT,
+  path.resolve(mobileRoot, "..", "automation", "mana-community-automation"),
+  path.resolve(mobileRoot, "..", "..", "mana-community-automation"),
+].filter((dir): dir is string => Boolean(dir));
 const automationRoot =
-  process.env.MANA_NOD_AUTOMATION_ROOT ||
-  path.resolve(mobileRoot, "..", "..", "mana-community-automation");
+  automationCandidates.find((dir) => fs.existsSync(path.join(dir, "nod", "skills"))) ??
+  automationCandidates[0];
 
 test.describe("Mobile Monorepo & Nod Parity Integrity", () => {
   test("apps.json matches all 10 mobile app metadata entries and generated route folders", () => {

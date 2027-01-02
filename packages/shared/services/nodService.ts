@@ -5,6 +5,19 @@ import {
   type MobileTrustCheckDecision,
   type MobileTrustCheckRequest,
 } from './n8nWorkflowService';
+import {
+  MOBILE_MODULE_CATALOG,
+  listMobileModulesForApp,
+  resolveMobileModuleContext,
+  type MobileNodModuleSpec,
+} from './nodModules';
+
+export {
+  MOBILE_MODULE_CATALOG,
+  listMobileModulesForApp,
+  resolveMobileModuleContext,
+  type MobileNodModuleSpec,
+};
 
 export type MobileNodAppId =
   | 'community'
@@ -121,6 +134,7 @@ export interface MobileNodApproval {
 
 export interface MobileNodTaskRequest {
   appId: MobileNodAppId;
+  moduleKey?: string;
   workflowSlug?: string;
   prompt: string;
   payload?: Record<string, unknown>;
@@ -155,6 +169,14 @@ export const nodService = {
 
   getProfile(appId: MobileNodAppId): MobileNodAppProfile {
     return MOBILE_NOD_PROFILES[appId];
+  },
+
+  listModules(appId: MobileNodAppId): MobileNodModuleSpec[] {
+    return listMobileModulesForApp(appId);
+  },
+
+  resolveModule(appId: MobileNodAppId, moduleKey?: string | null): MobileNodModuleSpec {
+    return resolveMobileModuleContext(appId, moduleKey);
   },
 
   evaluateTrustCheck: evaluateMobileTrustCheck,
@@ -217,7 +239,12 @@ export const nodService = {
 
   async dispatchTask(req: MobileNodTaskRequest): Promise<MobileNodTaskResult> {
     const profile = MOBILE_NOD_PROFILES[req.appId];
-    const workflowSlug = req.workflowSlug || profile.defaultWorkflow;
+    const moduleSpec = req.moduleKey ? resolveMobileModuleContext(req.appId, req.moduleKey) : undefined;
+    const workflowSlug = req.workflowSlug || moduleSpec?.workflowSlug || profile.defaultWorkflow;
+    const mergedTrustCheck = {
+      ...moduleSpec?.trustCheckDefaults,
+      ...req.trustCheck,
+    };
     const base = bridgeBase();
     if (!base) {
       return {
@@ -225,11 +252,11 @@ export const nodService = {
         workflowId: workflowSlug,
         message: 'Nod MCP bridge URL is not configured (set EXPO_PUBLIC_NOD_BRIDGE_URL). No action was executed.',
         trustCheck: evaluateMobileTrustCheck({
-          actionKey: req.trustCheck?.actionKey || workflowSlug,
-          summary: req.trustCheck?.summary || req.prompt,
-          financialImpactInr: req.trustCheck?.financialImpactInr,
-          broadcastsToCommunity: req.trustCheck?.broadcastsToCommunity,
-          mutatesLegalOrKyc: req.trustCheck?.mutatesLegalOrKyc,
+          actionKey: mergedTrustCheck.actionKey || workflowSlug,
+          summary: mergedTrustCheck.summary || req.prompt,
+          financialImpactInr: mergedTrustCheck.financialImpactInr,
+          broadcastsToCommunity: mergedTrustCheck.broadcastsToCommunity,
+          mutatesLegalOrKyc: mergedTrustCheck.mutatesLegalOrKyc,
         }),
       };
     }
@@ -240,11 +267,12 @@ export const nodService = {
         {
           surface: 'mobile',
           appId: req.appId,
+          moduleKey: moduleSpec?.moduleKey ?? req.moduleKey,
           workflowSlug,
           prompt: req.prompt,
           payload: req.payload,
           approved: Boolean(req.approved),
-          trustCheck: req.trustCheck,
+          trustCheck: Object.keys(mergedTrustCheck).length > 0 ? mergedTrustCheck : req.trustCheck,
         },
         {
           timeout: 12_000,
